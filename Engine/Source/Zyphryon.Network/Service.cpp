@@ -76,7 +76,13 @@ namespace ZyNetwork
 
     Connection Service::Listen(ConstRef<Address> Address, Transport Transport, ConstRetainer<Handler> Listener)
     {
-        return Open(Address, Transport, Listener, true);
+        Executor::Request Entry;
+        Entry.Transport = Transport;
+        Entry.Role      = Executor::Role::Server;
+        Entry.Origin    = Address;
+        Entry.Listener  = Listener;
+
+        return Open(Move(Entry));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -84,7 +90,26 @@ namespace ZyNetwork
 
     Connection Service::Connect(ConstRef<Address> Address, Transport Transport, ConstRetainer<Handler> Listener)
     {
-        return Open(Address, Transport, Listener, false);
+        Executor::Request Entry;
+        Entry.Transport = Transport;
+        Entry.Origin    = Address;
+        Entry.Listener  = Listener;
+
+        return Open(Move(Entry));
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Connection Service::Tunnel(ConstRef<Address> Address, ConstSpan<Byte> Authority, ConstRetainer<Handler> Listener)
+    {
+        Executor::Request Entry;
+        Entry.Role      = Executor::Role::Tunnel;
+        Entry.Origin    = Address;
+        Entry.Listener  = Listener;
+        Entry.Authority.Append(Authority);
+
+        return Open(Move(Entry));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -122,11 +147,11 @@ namespace ZyNetwork
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Connection Service::Open(ConstRef<Address> Origin, Transport Transport, ConstRetainer<Handler> Listener, Bool Server)
+    Connection Service::Open(AnyRef<Executor::Request> Entry)
     {
-        ZY_ASSERT(Listener != nullptr, "Listener must be non-null");
+        ZY_ASSERT(Entry.Listener != nullptr, "Listener must be non-null");
 
-        if (!Origin.IsValid())
+        if (!Entry.Origin.IsValid())
         {
             LOG_W("Network: an endpoint was refused because the address it was given names no port");
             return Connection();
@@ -139,14 +164,9 @@ namespace ZyNetwork
         }
 
         const Connection Link(mSlots.Allocate());
-        mHandlers[Link.GetChannel().GetSlot()] = Listener;
+        mHandlers[Link.GetChannel().GetSlot()] = Entry.Listener;
 
-        Executor::Request Entry;
-        Entry.Link      = Link;
-        Entry.Transport = Transport;
-        Entry.Server    = Server;
-        Entry.Origin    = Origin;
-        Entry.Listener  = Listener;
+        Entry.Link = Link;
 
         const Retainer<Service> Self(this);
 

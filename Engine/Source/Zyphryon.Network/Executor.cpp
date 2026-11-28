@@ -13,6 +13,7 @@
 #include "Executor.hpp"
 #include "Protocol/TCP/Server.hpp"
 #include "Protocol/TCP/Stream.hpp"
+#include "Protocol/TCP/Tunnel.hpp"
 #include "Protocol/UDP/Client.hpp"
 #include "Protocol/UDP/Server.hpp"
 
@@ -271,15 +272,33 @@ namespace ZyNetwork
 
             if (Entry.Transport == Transport::UDP)
             {
-                Target = Entry.Server
-                    ? Retainer<Channel>(Retainer<UDP::Server>::Create(Entry.Link, Entry.Origin, Entry.Listener))
-                    : Retainer<Channel>(Retainer<UDP::Client>::Create(Entry.Link, Entry.Origin, Entry.Listener));
+                switch (Entry.Role)
+                {
+                case Role::Server:
+                    Target = Retainer<UDP::Server>::Create(Entry.Link, Entry.Origin, Entry.Listener);
+                    break;
+                case Role::Tunnel:
+                    ZY_ASSERT(false, "A tunnel was asked for over datagrams, which carry none");
+                    [[fallthrough]];
+                default:
+                    Target = Retainer<UDP::Client>::Create(Entry.Link, Entry.Origin, Entry.Listener);
+                    break;
+                }
             }
             else
             {
-                Target = Entry.Server
-                    ? Retainer<Channel>(Retainer<TCP::Server>::Create(Entry.Link, Entry.Origin, Entry.Listener))
-                    : Retainer<Channel>(Retainer<TCP::Stream>::Create(Entry.Link, Entry.Origin, Entry.Listener));
+                switch (Entry.Role)
+                {
+                case Role::Server:
+                    Target = Retainer<TCP::Server>::Create(Entry.Link, Entry.Origin, Entry.Listener);
+                    break;
+                case Role::Tunnel:
+                    Target = Retainer<TCP::Tunnel>::Create(Entry.Link, Entry.Origin, Entry.Listener, Entry.Authority);
+                    break;
+                default:
+                    Target = Retainer<TCP::Stream>::Create(Entry.Link, Entry.Origin, Entry.Listener);
+                    break;
+                }
             }
 
             if (Target->Open(mWatcher, Entry.Remote))
@@ -288,7 +307,7 @@ namespace ZyNetwork
                 mChannels.Acquire(Entry.Link.GetChannel(), Target);
 
                 // A listener or a datagram endpoint has no attempt to settle, so it is open once bound.
-                if (Entry.Server || Entry.Transport == Transport::UDP)
+                if (Entry.Role == Role::Server || Entry.Transport == Transport::UDP)
                 {
                     mReport.Connect(Entry.Link, Entry.Origin);
                 }

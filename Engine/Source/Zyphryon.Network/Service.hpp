@@ -60,6 +60,14 @@ namespace ZyNetwork
         /// \return The connection naming the endpoint, or an invalid connection if no room was left for it.
         Connection Connect(ConstRef<Address> Address, Transport Transport, ConstRetainer<Handler> Listener);
 
+        /// \brief Opens an endpoint that reaches a server speaking a protocol of its own, over an encrypted stream.
+        ///
+        /// \param Address   The address to reach for, whose host the server's certificate must be for.
+        /// \param Authority The PEM certificates of the only authorities trusted, or empty to trust the system's.
+        /// \param Listener  The handler told about the endpoint, and handed the server's bytes split anywhere.
+        /// \return The connection naming the endpoint, or an invalid connection if no room was left for it.
+        Connection Tunnel(ConstRef<Address> Address, ConstSpan<Byte> Authority, ConstRetainer<Handler> Listener);
+
         /// \brief Ends a peer, or the whole endpoint when the connection names the endpoint itself.
         ///
         /// \param Link The peer to end once what it was sent over TCP has gone out, or the endpoint, at once.
@@ -89,12 +97,9 @@ namespace ZyNetwork
 
         /// \brief Names an endpoint and resolves its address away from the application's thread and the executor's.
         ///
-        /// \param Origin    The address the endpoint is opened against.
-        /// \param Transport The transport the endpoint carries.
-        /// \param Listener  The handler told about the endpoint and its peers.
-        /// \param Server    `true` if the endpoint accepts peers, `false` if it reaches for one.
+        /// \param Entry The endpoint to open, with everything but its connection and its resolved address filled in.
         /// \return The connection naming the endpoint, or an invalid connection if no room was left for it.
-        Connection Open(ConstRef<Address> Origin, Transport Transport, ConstRetainer<Handler> Listener, Bool Server);
+        Connection Open(AnyRef<Executor::Request> Entry);
 
         /// \brief Resolves an endpoint's address and hands the endpoint to the executor.
         ///

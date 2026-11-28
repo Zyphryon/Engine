@@ -26,6 +26,14 @@ namespace ZyNetwork
     {
     public:
 
+        /// \brief Specifies which side of its connections an endpoint is, and what it speaks over them.
+        enum class Role : UInt8
+        {
+            Client, ///< Reaches for one peer at an address, and speaks the engine's own framing with it.
+            Server, ///< Accepts every peer that reaches its address, and speaks the engine's own framing with each.
+            Tunnel, ///< Reaches for a server that is not the engine's, encrypting its bytes and passing them unframed.
+        };
+
         /// \brief Represents one endpoint to open, as it stands once its address has been resolved.
         struct Request final
         {
@@ -35,8 +43,11 @@ namespace ZyNetwork
             /// The transport the endpoint carries.
             Transport         Transport = Transport::TCP;
 
-            /// `true` when the endpoint accepts peers, `false` when it reaches for one.
-            Bool              Server    = false;
+            /// The part the endpoint plays.
+            Role              Role      = Role::Client;
+
+            /// The PEM certificates of the only authorities a tunnel trusts, or empty to trust the system's.
+            Sequence<Byte>    Authority;
 
             /// The resolved address the endpoint is opened against.
             Endpoint          Remote;
