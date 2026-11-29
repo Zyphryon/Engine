@@ -55,6 +55,7 @@
 #define XGetWindowAttributes         zyXGetWindowAttributes
 #define XGetWindowProperty           zyXGetWindowProperty
 #define XGrabPointer                 zyXGrabPointer
+#define XIconifyWindow               zyXIconifyWindow
 #define XInternAtom                  zyXInternAtom
 #define XLookupKeysym                zyXLookupKeysym
 #define XMapRaised                   zyXMapRaised

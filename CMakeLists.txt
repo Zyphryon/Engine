@@ -44,6 +44,7 @@ ENDIF ()
 
 INCLUDE(FetchContent)
 INCLUDE(CMake/CMakeAddTarget.cmake)
+INCLUDE(CMake/CMakeApplyIcon.cmake)
 INCLUDE(CMake/CMakeApplyLibrary.cmake)
 INCLUDE(CMake/CMakeApplyModules.cmake)
 INCLUDE(CMake/CMakeApplyOptions.cmake)

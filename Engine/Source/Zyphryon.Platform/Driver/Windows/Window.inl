@@ -278,10 +278,24 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    static HICON ConvertIcon(ConstSpan<Byte> Icon, SInt32 Size)
+    {
+        const PBYTE Data   = const_cast<PBYTE>(Icon.GetData());
+        const DWORD Length = static_cast<DWORD>(Icon.GetSize());
+
+        return ::CreateIconFromResourceEx(Data, Length, TRUE, 0x00030000, Size, Size, LR_DEFAULTCOLOR);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     struct Window::Backend
     {
         /// The name the window class is registered under.
         static constexpr ConstPtr<Wide> kClass = L"ZyWindowClass";
+
+        /// The identifier of the icon `ZyApplyIcon` compiles into an executable, which its window wears at first.
+        static constexpr WORD           kIcon  = 1;
 
         /// The native Win32 window handle (HWND) associated with the window.
         HWND  Handle    = nullptr;
@@ -738,6 +752,21 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Window::SetIcon(ConstSpan<Byte> Icon)
+    {
+        const HICON Large = ConvertIcon(Icon, ::GetSystemMetrics(SM_CXICON));
+        const HICON Small = ConvertIcon(Icon, ::GetSystemMetrics(SM_CXSMICON));
+
+        // The window hands back the icons it wore, which are let go, and wears its executable's when given none.
+        ::DestroyIcon(reinterpret_cast<HICON>(
+            ::SendMessageW(mBackend->Handle, WM_SETICON, ICON_BIG,   reinterpret_cast<LPARAM>(Large))));
+        ::DestroyIcon(reinterpret_cast<HICON>(
+            ::SendMessageW(mBackend->Handle, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(Small))));
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Window::SetPosition(SInt32 X, SInt32 Y)
     {
         ::SetWindowPos(mBackend->Handle, nullptr, X, Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
@@ -749,6 +778,22 @@ namespace ZyPlatform
     void Window::SetVisible(Bool Visible)
     {
         ::ShowWindow(mBackend->Handle, Visible ? SW_SHOW : SW_HIDE);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Window::Minimize()
+    {
+        ::ShowWindow(mBackend->Handle, SW_MINIMIZE);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Window::Maximize()
+    {
+        ::ShowWindow(mBackend->Handle, SW_MAXIMIZE);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -928,6 +973,7 @@ namespace ZyPlatform
         Win32Class.style         = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
         Win32Class.lpfnWndProc   = Backend::OnWindowDispatcher;
         Win32Class.hInstance     = ::GetModuleHandleW(nullptr);
+        Win32Class.hIcon         = ::LoadIconW(Win32Class.hInstance, MAKEINTRESOURCEW(Backend::kIcon));
         Win32Class.hCursor       = ::LoadCursorW(nullptr, IDC_ARROW);
         Win32Class.hbrBackground = nullptr;
         Win32Class.lpszClassName = Backend::kClass;

@@ -67,6 +67,11 @@ namespace ZyPlatform
             return mTitle;
         }
 
+        /// \brief Sets the icon the platform shows for the window, in its frame, its taskbar or the tab of its page.
+        ///
+        /// \param Icon The bytes of a square `.png` file, which X11 ignores since it takes pixels and not a picture.
+        void SetIcon(ConstSpan<Byte> Icon);
+
         /// \brief Sets the position of the window on the screen.
         ///
         /// \param X The X coordinate for the window position.
@@ -101,6 +106,12 @@ namespace ZyPlatform
         {
             return HasBit(mStates, State::Visible);
         }
+
+        /// \brief Minimizes the window, which stays open for the user to bring back from the platform's own bar.
+        void Minimize();
+
+        /// \brief Maximizes the window over the work area of the monitor it stands on.
+        void Maximize();
 
         /// \brief Brings the window to the foreground and focuses it.
         void SetFocus();
