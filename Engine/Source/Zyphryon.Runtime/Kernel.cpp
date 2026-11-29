@@ -267,10 +267,10 @@ namespace ZyRuntime
 
 #if !defined(ZY_MODE_HEADLESS)
 
-        // Show the window only once the application has started.
+        // Show the window only once the application has started, unless it asked to show the window itself.
         if (Shown)
         {
-            Platform->GetWindow().SetVisible(mAlive);
+            Platform->GetWindow().SetVisible(mAlive && mStartup.GetWindow().Visible);
         }
 
 #endif

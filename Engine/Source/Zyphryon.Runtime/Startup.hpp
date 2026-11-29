@@ -45,6 +45,9 @@ namespace ZyRuntime
 
             /// `true` to open the window without a frame, `false` to open it framed.
             Bool   Borderless = false;
+
+            /// `true` to show the window once the application has started, `false` to leave that to the application.
+            Bool   Visible    = true;
         };
 
         /// \brief Describes the device the engine plays sound through.
