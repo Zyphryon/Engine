@@ -768,6 +768,31 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Window::Drag()
+    {
+        XEvent Message { };
+        Message.type                 = ClientMessage;
+        Message.xclient.window       = mBackend->Handle;
+        Message.xclient.message_type = mBackend->GetAtom("_NET_WM_MOVERESIZE");
+        Message.xclient.format       = 32;
+        Message.xclient.data.l[0]    = mX + mBackend->CursorX;
+        Message.xclient.data.l[1]    = mY + mBackend->CursorY;
+        Message.xclient.data.l[2]    = 8;  // _NET_WM_MOVERESIZE_MOVE
+        Message.xclient.data.l[3]    = Button1;
+        Message.xclient.data.l[4]    = 1;
+
+        // The window manager takes the pointer to move the window, and keeps the button's release to itself.
+        constexpr SInt Mask = SubstructureNotifyMask | SubstructureRedirectMask;
+        ::XUngrabPointer(mBackend->Connection, CurrentTime);
+        ::XSendEvent(mBackend->Connection, ::XDefaultRootWindow(mBackend->Connection), 0, Mask, AddressOf(Message));
+        ::XFlush(mBackend->Connection);
+
+        mDispatcher.QueueMouseButtonUp(ZyInput::Button::Left);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Window::SetClipboard(Text Content)
     {
         mBackend->Clipboard = Content;

@@ -775,6 +775,19 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Window::Drag()
+    {
+        // The system moves the window as it does one held by its title, and returns once the button comes up.
+        ::ReleaseCapture();
+        ::SendMessageW(mBackend->Handle, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+
+        // The system kept the release to itself.
+        mDispatcher.QueueMouseButtonUp(ZyInput::Button::Left);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Window::SetVisible(Bool Visible)
     {
         ::ShowWindow(mBackend->Handle, Visible ? SW_SHOW : SW_HIDE);

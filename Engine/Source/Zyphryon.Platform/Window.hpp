@@ -94,6 +94,9 @@ namespace ZyPlatform
             return mY;
         }
 
+        /// \brief Moves the window with the pointer as a frame's title would, from a left press until its release.
+        void Drag();
+
         /// \brief Sets the visibility of the window.
         ///
         /// \param Visible `true` to make the window visible, otherwise `false`.
