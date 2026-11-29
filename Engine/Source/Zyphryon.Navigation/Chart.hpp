@@ -33,6 +33,9 @@ namespace ZyNavigation
         /// \brief The polygon value that names no polygon.
         static constexpr UInt32 kNowhere = 0xFFFFFFFF;
 
+        /// \brief The height that asks for the highest floor at a position, whatever its own height.
+        static constexpr Real32 kTopmost = kMaximum<Real32>;
+
     public:
 
         /// \brief Constructs an empty chart where every area costs one.
@@ -78,7 +81,7 @@ namespace ZyNavigation
         /// \return The cost of its area, or one when that area was never set.
         ZY_INLINE Real32 GetCost(UInt32 Polygon) const
         {
-            return mCosts[mTiles[Polygon >> 16].Floor.GetAreas()[Polygon & 0xFFFF]];
+            return mCosts[mTiles[Polygon >> 16].Floor.GetPolygon(Polygon & 0xFFFF).Area];
         }
 
         /// \brief Gets the mesh of a tile.
@@ -116,7 +119,7 @@ namespace ZyNavigation
         /// \brief Finds the polygon nearest a position and moves the position onto it.
         ///
         /// \param Anchor The tile the position is counted from, whose corner is cell zero.
-        /// \param Spot   The position in cells from the anchor with its height in height steps, moved onto the polygon.
+        /// \param Spot   The position in cells from the anchor, at a height in steps or \ref kTopmost, moved onto it.
         /// \param Reach  The farthest horizontal distance to search, in cells.
         /// \return The polygon found, or \ref kNowhere when none lies within reach and the position is left as is.
         UInt32 Snap(IntVector2 Anchor, Ref<Vector3> Spot, Real32 Reach) const;
@@ -145,19 +148,19 @@ namespace ZyNavigation
         template<typename Callable>
         ZY_INLINE void Visit(IntVector2 Anchor, UInt32 Polygon, AnyRef<Callable> Action) const
         {
-            ConstRef<Tile>          Held     = mTiles[Polygon >> 16];
-            const ConstSpan<UInt16> Each     = Held.Floor.GetPolygon(Polygon & 0xFFFF);
-            const ConstPtr<UInt16>  Vertices = Held.Floor.GetVertices().GetData();
+            ConstRef<Tile>                Held     = mTiles[Polygon >> 16];
+            ConstRef<Mesh::Polygon>       Each     = Held.Floor.GetPolygon(Polygon & 0xFFFF);
+            const ConstSpan<Mesh::Vertex> Vertices = Held.Floor.GetVertices();
 
             const Vector2 Origin = GetOrigin(Held, Anchor);
-            const Vector2 First  = Origin + GetSpot(Vertices, Each[0]);
+            const Vector2 First  = Origin + GetSpot(Vertices, Each.Corners[0]);
             Vector2       Before = First;
 
-            for (UInt32 Side = 0; Side < Mesh::kSides && Each[Side] != Mesh::kNone; ++Side)
+            for (UInt32 Side = 0; Side < Mesh::kSides && Each.Corners[Side] != Mesh::kNone; ++Side)
             {
-                const Bool    Last  = (Side + 1 == Mesh::kSides || Each[Side + 1] == Mesh::kNone);
-                const Vector2 After = Last ? First : Origin + GetSpot(Vertices, Each[Side + 1]);
-                const UInt16  Past  = Each[Mesh::kSides + Side];
+                const Bool    Last  = (Side + 1 == Mesh::kSides || Each.Corners[Side + 1] == Mesh::kNone);
+                const Vector2 After = Last ? First : Origin + GetSpot(Vertices, Each.Corners[Side + 1]);
+                const UInt16  Past  = Each.Sides[Side];
 
                 if (Past < Mesh::kPortal)
                 {
@@ -175,7 +178,7 @@ namespace ZyNavigation
 
                     for (UInt32 At = Door.First; At < Door.First + Door.Count; ++At)
                     {
-                        ConstRef<Link> Link  = Held.Links[At];
+                        ConstRef<Link> Link  = Held.Links[Door.Edge][At];
                         const Vector2  Begin = Clip(Before, Link, Along, Origin);
                         const Vector2  End   = Clip(After, Link, Along, Origin);
 
@@ -219,7 +222,7 @@ namespace ZyNavigation
             /// The high end of the side along the edge, in cells from the tile origin.
             UInt16 Upper   = 0;
 
-            /// The index of the side's first link among the tile's links.
+            /// The index of the side's first link among the links of its edge.
             UInt32 First   = 0;
 
             /// The number of links of the side, zero while no tile lies past the edge.
@@ -259,8 +262,8 @@ namespace ZyNavigation
             /// The polygon sides that lie on the tile edge.
             Sequence<Gate>            Gates;
 
-            /// The polygons of the tiles beside it that the gates lead into, grouped by gate.
-            Sequence<Link>            Links;
+            /// The polygons of the tile past each edge that the gates on it lead into, grouped by gate.
+            Array<Sequence<Link>, 4>  Links;
         };
 
         /// \brief The offset to the tile past each edge, in tiles, indexed by edge.
@@ -318,12 +321,12 @@ namespace ZyNavigation
 
         /// \brief Gets the horizontal position of a mesh corner.
         ///
-        /// \param Vertices The corners of the mesh, as column, height and row each.
+        /// \param Vertices The corners of the mesh.
         /// \param Corner   The index of the corner.
         /// \return The column and row of the corner, in cells from the tile origin.
-        ZY_INLINE static Vector2 GetSpot(ConstPtr<UInt16> Vertices, UInt32 Corner)
+        ZY_INLINE static Vector2 GetSpot(ConstSpan<Mesh::Vertex> Vertices, UInt32 Corner)
         {
-            return Vector2(Vertices[Corner * 3], Vertices[Corner * 3 + 2]);
+            return Vector2(Vertices[Corner].X, Vertices[Corner].Z);
         }
 
         /// \brief Gets the corner of a tile, counted from the corner of the anchor.
@@ -368,7 +371,6 @@ namespace ZyNavigation
         Array<Real32, 256>    mCosts;
         Sequence<Tile>        mTiles;
         Sequence<UInt32>      mSpare;
-        Sequence<Link>        mLinks;
         Table<UInt64, UInt32> mSlots;
     };
 }

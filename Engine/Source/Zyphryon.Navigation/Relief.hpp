@@ -12,7 +12,7 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-#include "Zyphryon.Math/Vector3.hpp"
+#include "Zyphryon.Math/Geometry/Box.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -27,6 +27,16 @@ namespace ZyNavigation
 
         /// \brief The floor a cell holds where the solid lays nothing to stand on.
         static constexpr Real32 kNone = -kMaximum<Real32>;
+
+        /// \brief Represents what the solid holds over one cell of the grid.
+        struct Cell final
+        {
+            /// The height of the floor in the solid's own space, or \ref kNone where the cell lays none.
+            Real32 Floor     = kNone;
+
+            /// The height of the lowest face over the cell, or \ref kNone where the solid has none.
+            Real32 Underside = kNone;
+        };
 
         /// \brief Represents how the floors are worked out of the faces of a solid.
         struct Recipe final
@@ -89,30 +99,39 @@ namespace ZyNavigation
             return mDepth;
         }
 
-        /// \brief Gets the floor of one cell.
+        /// \brief Gets what the solid holds over one cell.
         ///
         /// \param X The column of the cell, below the width.
         /// \param Z The row of the cell, below the depth.
-        /// \return The height of the floor in the solid's own space, or \ref kNone where the cell lays none.
-        ZY_INLINE Real32 GetFloor(UInt32 X, UInt32 Z) const
+        /// \return The floor and the underside of the cell.
+        ZY_INLINE Cell GetCell(UInt32 X, UInt32 Z) const
         {
-            return mFloors[Z * mWidth + X];
+            return mCells[Z * mWidth + X];
         }
 
-        /// \brief Gets the floor of every cell, in row-major order.
+        /// \brief Gets what the solid holds over every cell, in row-major order.
         ///
-        /// \return The heights in the solid's own space, one per cell, \ref kNone where a cell lays none.
-        ZY_INLINE ConstSpan<Real32> GetFloors() const
+        /// \return The floor and the underside of each cell.
+        ZY_INLINE ConstSpan<Cell> GetCells() const
         {
-            return mFloors;
+            return mCells;
+        }
+
+        /// \brief Gets the box round every face the relief was baked from.
+        ///
+        /// \return The box in the solid's own space, empty before the first bake.
+        ZY_INLINE Box GetBounds() const
+        {
+            return mBounds;
         }
 
         /// \brief Gets the floor height under a position, eased between the floors of the cells about it.
         ///
-        /// \param Spot  The horizontal position, in the solid's own space.
-        /// \param Climb The highest step between two neighbouring floors that is eased, so a wall stays a wall.
+        /// \param Spot      The horizontal position, in the solid's own space.
+        /// \param Climb     The highest step between two neighbouring floors that is eased, so a wall stays a wall.
+        /// \param Underside Receives the height of the lowest face over the position, or \ref kNone with no face there.
         /// \return The floor height in the solid's own space, or \ref kNone where the solid lays none.
-        Real32 GetHeight(Vector2 Spot, Real32 Climb) const;
+        Real32 GetHeight(Vector2 Spot, Real32 Climb, Ref<Real32> Underside) const;
 
         /// \brief Serializes the state of the object to or from the specified archive.
         ///
@@ -120,11 +139,12 @@ namespace ZyNavigation
         template<typename Serializer>
         ZY_INLINE void Serialize(Serializer Archive)
         {
+            Archive.Serialize(mBounds);
             Archive.Serialize(mCorner);
             Archive.Serialize(mSpacing);
             Archive.Serialize(mWidth);
             Archive.Serialize(mDepth);
-            Archive.Serialize(mFloors);
+            Archive.Serialize(mCells);
         }
 
     private:
@@ -153,10 +173,11 @@ namespace ZyNavigation
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        Vector2          mCorner;
-        Real32           mSpacing;
-        UInt16           mWidth;
-        UInt16           mDepth;
-        Sequence<Real32> mFloors;
+        Box            mBounds;
+        Vector2        mCorner;
+        Real32         mSpacing;
+        UInt16         mWidth;
+        UInt16         mDepth;
+        Sequence<Cell> mCells;
     };
 }

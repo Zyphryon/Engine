@@ -125,6 +125,7 @@ namespace ZyNavigation
     UInt32 Chart::Snap(IntVector2 Anchor, Ref<Vector3> Spot, Real32 Reach) const
     {
         const Vector2 Flat = Spot.GetXZ();
+        const Bool    Top  = (Spot.GetY() == kTopmost);
 
         UInt32  Found     = kNowhere;
         Real32  Closest   = kMaximum<Real32>;
@@ -189,9 +190,9 @@ namespace ZyNavigation
                             }
 
                             // The nearest polygon wins, counting how far the height lies outside its floor heights.
-                            const ConstSpan<UInt16> Level  = Held.Floor.GetLevel(Held.Items[At]);
-                            const Real32            Height = Spot.GetY();
-                            const Real32            Above  = Max(0.0f, Level[0] - Height, Height - Level[1]) * mRise;
+                            ConstRef<Mesh::Polygon> Each   = Held.Floor.GetPolygon(Held.Items[At]);
+                            const Real32            Height = Top ? Each.High : Spot.GetY();
+                            const Real32            Above  = Max(0.0f, Each.Low - Height, Height - Each.High) * mRise;
 
                             Vector2 Nearest;
 
@@ -202,8 +203,8 @@ namespace ZyNavigation
                                 continue;
                             }
 
-                            // On a tie, the polygon with the narrower floor heights is the surer match.
-                            const UInt32 Width = static_cast<UInt32>(Level[1] - Level[0]);
+                            // On a tie, the polygon with the narrower floor heights is the surer match, or the higher.
+                            const UInt32 Width = Top ? Mesh::kNone - Each.High : Each.High - Each.Low;
                             const Real32 Apart = Distance + Above * Above;
 
                             if (Apart < Closest || (Apart == Closest && Width < Narrowest))
@@ -289,8 +290,8 @@ namespace ZyNavigation
 
     void Chart::Lay(Ref<Tile> Held)
     {
-        const ConstSpan<UInt16> Vertices = Held.Floor.GetVertices();
-        const UInt32            Count    = Held.Floor.GetCount();
+        const ConstSpan<Mesh::Vertex> Vertices = Held.Floor.GetVertices();
+        const UInt32                  Count    = Held.Floor.GetCount();
 
         Held.Boxes.Clear();
         Held.Gates.Clear();
@@ -301,17 +302,17 @@ namespace ZyNavigation
 
         for (UInt32 Index = 0; Index < Count; ++Index)
         {
-            const ConstSpan<UInt16> Each = Held.Floor.GetPolygon(Index);
+            ConstRef<Mesh::Polygon> Each = Held.Floor.GetPolygon(Index);
 
             UInt16 LowX  = Mesh::kNone;
             UInt16 LowZ  = Mesh::kNone;
             UInt16 HighX = 0;
             UInt16 HighZ = 0;
 
-            for (UInt32 Side = 0; Side < Mesh::kSides && Each[Side] != Mesh::kNone; ++Side)
+            for (UInt32 Side = 0; Side < Mesh::kSides && Each.Corners[Side] != Mesh::kNone; ++Side)
             {
-                const UInt16 X = Vertices[Each[Side] * 3];
-                const UInt16 Z = Vertices[Each[Side] * 3 + 2];
+                const UInt16 X = Vertices[Each.Corners[Side]].X;
+                const UInt16 Z = Vertices[Each.Corners[Side]].Z;
 
                 LowX  = Min(LowX, X);
                 LowZ  = Min(LowZ, Z);
@@ -319,12 +320,14 @@ namespace ZyNavigation
                 HighZ = Max(HighZ, Z);
 
                 // A side on the tile edge now stores its gate index in place of the edge.
-                if (const UInt16 Past = Each[Mesh::kSides + Side]; Past != Mesh::kNone && Past >= Mesh::kPortal)
+                if (const UInt16 Past = Each.Sides[Side]; Past != Mesh::kNone && Past >= Mesh::kPortal)
                 {
                     // An edge at either end of x runs along z, and the other two along x.
-                    const UInt32 Next  = (Side + 1 < Mesh::kSides && Each[Side + 1] != Mesh::kNone) ? Side + 1 : 0;
-                    const UInt16 Mine  = (Past & 1) != 0 ? X : Z;
-                    const UInt16 Other = Vertices[Each[Next] * 3 + ((Past & 1) != 0 ? 0 : 2)];
+                    const Bool   Along = (Past & 1) != 0;
+                    const Bool   Ended = (Side + 1 == Mesh::kSides || Each.Corners[Side + 1] == Mesh::kNone);
+                    const UInt16 After = Each.Corners[Ended ? 0 : Side + 1];
+                    const UInt16 Mine  = Along ? X : Z;
+                    const UInt16 Other = Along ? Vertices[After].X : Vertices[After].Z;
                     const UInt16 Name  = static_cast<UInt16>(Mesh::kPortal | Held.Gates.GetSize());
 
                     Ref<Gate> Door = Held.Gates.Append();
@@ -334,7 +337,7 @@ namespace ZyNavigation
                     Door.Lower   = Min(Mine, Other);
                     Door.Upper   = Max(Mine, Other);
 
-                    Held.Floor.SetSide(Index, Side, Each[Side], Name);
+                    Held.Floor.SetSide(Index, Side, Each.Corners[Side], Name);
                 }
             }
 
@@ -390,24 +393,22 @@ namespace ZyNavigation
 
     void Chart::Join(UInt32 Slot, UInt32 Edge, UInt32 Beside)
     {
-        Ref<Tile> Held = mTiles[Slot];
+        Ref<Tile>           Held  = mTiles[Slot];
+        Ref<Sequence<Link>> Links = Held.Links[Edge];
 
-        mLinks.Clear();
+        // Only the links across this edge are made again, since each edge keeps its own.
+        Links.Clear();
 
         for (UInt32 Index = 0; Index < Held.Gates.GetSize(); ++Index)
         {
-            Ref<Gate>    Door  = Held.Gates[Index];
-            const UInt32 First = static_cast<UInt32>(mLinks.GetSize());
+            Ref<Gate> Door = Held.Gates[Index];
 
-            // A side on another edge keeps its links, copied to their new place.
             if (Door.Edge != Edge)
             {
-                mLinks.Append(ConstSpan<Link>(Held.Links).Slice(Door.First, Door.Count));
-                Door.First = First;
                 continue;
             }
 
-            Door.First = First;
+            Door.First = static_cast<UInt32>(Links.GetSize());
             Door.Count = 0;
 
             if (Beside == kNowhere)
@@ -417,7 +418,7 @@ namespace ZyNavigation
 
             // A side links to every facing side it overlaps by more than a sliver.
             ConstRef<Tile>          Other = mTiles[Beside];
-            const ConstSpan<UInt16> Mine  = Held.Floor.GetLevel(Door.Polygon);
+            ConstRef<Mesh::Polygon> Mine  = Held.Floor.GetPolygon(Door.Polygon);
 
             for (UInt32 At = 0; At < Other.Gates.GetSize(); ++At)
             {
@@ -429,21 +430,19 @@ namespace ZyNavigation
                 }
 
                 // The two floors must lie within the climb, or a floor would link to the one stacked over it.
-                const ConstSpan<UInt16> Theirs = Other.Floor.GetLevel(Facing.Polygon);
-                const Real32            Apart  = static_cast<Real32>(Max(0, Mine[0] - Theirs[1], Theirs[0] - Mine[1]));
+                ConstRef<Mesh::Polygon> Theirs = Other.Floor.GetPolygon(Facing.Polygon);
+                const SInt32            Apart  = Max(0, Mine.Low - Theirs.High, Theirs.Low - Mine.High);
                 const Real32            From   = Max(Door.Lower, Facing.Lower);
                 const Real32            Into   = Min(Door.Upper, Facing.Upper);
 
                 if (Into - From > 0.01f && Apart <= mClimb)
                 {
-                    mLinks.Append((Beside << 16) | Facing.Polygon, From, Into);
+                    Links.Append((Beside << 16) | Facing.Polygon, From, Into);
 
                     ++Door.Count;
                 }
             }
         }
-
-        Swap(Held.Links, mLinks);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -451,37 +450,36 @@ namespace ZyNavigation
 
     Real32 Chart::Sample(ConstRef<Tile> Held, UInt32 Polygon, Vector2 Spot) const
     {
-        const ConstSpan<UInt16> Each     = Held.Floor.GetPolygon(Polygon);
-        const ConstPtr<UInt16>  Vertices = Held.Floor.GetVertices().GetData();
-        const ConstSpan<UInt16> Level    = Held.Floor.GetLevel(Polygon);
+        ConstRef<Mesh::Polygon>       Each     = Held.Floor.GetPolygon(Polygon);
+        const ConstSpan<Mesh::Vertex> Vertices = Held.Floor.GetVertices();
 
         // A polygon over one flat floor has that height everywhere.
-        if (Level[0] == Level[1])
+        if (Each.Low == Each.High)
         {
-            return Level[0];
+            return Each.Low;
         }
 
         // The polygon is a fan of triangles from its first corner, and the one holding the position gives the height.
-        const Vector2 Base   = GetSpot(Vertices, Each[0]);
+        const Vector2 Base   = GetSpot(Vertices, Each.Corners[0]);
         const Vector2 Offset = Spot - Base;
-        const Real32  BaseY  = Vertices[Each[0] * 3 + 1];
+        const Real32  BaseY  = Vertices[Each.Corners[0]].Y;
 
         // A polygon whose corners share one height needs no fan.
         UInt32 Even = 1;
 
-        while (Even < Mesh::kSides && Each[Even] != Mesh::kNone && Vertices[Each[Even] * 3 + 1] == BaseY)
+        while (Even < Mesh::kSides && Each.Corners[Even] != Mesh::kNone && Vertices[Each.Corners[Even]].Y == BaseY)
         {
             ++Even;
         }
 
         Real32 Height = BaseY;
-        Real32 Least  = (Even == Mesh::kSides || Each[Even] == Mesh::kNone) ? 0.0f : kMaximum<Real32>;
+        Real32 Least  = (Even == Mesh::kSides || Each.Corners[Even] == Mesh::kNone) ? 0.0f : kMaximum<Real32>;
 
         // The fan stops at the triangle the position lies inside.
-        for (UInt32 Side = 1; Least > 0.0f && Side + 1 < Mesh::kSides && Each[Side + 1] != Mesh::kNone; ++Side)
+        for (UInt32 Side = 1; Least > 0.0f && Side + 1 < Mesh::kSides && Each.Corners[Side + 1] != Mesh::kNone; ++Side)
         {
-            const Vector2 Along = GetSpot(Vertices, Each[Side]) - Base;
-            const Vector2 Other = GetSpot(Vertices, Each[Side + 1]) - Base;
+            const Vector2 Along = GetSpot(Vertices, Each.Corners[Side]) - Base;
+            const Vector2 Other = GetSpot(Vertices, Each.Corners[Side + 1]) - Base;
             const Real32  Twice = Vector2::Cross(Along, Other);
 
             if (Twice == 0.0f)
@@ -491,8 +489,8 @@ namespace ZyNavigation
 
             const Real32 First  = Vector2::Cross(Offset, Other) / Twice;
             const Real32 Second = Vector2::Cross(Along, Offset) / Twice;
-            const Real32 AlongY = Vertices[Each[Side] * 3 + 1] - BaseY;
-            const Real32 OtherY = Vertices[Each[Side + 1] * 3 + 1] - BaseY;
+            const Real32 AlongY = Vertices[Each.Corners[Side]].Y - BaseY;
+            const Real32 OtherY = Vertices[Each.Corners[Side + 1]].Y - BaseY;
             const Real32 High   = BaseY + AlongY * First + OtherY * Second;
 
             // A position just outside every triangle takes the height of the closest one.
@@ -504,7 +502,7 @@ namespace ZyNavigation
                 Height = High;
             }
         }
-        return Clamp(Height, static_cast<Real32>(Level[0]), static_cast<Real32>(Level[1]));
+        return Clamp(Height, static_cast<Real32>(Each.Low), static_cast<Real32>(Each.High));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -512,16 +510,16 @@ namespace ZyNavigation
 
     Real32 Chart::Measure(ConstRef<Tile> Held, UInt32 Polygon, Vector2 Spot, Ref<Vector2> Nearest) const
     {
-        const ConstSpan<UInt16> Each     = Held.Floor.GetPolygon(Polygon);
-        const ConstPtr<UInt16>  Vertices = Held.Floor.GetVertices().GetData();
+        ConstRef<Mesh::Polygon>       Each     = Held.Floor.GetPolygon(Polygon);
+        const ConstSpan<Mesh::Vertex> Vertices = Held.Floor.GetVertices();
 
         Array<Vector2, Mesh::kSides> Corner;
         UInt32                       Count  = 0;
         Bool                         Inside = true;
 
-        for (; Count < Mesh::kSides && Each[Count] != Mesh::kNone; ++Count)
+        for (; Count < Mesh::kSides && Each.Corners[Count] != Mesh::kNone; ++Count)
         {
-            Corner[Count] = GetSpot(Vertices, Each[Count]);
+            Corner[Count] = GetSpot(Vertices, Each.Corners[Count]);
         }
 
         // Polygons are wound so their inside lies right of every side.

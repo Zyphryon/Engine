@@ -30,23 +30,24 @@ namespace ZyNavigation
             return;
         }
 
-        Vector2 Low(Faces[0].GetX(), Faces[0].GetZ());
-        Vector2 High = Low;
+        Vector3 Low  = Faces[0];
+        Vector3 High = Faces[0];
 
         for (ConstRef<Vector3> Corner : Faces)
         {
-            Low  = Vector2(Min(Low.GetX(), Corner.GetX()), Min(Low.GetY(), Corner.GetZ()));
-            High = Vector2(Max(High.GetX(), Corner.GetX()), Max(High.GetY(), Corner.GetZ()));
+            Low  = Vector3::Min(Low, Corner);
+            High = Vector3::Max(High, Corner);
         }
 
         // The grid starts on a whole cell, so the cells of a solid set down on the spacing fall on a world's own.
         const SInt32 Left = static_cast<SInt32>(Floor(Low.GetX() / Recipe.Spacing));
-        const SInt32 Near = static_cast<SInt32>(Floor(Low.GetY() / Recipe.Spacing));
+        const SInt32 Near = static_cast<SInt32>(Floor(Low.GetZ() / Recipe.Spacing));
 
+        mBounds  = Box(Low, High);
         mSpacing = Recipe.Spacing;
         mCorner  = Vector2(static_cast<Real32>(Left), static_cast<Real32>(Near)) * mSpacing;
         mWidth   = static_cast<UInt16>(static_cast<SInt32>(Ceil(High.GetX() / mSpacing)) - Left);
-        mDepth   = static_cast<UInt16>(static_cast<SInt32>(Ceil(High.GetY() / mSpacing)) - Near);
+        mDepth   = static_cast<UInt16>(static_cast<SInt32>(Ceil(High.GetZ() / mSpacing)) - Near);
 
         const SInt32 Wide = mWidth * kPoints;
         const SInt32 Deep = mDepth * kPoints;
@@ -115,9 +116,21 @@ namespace ZyNavigation
         Sequence<Real32> Points;
         Points.Fill(kNone, static_cast<UInt>(Wide) * Deep);
 
+        mCells.Fill(Cell(), static_cast<UInt>(mWidth) * mDepth);
+
         for (UInt Index = 0; Index < Hits.GetSize(); ++Index)
         {
             ConstRef<Hit> Each = Hits[Index];
+
+            // A cell reaches down to the lowest face any of its points found, whichever way that face is turned.
+            if (Index == 0 || Each.Point != Hits[Index - 1].Point)
+            {
+                const UInt32 Row    = Each.Point / Wide / kPoints;
+                const UInt32 Column = Each.Point % Wide / kPoints;
+
+                Ref<Real32> Underside = mCells[Row * mWidth + Column].Underside;
+                Underside = (Underside == kNone) ? Each.Height : Min(Underside, Each.Height);
+            }
 
             if (!Each.Flat || Points[Each.Point] != kNone)
             {
@@ -140,8 +153,6 @@ namespace ZyNavigation
         }
 
         // A cell lays the middle one of the floors its points found, once a third of them found any.
-        mFloors.Fill(kNone, static_cast<UInt>(mWidth) * mDepth);
-
         for (UInt32 Row = 0; Row < mDepth; ++Row)
         {
             for (UInt32 Column = 0; Column < mWidth; ++Column)
@@ -164,7 +175,7 @@ namespace ZyNavigation
                 if (Found.GetSize() * 3 >= kPoints * kPoints)
                 {
                     Found.Sort();
-                    mFloors[Row * mWidth + Column] = Found[Found.GetSize() / 2];
+                    mCells[Row * mWidth + Column].Floor = Found[Found.GetSize() / 2];
                 }
             }
         }
@@ -173,9 +184,11 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Real32 Relief::GetHeight(Vector2 Spot, Real32 Climb) const
+    Real32 Relief::GetHeight(Vector2 Spot, Real32 Climb, Ref<Real32> Underside) const
     {
-        if (mFloors.IsEmpty())
+        Underside = kNone;
+
+        if (mCells.IsEmpty())
         {
             return kNone;
         }
@@ -189,7 +202,10 @@ namespace ZyNavigation
             return kNone;
         }
 
-        const Real32 Held = mFloors[Z * mWidth + X];
+        // A cell that lays no floor may still hold a face, as under a wall or a roof too steep to stand on.
+        const Real32 Held = mCells[Z * mWidth + X].Floor;
+
+        Underside = mCells[Z * mWidth + X].Underside;
 
         if (Held == kNone)
         {
@@ -207,7 +223,7 @@ namespace ZyNavigation
         // Only a floor within a climb of the cell's own eases into it, so a wall beside a floor stays a wall.
         const auto Read = [&](SInt32 CellX, SInt32 CellZ)
         {
-            const Real32 Near = mFloors[CellZ * mWidth + CellX];
+            const Real32 Near = mCells[CellZ * mWidth + CellX].Floor;
             return (Near != kNone && Abs(Near - Held) <= Climb) ? Near : Held;
         };
 

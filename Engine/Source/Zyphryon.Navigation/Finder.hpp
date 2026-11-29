@@ -40,8 +40,7 @@ namespace ZyNavigation
 
         /// \brief Constructs a finder that has run no search yet.
         ZY_INLINE Finder()
-            : mEpoch  { 0 },
-              mAnchor { IntVector2::Zero() }
+            : mEpoch { 0 }
         {
         }
 
@@ -50,7 +49,7 @@ namespace ZyNavigation
         /// \param Map    The chart to search.
         /// \param Anchor The tile both points and the corners found are counted from, best the one set out from.
         /// \param From   The point to start from, in cells from the anchor with its height in height steps.
-        /// \param Into   The point to reach, in cells from the anchor with its height in height steps.
+        /// \param Into   The point to reach, in cells from the anchor, at a height in steps or \ref Chart::kTopmost.
         /// \param Reach  The farthest either point may lie off the floor and still be snapped onto it, in cells.
         /// \param Limit  The most polygons to expand before settling for the one nearest the goal, or zero for none.
         /// \param Way    Receives the corners of the way from the anchor at floor height, or nothing when none is.
@@ -153,11 +152,12 @@ namespace ZyNavigation
 
         /// \brief Pulls the way taut through the sides it crosses, keeping only the corners it turns at.
         ///
-        /// \param Map  The chart the way was found over.
-        /// \param From The start of the way, in cells with its height in height steps.
-        /// \param Into The end of the way, in cells with its height in height steps.
-        /// \param Way  Receives the corners of the way.
-        void Pull(ConstRef<Chart> Map, Vector3 From, Vector3 Into, Ref<Way> Way);
+        /// \param Map    The chart the way was found over.
+        /// \param Anchor The tile the way is counted from, whose corner is cell zero.
+        /// \param From   The start of the way, in cells with its height in height steps.
+        /// \param Into   The end of the way, in cells with its height in height steps.
+        /// \param Way    Receives the corners of the way.
+        void Pull(ConstRef<Chart> Map, IntVector2 Anchor, Vector3 From, Vector3 Into, Ref<Way> Way);
 
     private:
 
@@ -165,7 +165,6 @@ namespace ZyNavigation
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         UInt32           mEpoch;
-        IntVector2       mAnchor;
         Sequence<Node>   mNodes;
         Heap<Candidate>  mFrontier;
         Sequence<Side>   mSides;

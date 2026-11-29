@@ -29,9 +29,6 @@ namespace ZyNavigation
         /// \brief Represents the settings a field is baked with.
         struct Recipe final
         {
-            /// The unmeshed cells round the tile, at least the radius plus one where tiles meet, or plus two with a slope.
-            UInt16 Border    = 0;
-
             /// The radius of the body walking the mesh, in cells, by which the floor is kept back from walls.
             UInt16 Radius    = 0;
 
@@ -77,7 +74,7 @@ namespace ZyNavigation
 
         /// \brief Bakes a field into a mesh.
         ///
-        /// \param Source The field to bake, which holds the tile and the border the recipe names.
+        /// \param Source The field to bake, which holds the tile and the border round it.
         /// \param Recipe The settings the field is baked with.
         /// \param Output Receives the polygons of the tile, replacing whatever the mesh held.
         void Bake(ConstRef<Field> Source, ConstRef<Recipe> Recipe, Ref<Mesh> Output);
@@ -611,9 +608,9 @@ namespace ZyNavigation
         /// \param First    The polygon walking the side from its lesser corner, which takes the other in.
         /// \param Second   The polygon walking the side back, which is left with no side once merged.
         /// \param Edge     The side the two share.
-        /// \param Vertices The mesh corners, three values each.
+        /// \param Vertices The corners of the mesh.
         /// \return `true` when the two were merged, `false` when the result would be concave or hold too many corners.
-        Bool Fuse(UInt16 First, UInt16 Second, ConstRef<Edge> Edge, ConstSpan<UInt16> Vertices);
+        Bool Fuse(UInt16 First, UInt16 Second, ConstRef<Edge> Edge, ConstSpan<Mesh::Vertex> Vertices);
 
         /// \brief Checks whether a side of a polygon is shared with another, including whatever that one has absorbed.
         ///
@@ -998,17 +995,17 @@ namespace ZyNavigation
 
         /// \brief Checks whether three mesh corners walked in a row turn the way a polygon is wound.
         ///
-        /// \param Vertices The mesh corners, three values each.
+        /// \param Vertices The corners of the mesh.
         /// \param Before   The corner walked from.
         /// \param Here     The corner the turn is made at.
         /// \param After    The corner walked to.
         /// \return `true` when the turn keeps a polygon convex, `false` when it bends back or doubles back.
-        ZY_INLINE static Bool Holds(ConstSpan<UInt16> Vertices, UInt16 Before, UInt16 Here, UInt16 After)
+        ZY_INLINE static Bool Holds(ConstSpan<Mesh::Vertex> Vertices, UInt16 Before, UInt16 Here, UInt16 After)
         {
-            const SInt32 FromX = Vertices[Here * 3]      - Vertices[Before * 3];
-            const SInt32 FromZ = Vertices[Here * 3 + 2]  - Vertices[Before * 3 + 2];
-            const SInt32 IntoX = Vertices[After * 3]     - Vertices[Here * 3];
-            const SInt32 IntoZ = Vertices[After * 3 + 2] - Vertices[Here * 3 + 2];
+            const SInt32 FromX = Vertices[Here].X  - Vertices[Before].X;
+            const SInt32 FromZ = Vertices[Here].Z  - Vertices[Before].Z;
+            const SInt32 IntoX = Vertices[After].X - Vertices[Here].X;
+            const SInt32 IntoZ = Vertices[After].Z - Vertices[Here].Z;
             const SInt32 Bend  = FromX * IntoZ - IntoX * FromZ;
 
             return Bend < 0 || (Bend == 0 && FromX * IntoX + FromZ * IntoZ > 0);

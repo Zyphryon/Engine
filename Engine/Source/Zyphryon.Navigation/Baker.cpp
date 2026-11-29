@@ -26,7 +26,7 @@ namespace ZyNavigation
         mFloors  = Source.GetFloors().GetData();
         mWidth   = Source.GetWidth();
         mDepth   = Source.GetDepth();
-        mBorder  = Recipe.Border;
+        mBorder  = Source.GetBorder();
         mSpanX   = mWidth - 2 * mBorder;
         mSpanZ   = mDepth - 2 * mBorder;
         mClimb   = Recipe.Climb;
@@ -672,7 +672,7 @@ namespace ZyNavigation
     {
         ZY_ASSERT(mShapes.GetSize() <= Mesh::kNone, "A tile cuts into at most 65535 pieces, so bake it smaller");
 
-        const ConstSpan<UInt16> Vertices = Output.GetVertices();
+        const ConstSpan<Mesh::Vertex> Vertices = Output.GetVertices();
 
         mEdges.Clear();
         mFirst.Clear();
@@ -692,8 +692,8 @@ namespace ZyNavigation
                 // Only a side with a region past it has a polygon to share it with.
                 if (From < Into && Past != kWall && Past != kBeyond)
                 {
-                    const SInt32 AlongX = Vertices[Into * 3]     - Vertices[From * 3];
-                    const SInt32 AlongZ = Vertices[Into * 3 + 2] - Vertices[From * 3 + 2];
+                    const SInt32 AlongX = Vertices[Into].X - Vertices[From].X;
+                    const SInt32 AlongZ = Vertices[Into].Z - Vertices[From].Z;
 
                     Ref<Edge> Made = mEdges.Append();
                     Made.Lower    = From;
@@ -749,7 +749,7 @@ namespace ZyNavigation
 
     void Baker::Merge(ConstRef<Mesh> Output)
     {
-        const ConstSpan<UInt16> Vertices = Output.GetVertices();
+        const ConstSpan<Mesh::Vertex> Vertices = Output.GetVertices();
 
         // Only a side shared by two polygons of one area can be merged across, so the rest are dropped.
         UInt32 Left = 0;
@@ -819,7 +819,7 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Baker::Fuse(UInt16 First, UInt16 Second, ConstRef<Edge> Edge, ConstSpan<UInt16> Vertices)
+    Bool Baker::Fuse(UInt16 First, UInt16 Second, ConstRef<Edge> Edge, ConstSpan<Mesh::Vertex> Vertices)
     {
         Ref<Shape> Near = mShapes[First];
         Ref<Shape> Far  = mShapes[Second];
@@ -917,7 +917,7 @@ namespace ZyNavigation
 
         Output.Lay(Live);
 
-        const ConstSpan<UInt16> Vertices = Output.GetVertices();
+        const ConstSpan<Mesh::Vertex> Vertices = Output.GetVertices();
 
         for (UInt32 Index = 0; Index < mShapes.GetSize(); ++Index)
         {
@@ -945,8 +945,8 @@ namespace ZyNavigation
                 {
                     // A side on the tile edge runs with the tile on its right, so its direction tells which edge.
                     const UInt16 Into   = Each.GetSide(Side + 1).Corner;
-                    const SInt32 AlongX = Vertices[Into * 3]     - Vertices[Held.Corner * 3];
-                    const SInt32 AlongZ = Vertices[Into * 3 + 2] - Vertices[Held.Corner * 3 + 2];
+                    const SInt32 AlongX = Vertices[Into].X - Vertices[Held.Corner].X;
+                    const SInt32 AlongZ = Vertices[Into].Z - Vertices[Held.Corner].Z;
                     const UInt32 Way    = (AlongX != 0 ? 1 : 0) | (AlongX < 0 || AlongZ < 0 ? 2 : 0);
 
                     Past = static_cast<UInt16>(Mesh::kPortal | Way);

@@ -14,7 +14,7 @@
 
 namespace ZyNavigation
 {
-    /// \brief Represents the walkable floor of one tile as convex polygons over shared vertices, packed in one block.
+    /// \brief Represents the walkable floor of one tile as convex polygons over shared vertices.
     class Mesh final
     {
     public:
@@ -28,24 +28,48 @@ namespace ZyNavigation
         /// \brief The bit set on a side that lies on the tile edge, with the index of that edge in the bits below.
         static constexpr UInt16 kPortal = 0x8000;
 
-    public:
-
-        /// \brief Constructs an empty mesh.
-        ZY_INLINE Mesh()
-            : mVertices { 0 },
-              mPolygons { 0 }
+        /// \brief Represents a corner that polygons may share.
+        struct Vertex final
         {
-        }
+            /// The column of the vertex, in cells from the tile origin.
+            UInt16 X = 0;
+
+            /// The height of the vertex, in height steps.
+            UInt16 Y = 0;
+
+            /// The row of the vertex, in cells from the tile origin.
+            UInt16 Z = 0;
+        };
+
+        /// \brief Represents one convex polygon, with all a search reads of it kept side by side.
+        struct Polygon final
+        {
+            /// The index of the vertex at each corner, or \ref kNone past the last.
+            Array<UInt16, kSides> Corners = Array(kNone, kNone, kNone, kNone, kNone, kNone);
+
+            /// The polygon past the side starting at each corner, \ref kPortal with an edge, or \ref kNone for a wall.
+            Array<UInt16, kSides> Sides   = Array(kNone, kNone, kNone, kNone, kNone, kNone);
+
+            /// The lowest floor height under the polygon, in height steps.
+            UInt16                Low     = 0;
+
+            /// The highest floor height under the polygon, in height steps.
+            UInt16                High    = 0;
+
+            /// The area of the polygon, as tagged on the cells it was baked from.
+            UInt8                 Area    = 0;
+        };
+
+    public:
 
         /// \brief Empties the mesh, keeping its memory for the next tile.
         ZY_INLINE void Clear()
         {
-            mBlock.Clear();
-            mVertices = 0;
-            mPolygons = 0;
+            mVertices.Clear();
+            mPolygons.Clear();
         }
 
-        /// \brief Adds a vertex that polygons may share, before \ref Lay is called.
+        /// \brief Adds a vertex that polygons may share.
         ///
         /// \param X The column of the vertex, in cells from the tile origin.
         /// \param Y The height of the vertex, in height steps.
@@ -53,23 +77,20 @@ namespace ZyNavigation
         /// \return The index of the vertex, below \ref kNone.
         ZY_INLINE UInt16 AddVertex(UInt16 X, UInt16 Y, UInt16 Z)
         {
-            ZY_ASSERT(mVertices < kNone, "A tile holds at most 65535 corners, so bake it smaller");
+            ZY_ASSERT(mVertices.GetSize() < kNone, "A tile holds at most 65535 corners, so bake it smaller");
 
-            mBlock.Append(Array(X, Y, Z));
-            return static_cast<UInt16>(mVertices++);
+            mVertices.Append(X, Y, Z);
+            return static_cast<UInt16>(mVertices.GetSize() - 1);
         }
 
-        /// \brief Appends the polygons after the vertices, every corner unused, every side a wall, every area and height zero.
+        /// \brief Appends polygons with every corner unused, every side a wall, and every area and height zero.
         ///
         /// \param Count The number of polygons, at most \ref kPortal so no polygon index carries the portal bit.
         ZY_INLINE void Lay(UInt32 Count)
         {
             ZY_ASSERT(Count <= kPortal, "A tile holds at most 32768 polygons, so bake it smaller");
 
-            mPolygons = Count;
-
-            mBlock.Fill(kNone, static_cast<UInt>(Count) * kSides * 2);
-            mBlock.Fill(0, static_cast<UInt>(Count) * 3);
+            mPolygons.Fill(Polygon(), Count);
         }
 
         /// \brief Sets one corner of a polygon and what lies past the side starting at it, after \ref Lay.
@@ -77,13 +98,13 @@ namespace ZyNavigation
         /// \param Index  The polygon to write, below \ref GetCount.
         /// \param Side   The corner to write, below \ref kSides.
         /// \param Corner The index of the vertex at the corner.
-        /// \param Past   The polygon past the side, \ref kPortal with the edge index on a tile edge, or \ref kNone for a wall.
+        /// \param Past   The polygon past the side, \ref kPortal with an edge on a tile edge, or \ref kNone for a wall.
         ZY_INLINE void SetSide(UInt32 Index, UInt32 Side, UInt16 Corner, UInt16 Past)
         {
-            const UInt Slot = static_cast<UInt>(mVertices) * 3 + static_cast<UInt>(Index) * kSides * 2 + Side;
+            Ref<Polygon> Each = mPolygons[Index];
 
-            mBlock[Slot]            = Corner;
-            mBlock[Slot + kSides] = Past;
+            Each.Corners[Side] = Corner;
+            Each.Sides[Side]   = Past;
         }
 
         /// \brief Sets the area of a polygon, after \ref Lay.
@@ -92,7 +113,7 @@ namespace ZyNavigation
         /// \param Area  The area to set.
         ZY_INLINE void SetArea(UInt32 Index, UInt8 Area)
         {
-            mBlock[GetTail() + Index] = Area;
+            mPolygons[Index].Area = Area;
         }
 
         /// \brief Sets the lowest and highest floor height under a polygon, after \ref Lay.
@@ -102,64 +123,35 @@ namespace ZyNavigation
         /// \param High  The highest floor height under the polygon, in height steps.
         ZY_INLINE void SetLevel(UInt32 Index, UInt16 Low, UInt16 High)
         {
-            const UInt Slot = GetTail() + mPolygons + static_cast<UInt>(Index) * 2;
+            Ref<Polygon> Each = mPolygons[Index];
 
-            mBlock[Slot]     = Low;
-            mBlock[Slot + 1] = High;
+            Each.Low  = Low;
+            Each.High = High;
         }
 
         /// \brief Gets every vertex.
         ///
-        /// \return The vertices as column, height and row triples.
-        ZY_INLINE ConstSpan<UInt16> GetVertices() const
+        /// \return The vertices, in the order they were added.
+        ZY_INLINE ConstSpan<Vertex> GetVertices() const
         {
-            return ConstSpan<UInt16>(mBlock).Slice(0, static_cast<UInt>(mVertices) * 3);
+            return mVertices;
         }
 
         /// \brief Gets every polygon.
         ///
-        /// \return The polygons, each \ref kSides vertex indices followed by what lies past each of its sides.
-        ZY_INLINE ConstSpan<UInt16> GetPolygons() const
+        /// \return The polygons, in the order they were laid.
+        ZY_INLINE ConstSpan<Polygon> GetPolygons() const
         {
-            const UInt First = static_cast<UInt>(mVertices) * 3;
-
-            return ConstSpan<UInt16>(mBlock).Slice(First, GetTail() - First);
+            return mPolygons;
         }
 
         /// \brief Gets one polygon.
         ///
         /// \param Index The polygon to read, below \ref GetCount.
-        /// \return The \ref kSides vertex indices of the polygon, followed by what lies past each of its sides.
-        ZY_INLINE ConstSpan<UInt16> GetPolygon(UInt32 Index) const
+        /// \return The polygon, valid until the mesh is cleared or laid again.
+        ZY_INLINE ConstRef<Polygon> GetPolygon(UInt32 Index) const
         {
-            const UInt First = static_cast<UInt>(mVertices) * 3 + static_cast<UInt>(Index) * kSides * 2;
-
-            return ConstSpan<UInt16>(mBlock).Slice(First, kSides * 2);
-        }
-
-        /// \brief Gets the area of every polygon.
-        ///
-        /// \return The areas, one per polygon.
-        ZY_INLINE ConstSpan<UInt16> GetAreas() const
-        {
-            return ConstSpan<UInt16>(mBlock).Slice(GetTail(), mPolygons);
-        }
-
-        /// \brief Gets the lowest and highest floor height under every polygon.
-        ///
-        /// \return The heights in height steps, the lowest then the highest for each polygon.
-        ZY_INLINE ConstSpan<UInt16> GetLevels() const
-        {
-            return ConstSpan<UInt16>(mBlock).Slice(GetTail() + mPolygons, static_cast<UInt>(mPolygons) * 2);
-        }
-
-        /// \brief Gets the lowest and highest floor height under one polygon.
-        ///
-        /// \param Index The polygon to read, below \ref GetCount.
-        /// \return The lowest then the highest floor height, in height steps.
-        ZY_INLINE ConstSpan<UInt16> GetLevel(UInt32 Index) const
-        {
-            return GetLevels().Slice(static_cast<UInt>(Index) * 2, 2);
+            return mPolygons[Index];
         }
 
         /// \brief Gets the number of vertices.
@@ -167,7 +159,7 @@ namespace ZyNavigation
         /// \return The number of vertices.
         ZY_INLINE UInt32 GetCorners() const
         {
-            return mVertices;
+            return static_cast<UInt32>(mVertices.GetSize());
         }
 
         /// \brief Gets the number of polygons.
@@ -175,17 +167,7 @@ namespace ZyNavigation
         /// \return The number of polygons.
         ZY_INLINE UInt32 GetCount() const
         {
-            return mPolygons;
-        }
-
-    private:
-
-        /// \brief Gets where the per-polygon areas and heights start in the block, after the vertices and polygons.
-        ///
-        /// \return The offset of the first area in the block.
-        ZY_INLINE UInt GetTail() const
-        {
-            return static_cast<UInt>(mVertices) * 3 + static_cast<UInt>(mPolygons) * kSides * 2;
+            return static_cast<UInt32>(mPolygons.GetSize());
         }
 
     private:
@@ -193,8 +175,7 @@ namespace ZyNavigation
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        Sequence<UInt16> mBlock;
-        UInt32           mVertices;
-        UInt32           mPolygons;
+        Sequence<Vertex>  mVertices;
+        Sequence<Polygon> mPolygons;
     };
 }

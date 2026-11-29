@@ -32,10 +32,8 @@ namespace ZyNavigation
     {
         Way.Clear();
 
-        mAnchor = Anchor;
-
-        const UInt32 Start = Map.Snap(mAnchor, From, Reach);
-        const UInt32 Goal  = Map.Snap(mAnchor, Into, Reach);
+        const UInt32 Start = Map.Snap(Anchor, From, Reach);
+        const UInt32 Goal  = Map.Snap(Anchor, Into, Reach);
 
         if (Start == Chart::kNowhere || Goal == Chart::kNowhere)
         {
@@ -107,7 +105,7 @@ namespace ZyNavigation
                 Nearest = At;
             }
 
-            Map.Visit(mAnchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
+            Map.Visit(Anchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
             {
                 if (Next == Chart::kNowhere)
                 {
@@ -161,7 +159,7 @@ namespace ZyNavigation
 
         if (!Arrived)
         {
-            Into = Map.GetNearest(mAnchor, Last, Into);
+            Into = Map.GetNearest(Anchor, Last, Into);
         }
 
         // The end goes in first as a side of no length, then the sides crossed back to the start.
@@ -175,7 +173,7 @@ namespace ZyNavigation
             mSides.Append(Each.Left, Each.Right, At);
         }
 
-        Pull(Map, From, Into, Way);
+        Pull(Map, Anchor, From, Into, Way);
         return Arrived ? Outcome::Reached : Outcome::Partial;
     }
 
@@ -190,15 +188,13 @@ namespace ZyNavigation
         Vector2         Into,
         Ref<Vector3>    Stop)
     {
-        mAnchor = Anchor;
-
         // Walk the straight line first, polygon by polygon, which keeps the point on the floor it started on.
         for (UInt32 At = Polygon, Before = Chart::kNowhere, Step = 0; At != Chart::kNowhere && Step < kStride; ++Step)
         {
             Bool   Inside = true;
             UInt32 Onto   = Chart::kNowhere;
 
-            Map.Visit(mAnchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
+            Map.Visit(Anchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
             {
                 if (Vector2::Cross(Left, Right, Into) > 0.0f)
                 {
@@ -217,7 +213,7 @@ namespace ZyNavigation
 
             if (Inside)
             {
-                Stop = Vector3::FromXZ(Into, Map.GetHeight(mAnchor, At, Into));
+                Stop = Vector3::FromXZ(Into, Map.GetHeight(Anchor, At, Into));
                 return At;
             }
 
@@ -247,7 +243,7 @@ namespace ZyNavigation
             // Polygons wind so a point inside lies right of every side.
             Bool Inside = true;
 
-            Map.Visit(mAnchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
+            Map.Visit(Anchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
             {
                 Inside = Inside && Vector2::Cross(Left, Right, Into) <= 0.0f;
 
@@ -277,12 +273,12 @@ namespace ZyNavigation
 
             if (Inside)
             {
-                Stop = Vector3::FromXZ(Into, Map.GetHeight(mAnchor, At, Into));
+                Stop = Vector3::FromXZ(Into, Map.GetHeight(Anchor, At, Into));
                 return At;
             }
         }
 
-        Stop = Vector3(Landed.GetX(), Map.GetHeight(mAnchor, Nearest, Landed), Landed.GetY());
+        Stop = Vector3(Landed.GetX(), Map.GetHeight(Anchor, Nearest, Landed), Landed.GetY());
         return Nearest;
     }
 
@@ -307,7 +303,7 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Finder::Pull(ConstRef<Chart> Map, Vector3 From, Vector3 Into, Ref<Way> Way)
+    void Finder::Pull(ConstRef<Chart> Map, IntVector2 Anchor, Vector3 From, Vector3 Into, Ref<Way> Way)
     {
         // The sides were gathered from the goal back, so they are read in reverse.
         const SInt32 Last = static_cast<SInt32>(mSides.GetSize()) - 1;
@@ -365,7 +361,7 @@ namespace ZyNavigation
             // A corner takes the height of the floor past its side, and the end is appended once after the loop.
             if (ApexAt < Last)
             {
-                Way.Append(Vector3::FromXZ(Apex, Map.GetHeight(mAnchor, mSides[Last - ApexAt].Into, Apex)));
+                Way.Append(Vector3::FromXZ(Apex, Map.GetHeight(Anchor, mSides[Last - ApexAt].Into, Apex)));
             }
 
             // Restart the funnel at the corner, from the side it lies on.
