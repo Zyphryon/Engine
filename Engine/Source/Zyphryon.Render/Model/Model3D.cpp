@@ -118,6 +118,17 @@ namespace ZyRender
         {
             for (Ref<Branch> Part : Entry.Branches)
             {
+                // A branch naming no bone takes every bone of the rig whole.
+                if (Part.Root == 0)
+                {
+                    for (UInt Index = 0; Index < Rig.GetSize(); ++Index)
+                    {
+                        Part.Bones.Append(static_cast<UInt16>(Index));
+                        Part.Shares.Append(1.0f);
+                    }
+                    continue;
+                }
+
                 const SInt32 Head = mSkeleton->Find(Part.Root);
 
                 if (Head == Skeleton3D::kMissing)

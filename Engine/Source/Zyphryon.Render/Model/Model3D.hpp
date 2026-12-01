@@ -53,7 +53,7 @@ namespace ZyRender
             /// The node whose pose is laid over the base, which comes earlier in the graph.
             UInt8            Input = 0;
 
-            /// The hash of the bone heading the branch.
+            /// The hash of the bone heading the branch, or zero for a branch over every bone of the rig.
             UInt64           Root  = 0;
 
             /// The bones down from the root the branch's weight rises over, where `1` takes the whole branch at once.
@@ -82,6 +82,9 @@ namespace ZyRender
 
             /// The place of the slot a slot node plays, in the model's list of slots.
             UInt8            Slot      = 0;
+
+            /// The hash of the clip a slot node loops while its slot is given none, or zero to leave it empty.
+            UInt64           Clip      = 0;
 
             /// The base of a layered node, or the first input of a blend, which comes earlier in the graph.
             UInt8            First     = 0;

@@ -82,20 +82,6 @@ namespace ZyRender
         }
         Asset->SetMaterials(Move(Table));
 
-        // A model with no graph, or a graph that cannot be read, plays one slot over the whole rig.
-        Sequence<UInt64>         Slots;
-        Sequence<Model3D::Node>  Graph;
-
-        if (const JsonArray Nodes = Root.GetArray("Graph"); Nodes.GetSize() == 0 || !Wire(Nodes, Slots, Graph))
-        {
-            Slots.Clear();
-            Slots.Append("Default"_Hash);
-            
-            Graph.Clear();
-            Graph.Append();
-        }
-        Asset->SetGraph(Move(Slots), Move(Graph));
-
         const JsonArray List = Root.GetArray("Clips");
 
         Sequence<Model3D::Clip> Clips;
@@ -113,6 +99,25 @@ namespace ZyRender
             Clip.Mode   = Definition.GetEnum("Repeat", Repeat::Loop);
             Clip.Rate   = Max(Definition.GetNumber("Rate", 1.0f), 0.0f);
         }
+
+        // A model with no graph, or a graph that cannot be read, loops its first looping clip over the whole rig.
+        Sequence<UInt64>         Slots;
+        Sequence<Model3D::Node>  Graph;
+
+        if (const JsonArray Nodes = Root.GetArray("Graph"); Nodes.GetSize() == 0 || !Wire(Nodes, Slots, Graph))
+        {
+            const SInt Loop = Clips.Find([](ConstRef<Model3D::Clip> Entry)
+            {
+                return Entry.Mode == Repeat::Loop;
+            });
+
+            Slots.Clear();
+            Slots.Append("Default"_Hash);
+
+            Graph.Clear();
+            Graph.Append().Clip = (Loop < 0 ? 0 : Clips[Loop].Name);
+        }
+        Asset->SetGraph(Move(Slots), Move(Graph));
         Asset->SetClips(Move(Clips));
         return true;
     }
@@ -157,6 +162,10 @@ namespace ZyRender
                 {
                     Slots.Append(Slot);
                 }
+
+                // A slot node may loop a clip of its own while nothing is played in its slot.
+                const Text Clip = Definition.GetString("Clip");
+                Node.Clip = Clip.IsEmpty() ? 0 : Hash(Clip);
                 break;
             }
             case Kind::Layered:
@@ -171,7 +180,7 @@ namespace ZyRender
 
                     Ref<Model3D::Branch> Branch = Node.Branches.Append();
                     Branch.Input = Find(Entry.GetString("Input"));
-                    Branch.Root  = Hash(Entry.GetString("Root"));
+                    Branch.Root  = Entry.GetString("Root").IsEmpty() ? 0 : Hash(Entry.GetString("Root"));
                     Branch.Depth = static_cast<UInt8>(Clamp(Entry.GetNumber("Depth", 1.0f), 1.0f, 255.0f));
                 }
                 break;
