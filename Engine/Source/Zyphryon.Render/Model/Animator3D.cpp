@@ -67,7 +67,10 @@ namespace ZyRender
         mPalette.Clear();
 
         // The first slot plays on over the arriving rig, while a pose fading out stands on bones it need not carry.
-        mLanes.Resize(1);
+        if (mLanes.GetSize() > 1)
+        {
+            mLanes.Remove(1, mLanes.GetSize() - 1);
+        }
         Retire(mLanes[0].Sources[mLanes[0].Active ^ 1]);
     }
 
@@ -451,7 +454,7 @@ namespace ZyRender
     {
         if (mModel && mModel->HasCompleted())
         {
-            mLanes.Resize(Max<UInt>(mModel->GetSlots().GetSize(), 1));
+            mLanes.Expand(Max<UInt>(mModel->GetSlots().GetSize(), 1));
         }
     }
 
