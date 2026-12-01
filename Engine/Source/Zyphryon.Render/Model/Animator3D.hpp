@@ -100,12 +100,11 @@ namespace ZyRender
         /// \return `true` when a play-once clip is holding on its final pose, otherwise `false`.
         Bool HasEnded(UInt Slot) const;
 
-        /// \brief Gets how much of the posed rig a slot's clip makes up, as the graph weighs and blends it in.
+        /// \brief Gets how much of the posed rig a slot's clip made up at the last sample, as the graph weighs it in.
         ///
         /// \param Slot The place of the slot.
-        /// \param Time The current simulation time, in seconds, on the same clock every call is given.
         /// \return The share, from `0` for a slot seen nowhere to `1` for one that alone poses the rig.
-        Real32 GetShare(UInt Slot, Real64 Time) const;
+        Real32 GetShare(UInt Slot) const;
 
         /// \brief Sets the playback rate relative to the speed every clip plays at by its own rate.
         ///
@@ -232,6 +231,9 @@ namespace ZyRender
             /// The moment its play-once clip ran out, in seconds, or zero while it plays.
             Real64           Ended  = 0.0;
 
+            /// The share of the rig the slot posed at the last sample, from `0` to `1`.
+            Real32           Share  = 0.0f;
+
             /// The place of the clip playing in \ref Sources.
             UInt8            Active = 0;
 
@@ -248,9 +250,6 @@ namespace ZyRender
             /// The value it was last set to.
             Real32 Value = 0.0f;
         };
-
-        /// \brief Represents one weight for each node of a graph, by the node's place.
-        using Weights = Array<Real32, kMaximum<UInt8> + 1>;
 
         /// \brief Gives every slot of the model's graph a lane, once the model has landed.
         void Fit();
@@ -276,13 +275,6 @@ namespace ZyRender
         /// \param Time  The current simulation time, in seconds.
         /// \return The weight, from `0` for a slot holding nothing to `1` for one wholly in.
         static Real32 Weigh(ConstRef<Lane> Entry, Real64 Time);
-
-        /// \brief Works out how far each node of the model's graph stands in, and where each blend leans.
-        ///
-        /// \param Time   The current simulation time, in seconds.
-        /// \param Shown  Receives the weight each node stands in by, from `0` to `1`.
-        /// \param Toward Receives the weight of each blend's second input, from `0` to `1`.
-        void Gauge(Real64 Time, Ref<Weights> Shown, Ref<Weights> Toward) const;
 
         /// \brief Works out where a blend stands between its inputs, by the parameter driving it.
         ///

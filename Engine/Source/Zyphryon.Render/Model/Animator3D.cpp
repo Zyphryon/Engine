@@ -143,61 +143,9 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Real32 Animator3D::GetShare(UInt Slot, Real64 Time) const
+    Real32 Animator3D::GetShare(UInt Slot) const
     {
-        using Kind = Model3D::Node::Kind;
-
-        if (!mModel || !mModel->HasCompleted() || Slot >= mLanes.GetSize())
-        {
-            return 0.0f;
-        }
-
-        const ConstSpan<Model3D::Node> Graph = mModel->GetGraph();
-        const UInt                     Count = Graph.GetSize();
-
-        Weights Shown;
-        Weights Toward;
-        Gauge(Time, Shown, Toward);
-
-        // The pose is handed from the last node back to the ones it reads, each taking what of it shows its own.
-        Weights Reach;
-        Reach.Fill(0.0f);
-        Reach[Count - 1] = 1.0f;
-
-        Real32 Share = 0.0f;
-
-        for (UInt Index = Count; Index-- > 0;)
-        {
-            ConstRef<Model3D::Node> Node = Graph[Index];
-            const Real32            Here = Reach[Index];
-
-            switch (Node.Type)
-            {
-            case Kind::Slot:
-                Share += (Node.Slot == Slot ? Here : 0.0f);
-                break;
-            case Kind::Layered:
-            {
-                // A branch over the whole rig hides its base by as much as it stands in.
-                Real32 Under = Here;
-
-                for (ConstRef<Model3D::Branch> Part : Node.Branches)
-                {
-                    const Real32 Over = Here * Shown[Part.Input];
-
-                    Reach[Part.Input] += Over;
-                    Under             -= (Part.Root == 0 ? Over : 0.0f);
-                }
-                Reach[Node.First] += Max(Under, 0.0f);
-                break;
-            }
-            case Kind::Blend:
-                Reach[Node.First]  += Here * (1.0f - Toward[Index]);
-                Reach[Node.Second] += Here * Toward[Index];
-                break;
-            }
-        }
-        return Share;
+        return (Slot < mLanes.GetSize() ? mLanes[Slot].Share : 0.0f);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -335,20 +283,41 @@ namespace ZyRender
         Scratch.Reserve(Bones, Count + 1);
 
         // How far each node stands in, and each blend toward its second input, so no weight is worked out twice.
-        Weights                          Shown;
-        Weights                          Toward;
-        Array<Bool, kMaximum<UInt8> + 1> Needed;
-
-        Gauge(Time, Shown, Toward);
+        Array<Real32, kMaximum<UInt8> + 1> Shown;
+        Array<Real32, kMaximum<UInt8> + 1> Toward;
+        Array<Real32, kMaximum<UInt8> + 1> Reach;
+        Array<Bool,   kMaximum<UInt8> + 1> Needed;
 
         for (UInt Index = 0; Index < Count; ++Index)
         {
+            ConstRef<Model3D::Node> Node = Graph[Index];
+
+            switch (Node.Type)
+            {
+            case Kind::Slot:
+                Shown[Index] = Weigh(mLanes[Node.Slot], Time);
+                break;
+            case Kind::Layered:
+                Shown[Index] = Shown[Node.First];
+                break;
+            case Kind::Blend:
+                Toward[Index] = Lean(Node);
+                Shown[Index]  = Lerp(Shown[Node.First], Shown[Node.Second], Toward[Index]);
+                break;
+            }
             Needed[Index] = (Index + 1 == Count);
+            Reach[Index]  = (Index + 1 == Count ? 1.0f : 0.0f);
         }
 
+        // The pose is handed from the last node back to the ones it reads, each taking the share of it it shows.
         for (UInt Index = Count; Index-- > 0;)
         {
             ConstRef<Model3D::Node> Node = Graph[Index];
+
+            if (Node.Type == Kind::Slot)
+            {
+                mLanes[Node.Slot].Share = Reach[Index];
+            }
 
             if (!Needed[Index])
             {
@@ -359,15 +328,25 @@ namespace ZyRender
             {
                 Needed[Node.First] = true;
 
+                // A branch over the whole rig hides its base by as much as it stands in.
+                Real32 Under = Reach[Index];
+
                 for (ConstRef<Model3D::Branch> Part : Node.Branches)
                 {
+                    const Real32 Over = Reach[Index] * Shown[Part.Input];
+
                     Needed[Part.Input] = Needed[Part.Input] || Shown[Part.Input] > 0.0f;
+                    Reach[Part.Input] += Over;
+                    Under             -= (Part.Root == 0 ? Over : 0.0f);
                 }
+                Reach[Node.First] += Max(Under, 0.0f);
             }
             else if (Node.Type == Kind::Blend)
             {
                 Needed[Node.First]  = Needed[Node.First]  || Toward[Index] < 1.0f;
                 Needed[Node.Second] = Needed[Node.Second] || Toward[Index] > 0.0f;
+                Reach[Node.First]  += Reach[Index] * (1.0f - Toward[Index]);
+                Reach[Node.Second] += Reach[Index] * Toward[Index];
             }
         }
 
@@ -602,35 +581,6 @@ namespace ZyRender
         const Real64 Left = (Entry.Ended > 0.0 && !Entry.Hold) ? Entry.Fade - (Time - Entry.Ended) : Entry.Fade;
 
         return static_cast<Real32>(Clamp(Min(Into, Left) / Entry.Fade, 0.0, 1.0));
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Animator3D::Gauge(Real64 Time, Ref<Weights> Shown, Ref<Weights> Toward) const
-    {
-        using Kind = Model3D::Node::Kind;
-
-        const ConstSpan<Model3D::Node> Graph = mModel->GetGraph();
-
-        for (UInt Index = 0; Index < Graph.GetSize(); ++Index)
-        {
-            ConstRef<Model3D::Node> Node = Graph[Index];
-
-            switch (Node.Type)
-            {
-            case Kind::Slot:
-                Shown[Index] = Weigh(mLanes[Node.Slot], Time);
-                break;
-            case Kind::Layered:
-                Shown[Index] = Shown[Node.First];
-                break;
-            case Kind::Blend:
-                Toward[Index] = Lean(Node);
-                Shown[Index]  = Lerp(Shown[Node.First], Shown[Node.Second], Toward[Index]);
-                break;
-            }
-        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
