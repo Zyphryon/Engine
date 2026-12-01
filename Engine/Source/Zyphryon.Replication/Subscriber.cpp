@@ -685,6 +685,15 @@ namespace ZyReplication
 
     void Subscriber::Destroy(ZyScene::Entity Actor)
     {
+        // What this side plays outlives the replica it hangs from, since it arrives again wherever it went.
+        Actor.Children([](ZyScene::Entity Child)
+        {
+            if (Child.Has<Possessed>())
+            {
+                Child.Attach(ZyScene::Entity());
+            }
+        });
+
         if (const ConstPtr<Replica> Record = Actor.Get<const Replica>())
         {
             mReplicas.Erase(Record->GetIdentifier());
