@@ -105,4 +105,50 @@ namespace ZyRender
             }
         }
     }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Model3D::Lay()
+    {
+        const ConstSpan<Skeleton3D::Bone> Rig = mSkeleton->GetBones();
+        Sequence<UInt8>                   Steps;
+
+        for (Ref<Node> Entry : mGraph)
+        {
+            for (Ref<Branch> Part : Entry.Branches)
+            {
+                const SInt32 Head = mSkeleton->Find(Part.Root);
+
+                if (Head == Skeleton3D::kMissing)
+                {
+                    continue;
+                }
+
+                Steps.Clear();
+                Steps.Fill(0, Rig.GetSize());
+                Steps[Head] = 1;
+
+                Part.Bones.Append(static_cast<UInt16>(Head));
+                Part.Shares.Append(1.0f / static_cast<Real32>(Part.Depth));
+
+                // A parent precedes its children, so one pass hangs each bone a step under a parent already taken.
+                for (UInt Index = static_cast<UInt>(Head) + 1; Index < Rig.GetSize(); ++Index)
+                {
+                    const SInt16 Owner = Rig[Index].Parent;
+
+                    if (Owner == Skeleton3D::kRoot || Steps[Owner] == 0)
+                    {
+                        continue;
+                    }
+
+                    // A bone's share grows with how far under the root it hangs, settling the branch in over its depth.
+                    Steps[Index] = static_cast<UInt8>(Min<UInt>(Steps[Owner] + 1, Part.Depth));
+
+                    Part.Bones.Append(static_cast<UInt16>(Index));
+                    Part.Shares.Append(static_cast<Real32>(Steps[Index]) / static_cast<Real32>(Part.Depth));
+                }
+            }
+        }
+    }
 }

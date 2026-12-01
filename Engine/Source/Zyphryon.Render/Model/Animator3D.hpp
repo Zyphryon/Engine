@@ -20,13 +20,10 @@
 
 namespace ZyRender
 {
-    /// \brief Represents one playing instance of a model, holding its clip position and the palette posed from it.
+    /// \brief Represents one playing instance of a model, the clip in each slot of its graph and the palette posed.
     class ZY_API Animator3D final
     {
     public:
-
-        /// \brief The number of clips an animator holds at once, the one playing and the one it fades out of.
-        static constexpr UInt kSources = 2;
 
         /// \brief The value a slot takes while the clip asked for has not been found in the model.
         static constexpr UInt16 kUnresolved = kMaximum<UInt16>;
@@ -38,12 +35,18 @@ namespace ZyRender
         {
         public:
 
-            /// \brief Gets a pose sized to the given rig, growing the buffers when one is wider than any before.
+            /// \brief Makes room for a number of poses of a rig, growing the buffers when they are too small.
             ///
             /// \param Bones The number of bones the caller is about to pose.
-            /// \param Slot  The pose to hand out, below \ref kSources.
-            /// \return The pose covering exactly \p Bones, whose contents are indeterminate.
-            Skeleton3D::Pose Acquire(UInt Bones, UInt Slot = 0);
+            /// \param Count The number of poses to make room for.
+            void Reserve(UInt Bones, UInt Count);
+
+            /// \brief Gets a pose out of the room reserved, the same one each time it is asked for again.
+            ///
+            /// \param Bones The number of bones the room was reserved for.
+            /// \param Slot  The pose to hand out, below the count reserved.
+            /// \return The pose covering exactly \p Bones, whose contents are indeterminate until written.
+            Skeleton3D::Pose Acquire(UInt Bones, UInt Slot);
 
         private:
 
@@ -73,33 +76,34 @@ namespace ZyRender
             return mModel;
         }
 
-        /// \brief Gets the clip being played.
+        /// \brief Finds the slot of the model's graph a name belongs to.
         ///
-        /// \return The clip, or `nullptr` until the model has loaded and the clip asked for has been found in it.
-        ZY_INLINE ConstPtr<Model3D::Clip> GetClip() const
-        {
-            if (mModel && mModel->HasCompleted())
-            {
-                ConstRef<Source>               Active = mSources[mActive];
-                const ConstSpan<Model3D::Clip> Clips  = mModel->GetClips();
-                const Bool                     Found  = Active.Slot < Clips.GetSize() && Clips[Active.Slot].Name == Active.Name;
-                return Found ? AddressOf(Clips[Active.Slot]) : nullptr;
-            }
-            return nullptr;
-        }
+        /// \param Name The hash of the slot's name.
+        /// \return The place of the slot, or the first one while the model loads or when its graph has no such slot.
+        UInt Find(UInt64 Name) const;
+
+        /// \brief Gets the clip a slot plays.
+        ///
+        /// \param Slot The place of the slot.
+        /// \return The clip, or `nullptr` while the slot holds none or the model has not listed the one asked for.
+        ConstPtr<Model3D::Clip> GetClip(UInt Slot) const;
+
+        /// \brief Gets how far through its clip a slot is, counted the way \ref Play takes it back.
+        ///
+        /// \param Slot The place of the slot.
+        /// \return The share of the clip's duration elapsed from zero to one, or the share asked for until it starts.
+        Real32 GetPhase(UInt Slot) const;
+
+        /// \brief Checks whether a slot's clip that plays once has reached its end.
+        ///
+        /// \param Slot The place of the slot.
+        /// \return `true` when a play-once clip is holding on its final pose, otherwise `false`.
+        Bool HasEnded(UInt Slot) const;
 
         /// \brief Sets the playback rate relative to the speed every clip plays at by its own rate.
         ///
         /// \param Rate The rate, where `1` plays as authored, `0` holds the current pose and a negative one is `0`.
-        ZY_INLINE void SetRate(Real32 Rate)
-        {
-            mRate = Max(Rate, 0.0f);
-
-            for (Ref<Source> Entry : mSources)
-            {
-                Entry.Cursor.SetSpeed(mRate * Entry.Rate);
-            }
-        }
+        void SetRate(Real32 Rate);
 
         /// \brief Gets the playback rate relative to the speed every clip plays at by its own rate.
         ///
@@ -109,35 +113,34 @@ namespace ZyRender
             return mRate;
         }
 
-        /// \brief Gets how far through the clip the animator is, counted the way \ref Play takes it back.
+        /// \brief Sets a parameter the blends of the model's graph are driven by.
         ///
-        /// \return The share of the clip's duration elapsed from zero to one, or the share asked for until it starts.
-        ZY_INLINE Real32 GetPhase() const
-        {
-            ConstRef<Source> Active = mSources[mActive];
-            return Active.Bound ? Active.Cursor.GetProgress() : Active.Phase;
-        }
+        /// \param Name  The hash of the parameter's name.
+        /// \param Value The value to set, in whatever units the blends reading it were authored in.
+        void SetParameter(UInt64 Name, Real32 Value);
 
-        /// \brief Starts a clip of the model, playing it the way its \ref Model3D::Clip::Mode says.
+        /// \brief Starts a clip of the model in a slot of its graph, played the way its \ref Model3D::Clip::Mode says.
         ///
+        /// \param Slot      The place of the slot, as \ref Find gives it.
         /// \param Clip      The hash of the clip's name.
         /// \param Timestamp The time playback starts, in seconds, on the clock \ref Sample is given.
         /// \param Phase     The share of the clip to start at, where zero is its first pose.
-        /// \param Fade      The time to blend out of the clip already playing, in seconds, counted from the timestamp.
-        /// \param Back      `true` to return to the loop it cuts once a play-once clip ends, `false` to hold its end.
+        /// \param Fade      The seconds the slot fades out of its last clip, and in or out of holding none, over.
         /// \param Length    The seconds to play the clip over, or zero to play it at its own rate.
+        /// \param Hold      `true` to keep a play-once clip's final pose, `false` to fade the slot out once it ends.
         void Play(
+            UInt   Slot,
             UInt64 Clip,
             Real64 Timestamp,
             Real32 Phase  = 0.0f,
             Real64 Fade   = 0.0,
-            Bool   Back   = false,
-            Real64 Length = 0.0);
+            Real64 Length = 0.0,
+            Bool   Hold   = false);
 
-        /// \brief Advances the clip and samples the local pose it puts the rig in, leaving the palette as it was.
+        /// \brief Advances every slot and samples the local pose the graph puts the rig in, leaving the palette be.
         ///
         /// \param Time    The current simulation time, in seconds, on the same clock every call is given.
-        /// \param Scratch The working room to pose in, which holds the returned pose until it is acquired again.
+        /// \param Scratch The working room to pose in, which holds the returned pose until it is reserved again.
         /// \return The local transform of every bone, or an empty pose while the model rests or is still loading.
         Skeleton3D::Pose Sample(Real64 Time, Ref<Scratch> Scratch);
 
@@ -146,13 +149,13 @@ namespace ZyRender
         /// \param Pose The local transform of every bone as \ref Sample returned it, adjusted or not.
         void Compose(ConstRef<Skeleton3D::Pose> Pose);
 
-        /// \brief Advances the clip and rebuilds the palette it puts the rig in.
+        /// \brief Advances every slot and rebuilds the palette the graph puts the rig in.
         ///
         /// \param Time    The current simulation time, in seconds, on the same clock every call is given.
         /// \param Scratch The working room to pose in, which the call leaves in an indeterminate state.
         void Update(Real64 Time, Ref<Scratch> Scratch);
 
-        /// \brief Advances the clip without posing the rig, leaving the palette as it was.
+        /// \brief Advances every slot without posing the rig, leaving the palette as it was.
         ///
         /// \param Time The current simulation time, in seconds, on the same clock every call is given.
         void Advance(Real64 Time);
@@ -163,15 +166,6 @@ namespace ZyRender
         ZY_INLINE ConstSpan<Matrix4x3> GetPalette() const
         {
             return mPalette;
-        }
-
-        /// \brief Checks whether a clip that plays once has reached its end.
-        ///
-        /// \return `true` when a play-once clip is holding on its final pose, otherwise `false`.
-        ZY_INLINE Bool HasEnded() const
-        {
-            ConstRef<Source> Active = mSources[mActive];
-            return Active.Bound && Active.Cursor.IsComplete();
         }
 
     private:
@@ -213,12 +207,71 @@ namespace ZyRender
             Bool                  Covered   = false;
         };
 
-        /// \brief Moves the clip playing and the one it fades out of to a time, handing back the loop a once clip cut.
+        /// \brief Represents a slot of the graph as it plays, the clip it holds and the one that clip fades out of.
+        struct Lane final
+        {
+            /// The clip playing and the one it fades out of, by \ref Active.
+            Array<Source, 2> Sources;
+
+            /// The moment the slot began fading between its two clips, in seconds.
+            Real64           Epoch  = 0.0;
+
+            /// The seconds the slot fades between clips, and in or out of holding none, over.
+            Real64           Fade   = 0.0;
+
+            /// The moment the slot would have begun weighing in from nothing to stand where it stands, in seconds.
+            Real64           Raise  = 0.0;
+
+            /// The moment its play-once clip ran out, in seconds, or zero while it plays.
+            Real64           Ended  = 0.0;
+
+            /// The place of the clip playing in \ref Sources.
+            UInt8            Active = 0;
+
+            /// `true` to keep a play-once clip's final pose, `false` to fade the slot out once it ends.
+            Bool             Hold   = false;
+        };
+
+        /// \brief Represents a parameter the graph's blends are driven by.
+        struct Parameter final
+        {
+            /// The hash of the parameter's name.
+            UInt64 Name  = 0;
+
+            /// The value it was last set to.
+            Real32 Value = 0.0f;
+        };
+
+        /// \brief Gives every slot of the model's graph a lane, once the model has landed.
+        void Fit();
+
+        /// \brief Moves every slot's clips to a time, letting go of what ran out.
         ///
         /// \param Time The current simulation time, in seconds.
         /// \param Rig  The skeleton the clips are playing over.
-        /// \return `true` when a clip is playing and has a pose to sample, `false` when the model rests.
+        /// \return `true` when any slot holds a clip, `false` when the model rests.
         Bool Step(Real64 Time, ConstRef<Skeleton3D> Rig);
+
+        /// \brief Moves one slot's clips to a time, letting go of what ran out.
+        ///
+        /// \param Entry The slot.
+        /// \param Time  The current simulation time, in seconds.
+        /// \param Rig   The skeleton the clips are playing over.
+        /// \return `true` when the slot still holds a clip, `false` when it holds none.
+        Bool Proceed(Ref<Lane> Entry, Real64 Time, ConstRef<Skeleton3D> Rig);
+
+        /// \brief Works out how far into the pose a slot stands, as it weighs in from nothing and out again.
+        ///
+        /// \param Entry The slot.
+        /// \param Time  The current simulation time, in seconds.
+        /// \return The weight, from `0` for a slot holding nothing to `1` for one wholly in.
+        static Real32 Weigh(ConstRef<Lane> Entry, Real64 Time);
+
+        /// \brief Works out where a blend stands between its inputs, by the parameter driving it.
+        ///
+        /// \param Node The blend.
+        /// \return The weight of the second input, from `0` to `1`.
+        Real32 Lean(ConstRef<Model3D::Node> Node) const;
 
         /// \brief Finds the clip in the model and pairs it with the rig, starting it from its timestamp and phase.
         ///
@@ -233,10 +286,16 @@ namespace ZyRender
         /// \param Output Receives the local transform of every bone.
         void Evaluate(ConstRef<Source> Entry, ConstRef<Skeleton3D> Rig, ConstRef<Skeleton3D::Pose> Output) const;
 
-        /// \brief Lets a source go, ending whatever fade it was taking part in.
+        /// \brief Lets a source go, so it holds no clip.
         ///
         /// \param Entry The source to empty.
-        void Retire(Ref<Source> Entry);
+        static void Retire(Ref<Source> Entry);
+
+        /// \brief Copies one pose over another.
+        ///
+        /// \param Output Receives the local transform of every bone.
+        /// \param Input  The pose to copy, covering the same bones.
+        static void Assign(ConstRef<Skeleton3D::Pose> Output, ConstRef<Skeleton3D::Pose> Input);
 
     private:
 
@@ -244,14 +303,9 @@ namespace ZyRender
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Retainer<Model3D>   mModel;
-        Source              mSources[kSources];
+        Sequence<Lane>      mLanes;
+        Sequence<Parameter> mParameters;
         Sequence<Matrix4x3> mPalette;
-        Real64              mEpoch;
-        Real64              mFade;
-        Real64              mBack;
-        UInt64              mReturn;
-        Real32              mResume;
         Real32              mRate;
-        UInt8               mActive;
     };
 }

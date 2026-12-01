@@ -47,6 +47,61 @@ namespace ZyRender
             Real32                Rate = 1.0f;
         };
 
+        /// \brief Represents a branch of a layered node, the pose laid over the base on the bones under one bone.
+        struct Branch final
+        {
+            /// The node whose pose is laid over the base, which comes earlier in the graph.
+            UInt8            Input = 0;
+
+            /// The hash of the bone heading the branch.
+            UInt64           Root  = 0;
+
+            /// The bones down from the root the branch's weight rises over, where `1` takes the whole branch at once.
+            UInt8            Depth = 1;
+
+            /// The index of every bone of the branch, laid out once the rig has landed.
+            Sequence<UInt16> Bones;
+
+            /// The share of the weight each bone of \ref Bones takes, rising from the root over the depth.
+            Sequence<Real32> Shares;
+        };
+
+        /// \brief Represents a node of the model's animation graph, which poses the rig out of the nodes before it.
+        struct Node final
+        {
+            /// \brief Specifies how a node comes by its pose.
+            enum class Kind : UInt8
+            {
+                Slot,    ///< Plays the clip the slot is given, fading out of the one it held.
+                Layered, ///< Lays the pose of each branch over the base, on the bones of that branch alone.
+                Blend,   ///< Blends the first input toward the second by where a parameter stands between two values.
+            };
+
+            /// The way the node comes by its pose.
+            Kind             Type      = Kind::Slot;
+
+            /// The place of the slot a slot node plays, in the model's list of slots.
+            UInt8            Slot      = 0;
+
+            /// The base of a layered node, or the first input of a blend, which comes earlier in the graph.
+            UInt8            First     = 0;
+
+            /// The second input of a blend, which comes earlier in the graph.
+            UInt8            Second    = 0;
+
+            /// The pose the node writes, its own or the one of its first input when no other node reads that input.
+            UInt8            Register  = 0;
+
+            /// The hash of the parameter a blend is driven by.
+            UInt64           Parameter = 0;
+
+            /// The values of the parameter at which a blend shows its first input alone and its second alone.
+            Vector2          Range     = Vector2(0.0f, 1.0f);
+
+            /// The branches a layered node lays over its base, in the order they are laid.
+            Sequence<Branch> Branches;
+        };
+
     public:
 
         /// \brief Constructs a model resource with the given content key.
@@ -148,6 +203,32 @@ namespace ZyRender
             return Index < 0 ? nullptr : AddressOf(mClips[Index]);
         }
 
+        /// \brief Replaces the animation graph and the slots it plays clips in.
+        ///
+        /// \param Slots The hash of every slot's name, in the order the slot nodes name them by.
+        /// \param Graph The nodes, each reading only nodes before it, the last one posing the rig.
+        ZY_INLINE void SetGraph(AnyRef<Sequence<UInt64>> Slots, AnyRef<Sequence<Node>> Graph)
+        {
+            mSlots = Move(Slots);
+            mGraph = Move(Graph);
+        }
+
+        /// \brief Gets the slots the animation graph plays clips in.
+        ///
+        /// \return The hash of every slot's name, in the order the slot nodes name them by.
+        ZY_INLINE ConstSpan<UInt64> GetSlots() const
+        {
+            return mSlots;
+        }
+
+        /// \brief Gets the animation graph.
+        ///
+        /// \return The nodes, each reading only nodes before it, the last one posing the rig.
+        ZY_INLINE ConstSpan<Node> GetGraph() const
+        {
+            return mGraph;
+        }
+
     public:
 
         /// \brief Uploads the model's exclusively-owned mesh and materials to the GPU.
@@ -164,6 +245,10 @@ namespace ZyRender
         /// \see ZyContent::Resource::OnCreate(Ref<ZyEngine::Subsystem::Host>)
         Bool OnCreate(Ref<ZyEngine::Subsystem::Host> Host) override
         {
+            if (mSkeleton)
+            {
+                Lay();
+            }
             return Upload(* Host.GetService<ZyGraphic::Service>());
         }
 
@@ -178,6 +263,11 @@ namespace ZyRender
 
     private:
 
+        /// \brief Lays every branch of the graph out over the rig, which has landed by the time the model is created.
+        void Lay();
+
+    private:
+
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
@@ -185,5 +275,7 @@ namespace ZyRender
         Retainer<Skeleton3D>                    mSkeleton;
         Sequence<Retainer<ZyGraphic::Material>> mMaterials;
         Sequence<Clip>                          mClips;
+        Sequence<UInt64>                        mSlots;
+        Sequence<Node>                          mGraph;
     };
 }

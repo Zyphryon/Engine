@@ -152,6 +152,20 @@ namespace ZyRender
         /// \param Weight      The interpolation factor in the `[0, 1]` range.
         static void Blend(Ref<Pose> Destination, ConstRef<Pose> Source, Real32 Weight);
 
+        /// \brief Interpolates the listed bones of a pose toward another, in local space, leaving the rest as they are.
+        ///
+        /// \param Destination The pose to blend, receiving the result.
+        /// \param Source      The pose to blend toward.
+        /// \param Weight      The interpolation factor in the `[0, 1]` range, which every bone's own share scales.
+        /// \param Bones       The index of every bone to blend.
+        /// \param Shares      The share of the weight each bone of \p Bones takes, in the `[0, 1]` range.
+        static void Blend(
+            Ref<Pose>         Destination,
+            ConstRef<Pose>    Source,
+            Real32            Weight,
+            ConstSpan<UInt16> Bones,
+            ConstSpan<Real32> Shares);
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

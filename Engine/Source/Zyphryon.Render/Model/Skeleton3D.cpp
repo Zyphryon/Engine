@@ -147,4 +147,28 @@ namespace ZyRender
             Destination.Rotation[Index] = Quaternion::Slerp(Destination.Rotation[Index], Source.Rotation[Index], Weight);
         }
     }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Skeleton3D::Blend(
+        Ref<Pose>         Destination,
+        ConstRef<Pose>    Source,
+        Real32            Weight,
+        ConstSpan<UInt16> Bones,
+        ConstSpan<Real32> Shares)
+    {
+        ZY_ASSERT(Destination.GetSize() == Source.GetSize(), "Blending needs both poses to cover the same bones");
+        ZY_ASSERT(Bones.GetSize() == Shares.GetSize(), "Blending a branch needs a share for every bone of it");
+
+        for (UInt Entry = 0; Entry < Bones.GetSize(); ++Entry)
+        {
+            const UInt16 Index = Bones[Entry];
+            const Real32 Taken = Weight * Shares[Entry];
+
+            Destination.Position[Index] = Lerp(Destination.Position[Index], Source.Position[Index], Taken);
+            Destination.Scale[Index]    = Lerp(Destination.Scale[Index], Source.Scale[Index], Taken);
+            Destination.Rotation[Index] = Quaternion::Slerp(Destination.Rotation[Index], Source.Rotation[Index], Taken);
+        }
+    }
 }

@@ -13,7 +13,6 @@
 #include "MDLLoader.hpp"
 #include "Zyphryon.Content/Service.hpp"
 #include "Zyphryon.Graphic/Loader/MTLLoader.hpp"
-#include "Zyphryon.Render/Model/Model3D.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -83,6 +82,20 @@ namespace ZyRender
         }
         Asset->SetMaterials(Move(Table));
 
+        // A model with no graph, or a graph that cannot be read, plays one slot over the whole rig.
+        Sequence<UInt64>         Slots;
+        Sequence<Model3D::Node>  Graph;
+
+        if (const JsonArray Nodes = Root.GetArray("Graph"); Nodes.GetSize() == 0 || !Wire(Nodes, Slots, Graph))
+        {
+            Slots.Clear();
+            Slots.Append("Default"_Hash);
+            
+            Graph.Clear();
+            Graph.Append();
+        }
+        Asset->SetGraph(Move(Slots), Move(Graph));
+
         const JsonArray List = Root.GetArray("Clips");
 
         Sequence<Model3D::Clip> Clips;
@@ -102,5 +115,120 @@ namespace ZyRender
         }
         Asset->SetClips(Move(Clips));
         return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool MDLLoader::Wire(ConstRef<JsonArray> List, Ref<Sequence<UInt64>> Slots, Ref<Sequence<Model3D::Node>> Graph)
+    {
+        using Kind = Model3D::Node::Kind;
+
+        Sequence<UInt64> Names;
+        Bool             Valid = List.GetSize() <= kMaximum<UInt8>;
+
+        // An input names a node read before it, so the graph runs front to back in one pass.
+        const auto Find = [&](Text Name)
+        {
+            const SInt Found = Names.Find(Hash(Name));
+            Valid = Valid && Found >= 0;
+            return static_cast<UInt8>(Max<SInt>(Found, 0));
+        };
+
+        for (UInt Index = 0; Valid && Index < List.GetSize(); ++Index)
+        {
+            const JsonObject Definition = List.GetObject(Index);
+            const Text       Name       = Definition.GetString("Name");
+
+            Ref<Model3D::Node> Node = Graph.Append();
+            Node.Type = Definition.GetEnum("Node", Kind::Slot);
+
+            switch (Node.Type)
+            {
+            case Kind::Slot:
+            {
+                // A slot node plays the slot it names, or the one of its own name.
+                const UInt64 Slot  = Hash(Definition.GetString("Slot", Name));
+                const SInt   Found = Slots.Find(Slot);
+
+                Node.Slot = static_cast<UInt8>(Found >= 0 ? Found : Slots.GetSize());
+
+                if (Found < 0)
+                {
+                    Slots.Append(Slot);
+                }
+                break;
+            }
+            case Kind::Layered:
+            {
+                Node.First = Find(Definition.GetString("Base"));
+
+                const JsonArray Branches = Definition.GetArray("Branches");
+
+                for (UInt Part = 0; Part < Branches.GetSize(); ++Part)
+                {
+                    const JsonObject Entry = Branches.GetObject(Part);
+
+                    Ref<Model3D::Branch> Branch = Node.Branches.Append();
+                    Branch.Input = Find(Entry.GetString("Input"));
+                    Branch.Root  = Hash(Entry.GetString("Root"));
+                    Branch.Depth = static_cast<UInt8>(Clamp(Entry.GetNumber("Depth", 1.0f), 1.0f, 255.0f));
+                }
+                break;
+            }
+            case Kind::Blend:
+            {
+                const JsonArray Range = Definition.GetArray("Range");
+
+                Node.First     = Find(Definition.GetString("From"));
+                Node.Second    = Find(Definition.GetString("To"));
+                Node.Parameter = Hash(Definition.GetString("Parameter"));
+                Node.Range     = Vector2(Range.GetNumber(0, 0.0f), Range.GetNumber(1, 1.0f));
+                break;
+            }
+            }
+            Names.Append(Hash(Name));
+        }
+
+        // A node writes over its first input's pose when it alone reads it, which spares a copy every frame.
+        Array<UInt16, kMaximum<UInt8> + 1> Readers;
+
+        for (ConstRef<Model3D::Node> Node : Graph)
+        {
+            if (Node.Type != Kind::Slot)
+            {
+                ++Readers[Node.First];
+            }
+
+            if (Node.Type == Kind::Blend)
+            {
+                ++Readers[Node.Second];
+            }
+
+            for (ConstRef<Model3D::Branch> Part : Node.Branches)
+            {
+                ++Readers[Part.Input];
+            }
+        }
+
+        for (UInt Index = 0; Index < Graph.GetSize(); ++Index)
+        {
+            Ref<Model3D::Node> Node = Graph[Index];
+            
+            if (Node.Type != Kind::Slot && Readers[Node.First] == 1)
+            {
+                Node.Register = Graph[Node.First].Register;
+            }
+            else
+            {
+                Node.Register = static_cast<UInt8>(Index);
+            }
+        }
+
+        if (!Valid)
+        {
+            LOG_W("Model: an animation graph names a node it has not read yet, and plays one slot instead");
+        }
+        return Valid;
     }
 }

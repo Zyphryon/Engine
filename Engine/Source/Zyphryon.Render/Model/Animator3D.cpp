@@ -21,17 +21,23 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Skeleton3D::Pose Animator3D::Scratch::Acquire(UInt Bones, UInt Slot)
+    void Animator3D::Scratch::Reserve(UInt Bones, UInt Count)
     {
-        ZY_ASSERT(Slot < kSources, "Scratch hands out one pose per source");
-
-        // Every pose shares one set of buffers, so a wider rig grows all of them together.
-        if (const UInt Total = Bones * kSources; mPosition.GetSize() < Total)
+        // Every pose shares one set of buffers, so a wider rig or a larger graph grows all of them together.
+        if (const UInt Total = Bones * Count; mPosition.GetSize() < Total)
         {
             mPosition.Resize(Total);
             mScale.Resize(Total);
             mRotation.Resize(Total);
         }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Skeleton3D::Pose Animator3D::Scratch::Acquire(UInt Bones, UInt Slot)
+    {
+        ZY_ASSERT((Slot + 1) * Bones <= mPosition.GetSize(), "Scratch hands out only the poses it was reserved for");
 
         const UInt Offset = Slot * Bones;
 
@@ -45,14 +51,9 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     Animator3D::Animator3D()
-        : mEpoch  { 0.0 },
-          mFade   { 0.0 },
-          mBack   { 0.0 },
-          mReturn { 0 },
-          mResume { 0.0f },
-          mRate   { 1.0f },
-          mActive { 0 }
+        : mRate { 1.0f }
     {
+        mLanes.Resize(1);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -60,50 +61,147 @@ namespace ZyRender
 
     void Animator3D::SetModel(ConstRetainer<Model3D> Model)
     {
-        mModel  = Model;
-        mReturn = 0;
+        mModel = Model;
 
         // The bone count is unknown until the rig lands, so sizing the palette again pairs every source with it anew.
         mPalette.Clear();
 
-        // The pose being faded out stands on bones the arriving rig need not carry.
-        Retire(mSources[mActive ^ 1]);
+        // The first slot plays on over the arriving rig, while a pose fading out stands on bones it need not carry.
+        mLanes.Resize(1);
+        Retire(mLanes[0].Sources[mLanes[0].Active ^ 1]);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Animator3D::Play(UInt64 Clip, Real64 Timestamp, Real32 Phase, Real64 Fade, Bool Back, Real64 Length)
+    UInt Animator3D::Find(UInt64 Name) const
     {
-        // A clip played once over another keeps the loop the first one cut, as only a loop is gone back to.
-        if (!Back)
+        if (!mModel || !mModel->HasCompleted())
         {
-            mReturn = 0;
-        }
-        else if (const ConstPtr<Model3D::Clip> Leaving = GetClip(); Leaving && Leaving->Mode == Repeat::Loop)
-        {
-            mReturn = Leaving->Name;
-            mResume = GetPhase();
-            mBack   = Fade;
+            return 0;
         }
 
+        const ConstSpan<UInt64> Slots = mModel->GetSlots();
+
+        for (UInt Index = 0; Index < Slots.GetSize(); ++Index)
+        {
+            if (Slots[Index] == Name)
+            {
+                return Index;
+            }
+        }
+        return 0;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    ConstPtr<Model3D::Clip> Animator3D::GetClip(UInt Slot) const
+    {
+        if (!mModel || !mModel->HasCompleted() || Slot >= mLanes.GetSize())
+        {
+            return nullptr;
+        }
+
+        ConstRef<Source>               Active = mLanes[Slot].Sources[mLanes[Slot].Active];
+        const ConstSpan<Model3D::Clip> Clips  = mModel->GetClips();
+        const Bool                     Found  = Active.Slot < Clips.GetSize() && Clips[Active.Slot].Name == Active.Name;
+        return Found ? AddressOf(Clips[Active.Slot]) : nullptr;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Real32 Animator3D::GetPhase(UInt Slot) const
+    {
+        if (Slot >= mLanes.GetSize())
+        {
+            return 0.0f;
+        }
+
+        ConstRef<Source> Active = mLanes[Slot].Sources[mLanes[Slot].Active];
+        return Active.Bound ? Active.Cursor.GetProgress() : Active.Phase;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Animator3D::HasEnded(UInt Slot) const
+    {
+        if (Slot >= mLanes.GetSize())
+        {
+            return false;
+        }
+
+        ConstRef<Source> Active = mLanes[Slot].Sources[mLanes[Slot].Active];
+        return Active.Bound && Active.Cursor.IsComplete();
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Animator3D::SetRate(Real32 Rate)
+    {
+        mRate = Max(Rate, 0.0f);
+
+        for (Ref<Lane> Entry : mLanes)
+        {
+            for (Ref<Source> Each : Entry.Sources)
+            {
+                Each.Cursor.SetSpeed(mRate * Each.Rate);
+            }
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Animator3D::SetParameter(UInt64 Name, Real32 Value)
+    {
+        for (Ref<Parameter> Entry : mParameters)
+        {
+            if (Entry.Name == Name)
+            {
+                Entry.Value = Value;
+                return;
+            }
+        }
+        mParameters.Append(Name, Value);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Animator3D::Play(UInt Slot, UInt64 Clip, Real64 Timestamp, Real32 Phase, Real64 Fade, Real64 Length, Bool Hold)
+    {
+        Fit();
+
+        Ref<Lane> Entry = mLanes[Slot];
+
+        // The slot weighs in on from where it stands, so a clip arriving as another eases out takes over unbroken.
+        const Real32 Standing = Weigh(Entry, Timestamp);
+
         // Only a clip already paired with the rig has a pose worth fading out of.
-        if (Fade > 0.0 && mSources[mActive].Motion && mSources[mActive].Bound)
+        if (Fade > 0.0 && Entry.Sources[Entry.Active].Motion && Entry.Sources[Entry.Active].Bound)
         {
             // A fade cut short before its half keeps fading out of the clip that still weighs more.
-            if (mFade <= 0.0 || Timestamp - mEpoch >= mFade * 0.5)
+            if (!Entry.Sources[Entry.Active ^ 1].Motion || Timestamp - Entry.Epoch >= Entry.Fade * 0.5)
             {
-                mActive ^= 1;
+                Entry.Active ^= 1;
             }
-            mEpoch = Timestamp;
-            mFade  = Fade;
+            Entry.Epoch = Timestamp;
         }
         else
         {
-            Retire(mSources[mActive ^ 1]);
+            Retire(Entry.Sources[Entry.Active ^ 1]);
         }
 
-        Ref<Source> Incoming = mSources[mActive];
+        Entry.Fade  = Fade;
+        Entry.Raise = Timestamp - Standing * Fade;
+        Entry.Ended = 0.0;
+        Entry.Hold  = Hold;
+
+        Ref<Source> Incoming = Entry.Sources[Entry.Active];
         Incoming.Name      = Clip;
         Incoming.Timestamp = Timestamp;
         Incoming.Phase     = Phase;
@@ -113,8 +211,8 @@ namespace ZyRender
         // Found at once in a model that has landed, so the clip asked for is the one reported from here on.
         if (mModel && mModel->HasCompleted())
         {
-            const ConstPtr<Model3D::Clip> Entry = mModel->FindClip(Clip);
-            Incoming.Slot = Entry ? static_cast<UInt16>(Entry - mModel->GetClips().GetData()) : kUnresolved;
+            const ConstPtr<Model3D::Clip> Found = mModel->FindClip(Clip);
+            Incoming.Slot = Found ? static_cast<UInt16>(Found - mModel->GetClips().GetData()) : kUnresolved;
         }
     }
 
@@ -123,6 +221,8 @@ namespace ZyRender
 
     Skeleton3D::Pose Animator3D::Sample(Real64 Time, Ref<Scratch> Scratch)
     {
+        using Kind = Model3D::Node::Kind;
+
         // The rig and every clip load with the model, so there is nothing to pose until it has landed.
         if (!mModel || !mModel->HasCompleted())
         {
@@ -143,37 +243,154 @@ namespace ZyRender
         {
             mPalette.Resize(Bones);
 
-            for (Ref<Source> Entry : mSources)
+            for (Ref<Lane> Entry : mLanes)
             {
-                Entry.Bound = false;
+                Entry.Sources[0].Bound = false;
+                Entry.Sources[1].Bound = false;
             }
         }
 
-        // No clip, or one the model does not list, leaves the model in its rest pose.
+        // No clip in any slot, or ones the model does not list, leaves the model in its rest pose.
         if (!Step(Time, * Rig))
         {
             return Skeleton3D::Pose();
         }
 
-        ConstRef<Source> Active   = mSources[mActive];
-        ConstRef<Source> Outgoing = mSources[mActive ^ 1];
+        const ConstSpan<Model3D::Node> Graph = mModel->GetGraph();
+        const UInt                     Count = Graph.GetSize();
 
-        Skeleton3D::Pose Pose = Scratch.Acquire(Bones, 0);
-        Evaluate(Active, * Rig, Pose);
+        // Each node has a pose of its own, and one more holds the clip a slot fades out of.
+        Scratch.Reserve(Bones, Count + 1);
 
-        // Only a clip still fading out is left holding its motion by the step.
-        if (Outgoing.Motion)
+        // How far each node stands in, and each blend toward its second input, so no weight is worked out twice.
+        Array<Real32, kMaximum<UInt8> + 1> Shown;
+        Array<Real32, kMaximum<UInt8> + 1> Toward;
+        Array<Bool,   kMaximum<UInt8> + 1> Needed;
+
+        for (UInt Index = 0; Index < Count; ++Index)
         {
-            const Skeleton3D::Pose Fading = Scratch.Acquire(Bones, 1);
-            const Real32           Weight = static_cast<Real32>(Clamp((Time - mEpoch) / mFade, 0.0, 1.0));
+            ConstRef<Model3D::Node> Node = Graph[Index];
 
-            Evaluate(Outgoing, * Rig, Fading);
-
-            // Toward the outgoing clip by what is left of the fade.
-            Skeleton3D::Blend(Pose, Fading, 1.0f - Weight);
+            switch (Node.Type)
+            {
+            case Kind::Slot:
+                Shown[Index] = Weigh(mLanes[Node.Slot], Time);
+                break;
+            case Kind::Layered:
+                Shown[Index] = Shown[Node.First];
+                break;
+            case Kind::Blend:
+                Toward[Index] = Lean(Node);
+                Shown[Index]  = Lerp(Shown[Node.First], Shown[Node.Second], Toward[Index]);
+                break;
+            }
+            Needed[Index] = (Index + 1 == Count);
         }
 
-        return Pose;
+        for (UInt Index = Count; Index-- > 0;)
+        {
+            ConstRef<Model3D::Node> Node = Graph[Index];
+
+            if (!Needed[Index])
+            {
+                continue;
+            }
+
+            if (Node.Type == Kind::Layered)
+            {
+                Needed[Node.First] = true;
+
+                for (ConstRef<Model3D::Branch> Part : Node.Branches)
+                {
+                    Needed[Part.Input] = Needed[Part.Input] || Shown[Part.Input] > 0.0f;
+                }
+            }
+            else if (Node.Type == Kind::Blend)
+            {
+                Needed[Node.First]  = Needed[Node.First]  || Toward[Index] < 1.0f;
+                Needed[Node.Second] = Needed[Node.Second] || Toward[Index] > 0.0f;
+            }
+        }
+
+        for (UInt Index = 0; Index < Count; ++Index)
+        {
+            ConstRef<Model3D::Node> Node = Graph[Index];
+
+            if (!Needed[Index])
+            {
+                continue;
+            }
+
+            Skeleton3D::Pose Pose = Scratch.Acquire(Bones, Node.Register);
+
+            switch (Node.Type)
+            {
+            case Kind::Slot:
+            {
+                ConstRef<Lane>   Entry    = mLanes[Node.Slot];
+                ConstRef<Source> Active   = Entry.Sources[Entry.Active];
+                ConstRef<Source> Outgoing = Entry.Sources[Entry.Active ^ 1];
+
+                // A slot holding nothing stands the rig at rest, which its weight keeps out of sight.
+                if (!Active.Motion)
+                {
+                    Rig->Rest(Pose);
+                    break;
+                }
+                Evaluate(Active, * Rig, Pose);
+
+                // Toward the clip fading out by what is left of the fade.
+                if (Outgoing.Motion)
+                {
+                    const Skeleton3D::Pose Fading = Scratch.Acquire(Bones, Count);
+                    const Real64           Spent  = (Time - Entry.Epoch) / Entry.Fade;
+
+                    Evaluate(Outgoing, * Rig, Fading);
+                    Skeleton3D::Blend(Pose, Fading, 1.0f - static_cast<Real32>(Clamp(Spent, 0.0, 1.0)));
+                }
+                break;
+            }
+            case Kind::Layered:
+            {
+                // A base no other node reads was posed in this node's own room, so it is laid over as it stands.
+                if (Graph[Node.First].Register != Node.Register)
+                {
+                    Assign(Pose, Scratch.Acquire(Bones, Graph[Node.First].Register));
+                }
+
+                // Each branch lays its input over the base by how far that input stands in, on its own bones alone.
+                for (ConstRef<Model3D::Branch> Part : Node.Branches)
+                {
+                    const Real32 Weight = Shown[Part.Input];
+
+                    // A branch laid out over a rig since reloaded with fewer bones is passed over, not read past.
+                    if (Weight > 0.0f && !Part.Bones.IsEmpty() && Part.Bones[Part.Bones.GetSize() - 1] < Bones)
+                    {
+                        Skeleton3D::Blend(
+                            Pose, Scratch.Acquire(Bones, Graph[Part.Input].Register), Weight, Part.Bones, Part.Shares);
+                    }
+                }
+                break;
+            }
+            case Kind::Blend:
+            {
+                const Real32 Turned = Toward[Index];
+                const UInt8  Taken  = Graph[Turned < 1.0f ? Node.First : Node.Second].Register;
+
+                if (Taken != Node.Register)
+                {
+                    Assign(Pose, Scratch.Acquire(Bones, Taken));
+                }
+
+                if (Turned > 0.0f && Turned < 1.0f)
+                {
+                    Skeleton3D::Blend(Pose, Scratch.Acquire(Bones, Graph[Node.Second].Register), Turned);
+                }
+                break;
+            }
+            }
+        }
+        return Scratch.Acquire(Bones, Graph[Count - 1].Register);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -230,38 +447,119 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Animator3D::Fit()
+    {
+        if (mModel && mModel->HasCompleted())
+        {
+            mLanes.Resize(Max<UInt>(mModel->GetSlots().GetSize(), 1));
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     Bool Animator3D::Step(Real64 Time, ConstRef<Skeleton3D> Rig)
     {
-        // A clip played once that ran out on the last advance hands the rig back to the loop it cut.
-        if (mReturn != 0 && HasEnded())
-        {
-            Play(mReturn, Time, mResume, mBack);
-        }
+        Fit();
 
-        Ref<Source> Active = mSources[mActive];
+        Bool Playing = false;
+
+        for (Ref<Lane> Entry : mLanes)
+        {
+            Playing = Proceed(Entry, Time, Rig) || Playing;
+        }
+        return Playing;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Animator3D::Proceed(Ref<Lane> Entry, Real64 Time, ConstRef<Skeleton3D> Rig)
+    {
+        Ref<Source> Active   = Entry.Sources[Entry.Active];
+        Ref<Source> Outgoing = Entry.Sources[Entry.Active ^ 1];
+
+        if (Active.Name == 0)
+        {
+            return false;
+        }
 
         // Paired before the advance, so the clip runs from its timestamp however long the model took to land.
         Rebind(Active, Rig);
         Active.Cursor.Advance(Time);
 
-        if (!Active.Motion)
-        {
-            return false;
-        }
-
-        Ref<Source> Outgoing = mSources[mActive ^ 1];
-
-        // The outgoing clip keeps playing, so a stride caught mid-swing finishes instead of sliding.
-        if (Outgoing.Motion && mFade > 0.0 && Time - mEpoch < mFade)
+        // The clip fading out keeps playing, so a stride caught mid-swing finishes instead of sliding.
+        if (Outgoing.Motion && Time - Entry.Epoch < Entry.Fade)
         {
             Rebind(Outgoing, Rig);
             Outgoing.Cursor.Advance(Time);
         }
-        else if (mFade > 0.0 || Outgoing.Motion)
+        else if (Outgoing.Name != 0)
         {
             Retire(Outgoing);
         }
+
+        // A clip played once holds its end, and the slot eases out of it after unless it was asked to hold.
+        if (Active.Motion && Active.Cursor.IsComplete() && Entry.Ended <= 0.0)
+        {
+            Entry.Ended = Time;
+        }
+
+        if (!Active.Motion || (!Entry.Hold && Entry.Ended > 0.0 && Time - Entry.Ended >= Entry.Fade))
+        {
+            Retire(Active);
+            Retire(Outgoing);
+            return false;
+        }
         return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Real32 Animator3D::Weigh(ConstRef<Lane> Entry, Real64 Time)
+    {
+        if (Entry.Sources[Entry.Active].Name == 0)
+        {
+            return 0.0f;
+        }
+
+        if (Entry.Fade <= 0.0)
+        {
+            return 1.0f;
+        }
+
+        // In over the fade from when it rose, and out over the fade from when its clip ran out unless it holds.
+        const Real64 Into = Time - Entry.Raise;
+        const Real64 Left = (Entry.Ended > 0.0 && !Entry.Hold) ? Entry.Fade - (Time - Entry.Ended) : Entry.Fade;
+
+        return static_cast<Real32>(Clamp(Min(Into, Left) / Entry.Fade, 0.0, 1.0));
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Real32 Animator3D::Lean(ConstRef<Model3D::Node> Node) const
+    {
+        Real32 Value = 0.0f;
+
+        for (ConstRef<Parameter> Entry : mParameters)
+        {
+            if (Entry.Name == Node.Parameter)
+            {
+                Value = Entry.Value;
+                break;
+            }
+        }
+
+        // A blend authored over no range turns over at once where its two values meet.
+        const Vector2 Range = Node.Range;
+
+        if (Range.GetX() == Range.GetY())
+        {
+            return Value >= Range.GetY() ? 1.0f : 0.0f;
+        }
+        return Clamp((Value - Range.GetX()) / (Range.GetY() - Range.GetX()), 0.0f, 1.0f);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -319,13 +617,24 @@ namespace ZyRender
 
     void Animator3D::Retire(Ref<Source> Entry)
     {
-        mFade = 0.0;
-
         Entry.Name    = 0;
         Entry.Slot    = kUnresolved;
         Entry.Motion  = Retainer<Animation3D>();
         Entry.Binding.Clear();
         Entry.Bound   = false;
         Entry.Covered = false;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Animator3D::Assign(ConstRef<Skeleton3D::Pose> Output, ConstRef<Skeleton3D::Pose> Input)
+    {
+        for (UInt Index = 0; Index < Output.GetSize(); ++Index)
+        {
+            Output.Position[Index] = Input.Position[Index];
+            Output.Scale[Index]    = Input.Scale[Index];
+            Output.Rotation[Index] = Input.Rotation[Index];
+        }
     }
 }
