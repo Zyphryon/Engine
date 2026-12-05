@@ -43,6 +43,31 @@ namespace ZyRender
 
             mRegistry.Assign(mBones[Index].Name, static_cast<UInt16>(Index));
         }
+
+        mRest.Resize(mBones.GetSize());
+
+        // Bones are sorted parents-first, so each world transform can compose in place from one already written.
+        for (UInt Index = 0; Index < mBones.GetSize(); ++Index)
+        {
+            ConstRef<Bone> Entry = mBones[Index];
+
+            const Matrix4x3 Local = Matrix4x3::FromTransform(Entry.Position, Entry.Scale, Entry.Rotation);
+
+            if (Entry.Parent == kRoot)
+            {
+                mRest[Index] = Local;
+            }
+            else
+            {
+                mRest[Index] = mRest[Entry.Parent] * Local;
+            }
+        }
+
+        // Folding in each bone's inverse bind pose turns the world transforms into skinning matrices.
+        for (UInt Index = 0; Index < mBones.GetSize(); ++Index)
+        {
+            mRest[Index] *= mBones[Index].Inverse;
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -94,27 +119,10 @@ namespace ZyRender
     {
         ZY_ASSERT(Palette.GetSize() >= mBones.GetSize(), "Bind palette needs an output slot for every bone");
 
-        // Bones are sorted parents-first, so each world transform can compose in place from one already written.
-        for (UInt Index = 0; Index < mBones.GetSize(); ++Index)
+        // The rest pose never changes once the bones are set, so its palette was worked out with them.
+        for (UInt Index = 0; Index < mRest.GetSize(); ++Index)
         {
-            ConstRef<Bone> Entry = mBones[Index];
-
-            const Matrix4x3 Local = Matrix4x3::FromTransform(Entry.Position, Entry.Scale, Entry.Rotation);
-
-            if (Entry.Parent == kRoot)
-            {
-                Palette[Index] = Local;
-            }
-            else
-            {
-                Palette[Index] = Palette[Entry.Parent] * Local;
-            }
-        }
-
-        // Folding in each bone's inverse bind pose turns the world transforms into skinning matrices.
-        for (UInt Index = 0; Index < mBones.GetSize(); ++Index)
-        {
-            Palette[Index] *= mBones[Index].Inverse;
+            Palette[Index] = mRest[Index];
         }
     }
 

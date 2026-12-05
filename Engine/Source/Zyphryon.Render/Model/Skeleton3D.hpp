@@ -169,5 +169,6 @@ namespace ZyRender
 
         Sequence<Bone>        mBones;
         Table<UInt64, UInt16> mRegistry;
+        Sequence<Matrix4x3>   mRest;
     };
 }
