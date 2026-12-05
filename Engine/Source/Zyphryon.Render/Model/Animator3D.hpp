@@ -166,6 +166,13 @@ namespace ZyRender
         /// \param Time The current simulation time, in seconds, on the same clock every call is given.
         void Advance(Real64 Time);
 
+        /// \brief Works out a number two animators wearing one model share while their graphs would pose the rig alike.
+        ///
+        /// \param Time  The current simulation time, in seconds, the slots were last advanced to.
+        /// \param Grain The number of parts each phase, weight and fade is cut into, two poses in one part being alike.
+        /// \return The number, or zero while the model is still loading or before the slots were first advanced.
+        UInt64 Likeness(Real64 Time, UInt32 Grain) const;
+
         /// \brief Gets the matrices the vertex shader deforms by, one per bone.
         ///
         /// \return The palette, or an empty span until the model has landed and been posed.
@@ -251,6 +258,22 @@ namespace ZyRender
             Real32 Value = 0.0f;
         };
 
+        /// \brief Represents how far each node of the graph stands in, and whether the pose reads it.
+        struct Plan final
+        {
+            /// The weight each node stands in with, from `0` to `1`, by its slot's fade or by the inputs it blends.
+            Array<Real32, kMaximum<UInt8> + 1> Shown;
+
+            /// The lean of each blend toward its second input, from `0` to `1`.
+            Array<Real32, kMaximum<UInt8> + 1> Toward;
+
+            /// The share of the posed rig each node makes up, from `0` to `1`.
+            Array<Real32, kMaximum<UInt8> + 1> Reach;
+
+            /// `true` for each node the pose reads, `false` for one it passes over.
+            Array<Bool,   kMaximum<UInt8> + 1> Needed;
+        };
+
         /// \brief Gives every slot of the model's graph a lane, once the model has landed.
         void Fit();
 
@@ -281,6 +304,12 @@ namespace ZyRender
         /// \param Node The blend.
         /// \return The weight of the second input, from `0` to `1`.
         Real32 Lean(ConstRef<Model3D::Node> Node) const;
+
+        /// \brief Works out how far each node of the graph stands in, handing the pose from the last node back.
+        ///
+        /// \param Time   The current simulation time, in seconds.
+        /// \param Output Receives the weight, lean and share of every node, and whether the pose reads it.
+        void Balance(Real64 Time, Ref<Plan> Output) const;
 
         /// \brief Finds the clip in the model and pairs it with the rig, starting it from its timestamp and phase.
         ///
