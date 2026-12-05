@@ -403,10 +403,10 @@ namespace ZyScene
         /// \brief Makes the entity the last child of another, taking it from any parent it had.
         ///
         /// \param Parent The entity to attach it to, or one naming nothing to make it a root.
-        /// \return `true` if it moved, `false` when a sibling there has its name or the parent stands beneath it.
+        /// \return `true` if it moved, `false` when the parent stands beneath it.
         ZY_INLINE Bool Attach(Entity Parent) const
         {
-            if (!IsFree(Parent.IsAlive() ? Parent.GetIndex() : 0, GetName()) || Parent.IsDescendantOf(* this, true))
+            if (Parent.IsDescendantOf(* this, true))
             {
                 return false;
             }
@@ -542,17 +542,11 @@ namespace ZyScene
             }
         }
 
-        /// \brief Gives the entity the name it is found by among its siblings, and that tools show.
+        /// \brief Gives the entity the name that tools show.
         ///
         /// \param Name The name, or empty to take it away.
-        /// \return `true` if the entity answers to the name now, `false` when a sibling already does.
-        ZY_INLINE Bool SetName(Text Name) const
+        ZY_INLINE void SetName(Text Name) const
         {
-            if (!IsFree(mStorage->mDirectory.GetParent(GetIndex()), Name))
-            {
-                return false;
-            }
-
             if (Name.IsEmpty())
             {
                 Remove<Named>();
@@ -561,7 +555,6 @@ namespace ZyScene
             {
                 Set(Named(Name));
             }
-            return true;
         }
 
         /// \brief Gets the name the entity answers to.
@@ -674,21 +667,6 @@ namespace ZyScene
         ZY_INLINE Entity Wrap(UInt32 Index) const
         {
             return Index ? Entity(mStorage, mStorage->mDirectory.GetHandle(Index)) : Entity();
-        }
-
-        /// \brief Checks whether a name is free among the children of a parent.
-        ///
-        /// \param Parent The slot number of the parent, or zero for a root, whose name nothing looks up.
-        /// \param Name   The name, or empty for none.
-        /// \return `true` if no other child answers to it, `false` otherwise.
-        ZY_INLINE Bool IsFree(UInt32 Parent, Text Name) const
-        {
-            if (Parent != 0 && !Name.IsEmpty())
-            {
-                const UInt32 Holder = mStorage->FindChild(Parent, Name);
-                return Holder == 0 || Holder == GetIndex();
-            }
-            return true;
         }
 
     private:

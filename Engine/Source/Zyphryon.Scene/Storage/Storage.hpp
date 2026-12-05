@@ -406,13 +406,6 @@ namespace ZyScene
         /// \param Parent The new parent, which must not stand beneath it, or one naming nothing alive to detach.
         void Attach(Handle Actor, Handle Parent);
 
-        /// \brief Finds a child of an entity by its name.
-        ///
-        /// \param Parent The slot of the parent.
-        /// \param Name   The \ref Named value the child carries.
-        /// \return The slot of the child, or zero.
-        UInt32 FindChild(UInt32 Parent, Text Name) const;
-
         /// \brief Gets the entities made straight from an archetype.
         ///
         /// \param Archetype The slot of the archetype.

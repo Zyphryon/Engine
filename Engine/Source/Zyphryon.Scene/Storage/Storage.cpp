@@ -638,30 +638,6 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 Storage::FindChild(UInt32 Parent, Text Name) const
-    {
-        const UInt32 Identifier = IdentifierOf<Named>();
-
-        for (UInt32 Child = mDirectory.GetFirst(Parent); Child; Child = mDirectory.GetNext(Child))
-        {
-            ConstRef<Chunk> Holder = * mDirectory[Child].Holder;
-
-            if (const SInt16 Column = Holder.Find(Identifier); Column >= 0)
-            {
-                const ConstPtr<Byte> Component = Holder.At(Column, mDirectory[Child].Row);
-
-                if (reinterpret_cast<ConstPtr<Named>>(Component)->Value == Name)
-                {
-                    return Child;
-                }
-            }
-        }
-        return 0;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     Sequence<Handle> Storage::GetHeirs(UInt32 Archetype) const
     {
         Sequence<Handle> Heirs;

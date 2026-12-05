@@ -94,7 +94,7 @@ namespace ZyScene
     /// \brief Represents the tag of an archetype built into another, copied beneath every instance of the whole.
     using Part      = Tag<"Part">;
 
-    /// \brief Represents the name an entity is found by among its siblings, and what tools show for it.
+    /// \brief Represents the name tools show for an entity, and that a root archetype is found by.
     struct Named final
     {
         /// The name saves carry for the component.
@@ -108,7 +108,7 @@ namespace ZyScene
 
         /// \brief Constructs a name.
         ///
-        /// \param Name The name, unique among the entity's siblings.
+        /// \param Name The name, which siblings may share.
         ZY_INLINE explicit Named(Text Name)
             : Value { Name }
         {
