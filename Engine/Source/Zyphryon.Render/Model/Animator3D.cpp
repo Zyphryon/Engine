@@ -108,8 +108,8 @@ namespace ZyRender
 
         ConstRef<Source>               Active = mLanes[Slot].Sources[mLanes[Slot].Active];
         const ConstSpan<Model3D::Clip> Clips  = mModel->GetClips();
-        const Bool                     Found  = Active.Slot < Clips.GetSize() && Clips[Active.Slot].Name == Active.Name;
-        return Found ? AddressOf(Clips[Active.Slot]) : nullptr;
+        const Bool                     Found  = Active.Place < Clips.GetSize() && Clips[Active.Place].Name == Active.Name;
+        return Found ? AddressOf(Clips[Active.Place]) : nullptr;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -232,7 +232,7 @@ namespace ZyRender
         if (mModel && mModel->HasCompleted())
         {
             const ConstPtr<Model3D::Clip> Found = mModel->FindClip(Clip);
-            Incoming.Slot = Found ? static_cast<UInt16>(Found - mModel->GetClips().GetData()) : kUnresolved;
+            Incoming.Place = Found ? static_cast<UInt16>(Found - mModel->GetClips().GetData()) : kUnresolved;
         }
     }
 
@@ -474,7 +474,11 @@ namespace ZyRender
                 {
                     const Real32 Along = Outgoing.Bound ? Outgoing.Cursor.GetProgress() : Outgoing.Phase;
 
-                    Result = HashCombine(Result, Outgoing.Name, static_cast<UInt32>(Along * Scale), static_cast<UInt32>(Spent * Scale));
+                    Result = HashCombine(
+                        Result,
+                        Outgoing.Name,
+                        static_cast<UInt32>(Along * Scale),
+                        static_cast<UInt32>(Spent * Scale));
                 }
             }
             else if (Node.Type == Kind::Blend)
@@ -693,7 +697,7 @@ namespace ZyRender
         const ConstPtr<Model3D::Clip> Clip = mModel->FindClip(Entry.Name);
 
         // A name the model does not list plays nothing, as a source holding no clip does.
-        Entry.Slot    = Clip ? static_cast<UInt16>(Clip - mModel->GetClips().GetData()) : kUnresolved;
+        Entry.Place   = Clip ? static_cast<UInt16>(Clip - mModel->GetClips().GetData()) : kUnresolved;
         Entry.Motion  = Clip ? Clip->Motion : Retainer<Animation3D>();
         Entry.Rate    = Clip ? Clip->Rate : 1.0f;
         Entry.Covered = Entry.Motion && Entry.Motion->Resolve(Rig, Entry.Binding);
@@ -736,7 +740,7 @@ namespace ZyRender
     void Animator3D::Retire(Ref<Source> Entry)
     {
         Entry.Name    = 0;
-        Entry.Slot    = kUnresolved;
+        Entry.Place   = kUnresolved;
         Entry.Motion  = Retainer<Animation3D>();
         Entry.Binding.Clear();
         Entry.Bound   = false;

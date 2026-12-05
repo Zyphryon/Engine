@@ -87,7 +87,7 @@ namespace ZyRender
             Vector4 Filter;
         };
 
-        /// \brief Enumerates the step of the bloom a pass takes.
+        /// \brief Specifies the step of the bloom a pass takes.
         enum class Sweep : UInt8
         {
             Sift, ///< Keeps only what clears the threshold, as it halves the image into the first level.
@@ -104,8 +104,8 @@ namespace ZyRender
             ///
             /// \param Host   The service host the technique is loaded through.
             /// \param Source The slot of the level the step reads, whose size sets the step between taps.
-            /// \param Axis   The step this instance takes.
-            Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Axis);
+            /// \param Sweep  The step of the bloom the pass takes.
+            Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Sweep);
 
             /// \brief Sets the brightness a pixel has to pass before it spills at all.
             ///

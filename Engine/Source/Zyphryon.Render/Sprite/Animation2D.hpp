@@ -97,7 +97,7 @@ namespace ZyRender
 
         /// \brief Sets the region of the sheet a frame shows.
         ///
-        /// \param Keyframe The index of the frame.
+        /// \param Keyframe The index of the frame to crop.
         /// \param Crop     The region, in normalized sheet coordinates.
         ZY_INLINE void SetCrop(UInt32 Keyframe, Rect Crop)
         {
@@ -106,7 +106,7 @@ namespace ZyRender
 
         /// \brief Gets the region of the sheet a frame shows.
         ///
-        /// \param Keyframe The index of the frame.
+        /// \param Keyframe The index of the frame to read.
         /// \return The region, in normalized sheet coordinates.
         ZY_INLINE Rect GetCrop(UInt32 Keyframe) const
         {
@@ -115,7 +115,7 @@ namespace ZyRender
 
         /// \brief Sets how long a frame is held.
         ///
-        /// \param Keyframe The index of the frame.
+        /// \param Keyframe The index of the frame to hold.
         /// \param Duration The time to hold it for, in seconds.
         ZY_INLINE void SetDuration(UInt32 Keyframe, Real32 Duration)
         {
@@ -124,7 +124,7 @@ namespace ZyRender
 
         /// \brief Gets how long a frame is held.
         ///
-        /// \param Keyframe The index of the frame.
+        /// \param Keyframe The index of the frame to read.
         /// \return The hold time, in seconds.
         ZY_INLINE Real32 GetDuration(UInt32 Keyframe) const
         {
@@ -166,9 +166,7 @@ namespace ZyRender
 
         /// \brief Sets the easing applied to the clip's timeline.
         ///
-        /// \note Elastic and bounce easings are refused, since they step back through frames already shown.
-        ///
-        /// \param Easing The easing that warps when each frame shows.
+        /// \param Easing The easing that warps when each frame shows, which \ref IsMonotonic must hold for.
         ZY_INLINE void SetEasing(Easing Easing)
         {
             ZY_ASSERT(IsMonotonic(Easing), "Frames must be walked in one direction");
@@ -273,10 +271,8 @@ namespace ZyRender
 
         /// \brief Finds the sheet row a direction is read from, and whether it is drawn mirrored.
         ///
-        /// \note A mirrored row shares its \ref Motion2D keys with its source, and the caller must flip those too.
-        ///
         /// \param Direction The index of the direction, counted from the one at the heading.
-        /// \param Mirrored  Receives `true` when the row must be flipped horizontally, otherwise `false`.
+        /// \param Mirrored  Receives `true` when the row and its \ref Motion2D keys must be flipped, otherwise `false`.
         /// \return The index of the row.
         ZY_INLINE UInt8 Resolve(UInt8 Direction, Ref<Bool> Mirrored) const
         {

@@ -29,7 +29,7 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Holds what every draw of one batch shares, which is what the batch was gathered by.
+        /// \brief Represents what every draw of one batch shares, which is what the batch was gathered by.
         struct Batch final
         {
             /// The technique the batch is drawn with.

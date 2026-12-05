@@ -64,50 +64,15 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    PostEffectExposure::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Axis)
+    PostEffectExposure::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Sweep)
         : mTechnique { Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique) },
-          mSweep     { Axis },
+          mSweep     { Sweep },
           mAuto      { false },
           mFresh     { false },
           mRange     { Vector2::Zero() },
           mShares    { Vector2(1.0f) },
           mTime      { 0.0 }
     {
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void PostEffectExposure::Step::Run(Ref<Encoder> Encoder, ConstRef<Graph> Graph)
-    {
-        ZY_PROFILE_SCOPE("Render::PostEffectExposure::Run");
-
-        Vector4 Filter = Vector4(1.0f / kMeter, 1.0f / kMeter, 0.0f, 0.0f);
-
-        // A manual exposure, or one just turned automatic, settles in the frame rather than easing toward it.
-        if (mSweep == Sweep::Adapt)
-        {
-            const Vector2 Shares = (!mAuto || mFresh ? Vector2(1.0f) : mShares);
-
-            Filter = Vector4(Shares.GetX(), Shares.GetY(), mRange.GetX(), mRange.GetY());
-            mFresh = false;
-        }
-
-        Encoder.SetPass(GpuExposureLayout { .Filter = Filter });
-
-        Encoder::Binder Binder = Encoder.Begin(* mTechnique);
-
-        if (mSweep != Sweep::Measure)
-        {
-            Binder.SetVariant(ZyEnum::GetName(mSweep));
-        }
-
-        Binder.DrawFullscreen();
-
-        if (mSweep == Sweep::Adapt && !mAuto)
-        {
-            SetActive(false);
-        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -144,5 +109,40 @@ namespace ZyRender
 
         mTime   = Time;
         mShares = Vector2(Settle(Delta, kBrighten), Settle(Delta, kDarken));
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void PostEffectExposure::Step::Run(Ref<Encoder> Encoder, ConstRef<Graph> Graph)
+    {
+        ZY_PROFILE_SCOPE("Render::PostEffectExposure::Run");
+
+        Vector4 Filter = Vector4(1.0f / kMeter, 1.0f / kMeter, 0.0f, 0.0f);
+
+        // A manual exposure, or one just turned automatic, settles in the frame rather than easing toward it.
+        if (mSweep == Sweep::Adapt)
+        {
+            const Vector2 Shares = (!mAuto || mFresh ? Vector2(1.0f) : mShares);
+
+            Filter = Vector4(Shares.GetX(), Shares.GetY(), mRange.GetX(), mRange.GetY());
+            mFresh = false;
+        }
+
+        Encoder.SetPass(GpuExposureLayout { .Filter = Filter });
+
+        Encoder::Binder Binder = Encoder.Begin(* mTechnique);
+
+        if (mSweep != Sweep::Measure)
+        {
+            Binder.SetVariant(ZyEnum::GetName(mSweep));
+        }
+
+        Binder.DrawFullscreen();
+
+        if (mSweep == Sweep::Adapt && !mAuto)
+        {
+            SetActive(false);
+        }
     }
 }

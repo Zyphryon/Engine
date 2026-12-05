@@ -105,7 +105,7 @@ namespace ZyRender
 
         /// \brief Removes a lane, shifting the ones after it down by one.
         ///
-        /// \param Index The index of the lane.
+        /// \param Index The index of the lane to remove.
         ZY_INLINE void RemoveLane(UInt32 Index)
         {
             mLanes.Remove(Index);
@@ -113,7 +113,7 @@ namespace ZyRender
 
         /// \brief Gets a lane for writing.
         ///
-        /// \param Index The index of the lane.
+        /// \param Index The index of the lane to write.
         /// \return The lane, for its keys to be written into.
         ZY_INLINE Ref<Lane> GetLane(UInt32 Index)
         {
@@ -144,17 +144,13 @@ namespace ZyRender
 
         /// \brief Lays the lanes out so the lane at each index drives the bone at that index.
         ///
-        /// \note A keyed lane with no bone of its own is kept after the last bone, so a later layout can place it.
-        ///
         /// \param Skeleton The skeleton whose bones the lanes are laid over, each found by its name.
-        /// \return `true` when every keyed lane found a bone of its own, otherwise `false`.
+        /// \return `true` when every keyed lane found a bone of its own, `false` when one was kept after the last bone.
         Bool Arrange(ConstRef<Skeleton2D> Skeleton);
 
         /// \brief Computes a bone's placement on a frame from the keys around it on the same row.
         ///
-        /// \note The lanes must have been laid out by \ref Arrange, which \ref Sheet2D does on load.
-        ///
-        /// \param Bone     The index of the bone.
+        /// \param Bone     The index of the bone, as \ref Arrange laid the lanes out.
         /// \param Row      The sheet row being drawn.
         /// \param Keyframe The frame being drawn.
         /// \param Output   Receives the placement, left untouched when there is none.

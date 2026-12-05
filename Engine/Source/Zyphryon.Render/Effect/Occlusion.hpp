@@ -25,10 +25,10 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Names how finely the horizons are searched.
+        /// \brief The detail the horizons are searched at.
         using Detail  = OcclusionHorizon::Detail;
 
-        /// \brief Names how much the sky is held back where surfaces close in on each other.
+        /// \brief The share of the sky held back where surfaces close in on each other.
         using Shading = OcclusionHorizon::Shading;
 
     public:
@@ -90,13 +90,11 @@ namespace ZyRender
 
     private:
 
-        /// \brief Switches both passes on or off by the detail and the strength set.
-        void Apply();
-
-    private:
-
         /// \brief The place of the search's input that reads the last image, in declaration order.
         static constexpr UInt32 kGlow = 2;
+
+        /// \brief Switches both passes on or off by the detail and the strength set.
+        void Apply();
 
     private:
 

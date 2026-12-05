@@ -26,7 +26,7 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Describes where the layout puts one glyph of a run.
+        /// \brief Represents where the layout puts one glyph of a run.
         struct Placement final
         {
             /// The glyph's bounds in font units, offset by the pen and relative to the run's origin.
@@ -39,7 +39,7 @@ namespace ZyRender
             UInt32 Page;
         };
 
-        /// \brief Describes an individual glyph in the font.
+        /// \brief Represents an individual glyph in the font.
         struct Glyph final
         {
             /// The glyph's bounds in font units, relative to the baseline.
@@ -156,9 +156,7 @@ namespace ZyRender
             return mAtlases[Page];
         }
 
-        /// \brief Lays the text out, handing back each glyph where the layout puts it.
-        ///
-        /// \note Placements come back in font units, so a caller applies the size it sets the text at itself.
+        /// \brief Lays the text out, handing back each glyph where the layout puts it, in font units.
         ///
         /// \param Content  The text string to lay out.
         /// \param Spacing  The horizontal (between characters) and vertical (between lines) spacing adjustments.

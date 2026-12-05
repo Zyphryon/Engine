@@ -25,7 +25,7 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Names no managed target, which on the first color attachment means the display surface.
+        /// \brief The slot naming no managed target, which on the first color attachment means the display surface.
         static constexpr UInt32 kNone = 0xFFFFFFFF;
 
         /// \brief Represents a declared color attachment.
@@ -127,16 +127,16 @@ namespace ZyRender
         /// \param Color The color attachment to append.
         ZY_INLINE void AddColor(ConstRef<ColorAttachment> Color)
         {
-            mColorAttachment.Append(Color);
+            mColor.Append(Color);
         }
 
         /// \brief Gets a color attachment.
         ///
         /// \param Index The color attachment index, in declaration order.
         /// \return The attachment declared at that index.
-        ZY_INLINE ConstRef<ColorAttachment> GetColor(UInt32 Index = 0)
+        ZY_INLINE ConstRef<ColorAttachment> GetColor(UInt32 Index = 0) const
         {
-            return mColorAttachment[Index];
+            return mColor[Index];
         }
 
         /// \brief Gets the pass's color attachments.
@@ -144,7 +144,7 @@ namespace ZyRender
         /// \return The color attachments, in declaration order.
         ZY_INLINE ConstSpan<ColorAttachment> GetColors() const
         {
-            return mColorAttachment;
+            return mColor;
         }
 
         /// \brief Sets the depth attachment.
@@ -152,7 +152,7 @@ namespace ZyRender
         /// \param Depth The depth attachment to use.
         ZY_INLINE void SetDepth(ConstRef<DepthAttachment> Depth)
         {
-            mDepthAttachment = Depth;
+            mDepth = Depth;
         }
 
         /// \brief Gets the depth attachment.
@@ -160,7 +160,7 @@ namespace ZyRender
         /// \return The depth attachment, whose target is \ref kNone when the pass has none.
         ZY_INLINE ConstRef<DepthAttachment> GetDepth() const
         {
-            return mDepthAttachment;
+            return mDepth;
         }
 
         /// \brief Declares an input, which every draw of the pass reads wherever it binds no image of its own.
@@ -168,7 +168,7 @@ namespace ZyRender
         /// \param Input The input to append.
         ZY_INLINE void AddInput(ConstRef<InputAttachment> Input)
         {
-            mInputAttachment.Append(Input);
+            mInput.Append(Input);
         }
 
         /// \brief Points an input the pass declared at another target.
@@ -177,7 +177,7 @@ namespace ZyRender
         /// \param Target The slot of the target the input reads from the next run on.
         ZY_INLINE void SetInput(UInt32 Index, UInt32 Target)
         {
-            mInputAttachment[Index].Target = Target;
+            mInput[Index].Target = Target;
         }
 
         /// \brief Gets the pass's inputs.
@@ -185,7 +185,7 @@ namespace ZyRender
         /// \return The inputs, in declaration order.
         ZY_INLINE ConstSpan<InputAttachment> GetInputs() const
         {
-            return mInputAttachment;
+            return mInput;
         }
 
         /// \brief Executes the pass, recording its draw commands through the encoder.
@@ -201,8 +201,8 @@ namespace ZyRender
 
         Str                                                   mName;
         Bool                                                  mActive;
-        Sequence<ColorAttachment, ZyGraphic::kMaxAttachments> mColorAttachment;
-        DepthAttachment                                       mDepthAttachment;
-        Sequence<InputAttachment>                             mInputAttachment;
+        Sequence<ColorAttachment, ZyGraphic::kMaxAttachments> mColor;
+        DepthAttachment                                       mDepth;
+        Sequence<InputAttachment>                             mInput;
     };
 }

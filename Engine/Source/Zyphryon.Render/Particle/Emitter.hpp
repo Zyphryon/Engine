@@ -37,7 +37,7 @@ namespace ZyRender
         /// \brief The strongest wind a swarm's reach allows for, in world units per second.
         static constexpr Real32 kWindReach    = 8.0f;
 
-        /// \brief Enumerates the pair of directions a particle spans.
+        /// \brief Specifies the pair of directions a particle spans.
         enum class Span : UInt8
         {
             Billboard,  ///< Faces the camera, so the art lands the way it was drawn.
@@ -45,7 +45,7 @@ namespace ZyRender
             Horizontal, ///< Lies flat against the ground.
         };
 
-        /// \brief Enumerates what a particle does where it comes back down to the height it was thrown from.
+        /// \brief Specifies what a particle does where it comes back down to the height it was thrown from.
         enum class Contact : UInt8
         {
             None,    ///< Falls straight through, which is what art that never comes down wants.
@@ -53,7 +53,7 @@ namespace ZyRender
             Settle,  ///< Stops where it lands and lives out its life there.
         };
 
-        /// \brief Enumerates what particles are let go from, which also decides how they are made.
+        /// \brief Specifies what particles are let go from, which also decides how they are made.
         enum class Shape : UInt8
         {
             Point,  ///< Thrown from the origin, each one carried forward on its own by a swarm.
@@ -625,7 +625,13 @@ namespace ZyRender
         /// \param Time   The moment the particles stand at in seconds, kept small enough to stay exact as a float.
         /// \param Count  The particles drawn, each one reborn as it dies.
         /// \param Seed   The number every particle rolls from, which keeps two emitters apart.
-        void Pack(Ref<GpuEmitterLayout> Output, ConstRef<Matrix4x3> Frame, Vector3 Wind, Real32 Time, UInt32 Count, UInt32 Seed) const;
+        void Pack(
+            Ref<GpuEmitterLayout> Output,
+            ConstRef<Matrix4x3>   Frame,
+            Vector3               Wind,
+            Real32                Time,
+            UInt32                Count,
+            UInt32                Seed) const;
 
         /// \brief Serializes the state of the object to or from the specified archive.
         ///

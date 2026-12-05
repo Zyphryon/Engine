@@ -128,8 +128,8 @@ namespace ZyRender
 
             /// \brief Emits the draw the bindings were gathered for, appending it to the frame's commands.
             ///
-            /// \param Instances  The instance-rate vertex stream (empty stream for a single non-instanced draw).
-            /// \param Uniform    The per-instance uniform stream bound to scope #Instance (empty stream if unused).
+            /// \param Instances  The instance-rate vertex stream, or an empty stream for a draw that is not instanced.
+            /// \param Uniform    The per-instance uniform stream, or an empty stream when the technique reads none.
             /// \param Parameters The vertex or index range and instance count to draw.
             void Draw(
                 ConstRef<ZyGraphic::Stream>     Instances,
@@ -138,7 +138,7 @@ namespace ZyRender
 
             /// \brief Emits the draw the bindings were gathered for, with no per-instance uniform stream.
             ///
-            /// \param Instances  The instance-rate vertex stream (empty stream for a single non-instanced draw).
+            /// \param Instances  The instance-rate vertex stream, or an empty stream for a draw that is not instanced.
             /// \param Parameters The vertex or index range and instance count to draw.
             ZY_INLINE void Draw(ConstRef<ZyGraphic::Stream> Instances, ConstRef<ZyGraphic::Invocation> Parameters)
             {
@@ -169,7 +169,7 @@ namespace ZyRender
         /// \brief Constructs an encoder bound to a graphic service.
         ///
         /// \param Service The graphic service used to allocate transient commands and uniforms.
-        Encoder(Ref<ZyGraphic::Service> Service);
+        explicit Encoder(Ref<ZyGraphic::Service> Service);
 
         /// \brief Resets the per-pass scratch, forgetting the material last resolved and the pass's inputs.
         void Reset();
@@ -190,13 +190,6 @@ namespace ZyRender
         /// \param Stream The transient stream holding the per-pass uniforms.
         void SetPass(ZyGraphic::Stream Stream);
 
-        /// \brief Sets the rectangle every subsequent draw is clipped to.
-        ///
-        /// \note Only a technique whose rasterizer enables the scissor honours it, and an empty one keeps nothing.
-        ///
-        /// \param Scissor The region to keep, in pixels from the target's top-left on both APIs.
-        void SetScissor(ZyGraphic::Scissor Scissor);
-
         /// \brief Packs a value into a transient uniform block and binds it as the pass's.
         ///
         /// \param Block The value laid out as the technique declares the pass's block.
@@ -206,6 +199,11 @@ namespace ZyRender
         {
             SetPass(mService.AllocateInFlightUniforms(ConstSpan<Type>(Block)));
         }
+
+        /// \brief Sets the rectangle every subsequent draw is clipped to, where its technique enables the scissor.
+        ///
+        /// \param Scissor The region to keep, in pixels from the target's top-left, where an empty one keeps nothing.
+        void SetScissor(ZyGraphic::Scissor Scissor);
 
         /// \brief Opens a draw against a technique, to be filled with the bindings its signature declares.
         ///
@@ -261,8 +259,6 @@ namespace ZyRender
         ZyGraphic::Stream Pack(ConstRef<ZyGraphic::Technique> Technique, ConstRef<ZyGraphic::Material> Material);
 
         /// \brief Resolves a material under a technique into \ref mBinding, unless both match the last resolution.
-        ///
-        /// \note The cache holds one entry and is dropped by \ref Reset.
         ///
         /// \param Technique The technique whose schema names what to bind.
         /// \param Material  The material to source the variant, block, images and samplers from.

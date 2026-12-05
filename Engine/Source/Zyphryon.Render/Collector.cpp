@@ -23,7 +23,7 @@ namespace ZyRender
 
     Ptr<Collector::Command> Collector::RadixSort64(Ptr<Command> Input, Ptr<Command> Output, UInt32 Count)
     {
-        ZY_PROFILE_SCOPE("RadixSort64");
+        ZY_PROFILE_SCOPE("Render::Collector::RadixSort64");
 
         constexpr UInt32 kRadixBits = 8;
         constexpr UInt32 kRadixSize = 1u << kRadixBits;

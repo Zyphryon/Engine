@@ -76,7 +76,13 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Emitter::Pack(Ref<GpuEmitterLayout> Output, ConstRef<Matrix4x3> Frame, Vector3 Wind, Real32 Time, UInt32 Count, UInt32 Seed) const
+    void Emitter::Pack(
+        Ref<GpuEmitterLayout> Output,
+        ConstRef<Matrix4x3>   Frame,
+        Vector3               Wind,
+        Real32                Time,
+        UInt32                Count,
+        UInt32                Seed) const
     {
         const Vector3 Origin = Frame.GetTranslation();
         const Vector3 AxisX  = Frame.GetBasisX();

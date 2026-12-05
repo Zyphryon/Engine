@@ -41,9 +41,9 @@ namespace ZyRender
         for (UInt32 Level = 0; Level < kLevels; ++Level)
         {
             const UInt32 Source = (Level == 0 ? Image : mDown[Level - 1]);
-            const Sweep  Axis   = (Level == 0 ? Sweep::Sift : Sweep::Down);
+            const Sweep  Kind   = (Level == 0 ? Sweep::Sift : Sweep::Down);
 
-            Ref<Step> Down = Blueprint.AddPass<Step>(Level == 0 ? "Sift" : "Down", Host, Source, Axis);
+            Ref<Step> Down = Blueprint.AddPass<Step>(Level == 0 ? "Sift" : "Down", Host, Source, Kind);
             Down.AddColor({ .Target = mDown[Level], .Load = ZyGraphic::Action::Discard });
             Down.AddInput({ .Name = "Scene"_Hash, .Target = Source });
             mSteps.Append(AddressOf(Down));
@@ -100,10 +100,10 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    PostEffectBloom::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Axis)
+    PostEffectBloom::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Sweep)
         : mTechnique { Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique) },
           mSource    { Source },
-          mSweep     { Axis },
+          mSweep     { Sweep },
           mThreshold { 1.0f }
     {
     }

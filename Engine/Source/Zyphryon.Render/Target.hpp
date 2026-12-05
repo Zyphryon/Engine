@@ -20,10 +20,10 @@
 
 namespace ZyRender
 {
-    /// \brief Describes a texture a \ref Blueprint declares and every \ref Graph realizes one of its own.
+    /// \brief Represents a texture a \ref Blueprint declares and every \ref Graph realizes one of its own.
     struct Target final
     {
-        /// \brief Describes how a target's dimensions track the frame's output size.
+        /// \brief Specifies how a target's dimensions track the frame's output size.
         enum class Scale : UInt8
         {
             Full,         ///< Full output resolution.

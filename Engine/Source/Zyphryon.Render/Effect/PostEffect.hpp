@@ -27,19 +27,19 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Names the ways the edges of the image are smoothed as it is read.
+        /// \brief The way the edges of the image are smoothed as it is read.
         using Antialias = PostEffectFinal::Antialias;
 
-        /// \brief Names how much light the image is given, and the curve it is rolled off with.
+        /// \brief The light the image is given, and the curve it is rolled off with.
         using Exposure  = PostEffectFinal::Exposure;
 
-        /// \brief Names how the exposed image is pushed around in colour before it is shown.
+        /// \brief The way the exposed image is pushed around in colour before it is shown.
         using Grade     = PostEffectFinal::Grade;
 
-        /// \brief Names what the glass the image is seen through leaves on it.
+        /// \brief The marks the glass the image is seen through leaves on it.
         using Lens      = PostEffectFinal::Lens;
 
-        /// \brief Names the curves the image is compressed into the display range with.
+        /// \brief The curve the image is compressed into the display range with.
         using Tonemap   = PostEffectFinal::Tonemap;
 
         /// \brief Represents the glow the brightest of the image is allowed to spill.

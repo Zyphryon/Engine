@@ -21,9 +21,7 @@
 
 namespace ZyRender
 {
-    /// \brief Describes what a frame draws, the targets it needs and the passes that fill them, in order.
-    ///
-    /// \note A scene drawn from several cameras keeps a single set of passes and the state each of them carries.
+    /// \brief Represents what a frame draws, its targets and the passes that fill them in order, shared by every graph.
     class Blueprint final
     {
         friend class Graph;

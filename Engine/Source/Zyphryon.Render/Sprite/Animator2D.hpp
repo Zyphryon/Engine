@@ -100,7 +100,7 @@ namespace ZyRender
 
         /// \brief Gets how far through the clip the animator is, counted the way \ref Play takes it back.
         ///
-        /// \return The share elapsed in the direction it plays, from zero to one, or the share asked for until it starts.
+        /// \return The share elapsed in the direction it plays, from zero to one, or the one asked for until it starts.
         ZY_INLINE Real32 GetPhase() const
         {
             if (!GetClip())
@@ -143,10 +143,8 @@ namespace ZyRender
 
         /// \brief Advances playback to a time and records every frame entered on the way.
         ///
-        /// \note A step spanning many laps reports one whole lap between its ends, or a pair for a mirror.
-        ///
         /// \param Time    The current time, in seconds, on the same clock every call is given.
-        /// \param Visited Receives the frames entered, in the order they were entered.
+        /// \param Visited Receives the frames entered in order, one lap for a step over many laps, or two for a mirror.
         ZY_INLINE void Advance(Real64 Time, Ref<Visited> Visited)
         {
             // A clip played once that ran out on the last advance hands the sheet back to the loop it cut.

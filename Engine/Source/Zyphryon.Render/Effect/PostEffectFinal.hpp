@@ -28,7 +28,7 @@ namespace ZyRender
 
     public:
 
-        /// \brief Enumerates the curves the image is compressed into the display range with.
+        /// \brief Specifies the curve the image is compressed into the display range with.
         enum class Tonemap : UInt8
         {
             Neutral,    ///< Khronos's PBR Neutral curve, which keeps colours as authored until they near white.
@@ -36,7 +36,7 @@ namespace ZyRender
             AgX,        ///< The AgX curve, which keeps hues as bright colours wash toward white.
         };
 
-        /// \brief Enumerates the ways the edges of the image are smoothed as it is read.
+        /// \brief Specifies the way the edges of the image are smoothed as it is read.
         enum class Antialias : UInt8
         {
             None,       ///< Reads the image as it lies.

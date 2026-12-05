@@ -101,8 +101,8 @@ namespace ZyRender
         }
 
         // A model with no graph, or a graph that cannot be read, loops its first looping clip over the whole rig.
-        Sequence<UInt64>         Slots;
-        Sequence<Model3D::Node>  Graph;
+        Sequence<UInt64>        Slots;
+        Sequence<Model3D::Node> Graph;
 
         if (const JsonArray Nodes = Root.GetArray("Graph"); Nodes.GetSize() == 0 || !Wire(Nodes, Slots, Graph))
         {
@@ -223,7 +223,7 @@ namespace ZyRender
         for (UInt Index = 0; Index < Graph.GetSize(); ++Index)
         {
             Ref<Model3D::Node> Node = Graph[Index];
-            
+
             if (Node.Type != Kind::Slot && Readers[Node.First] == 1)
             {
                 Node.Register = Graph[Node.First].Register;

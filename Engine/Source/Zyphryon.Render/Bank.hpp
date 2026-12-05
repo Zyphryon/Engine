@@ -125,7 +125,7 @@ namespace ZyRender
 
     private:
 
-        /// \brief Holds one page of runs and the stream they were uploaded into.
+        /// \brief Represents one page of runs and the stream they were uploaded into.
         struct Page final
         {
             /// The stream the page was uploaded into.

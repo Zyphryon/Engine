@@ -22,10 +22,8 @@ namespace ZyRender
 {
     /// \brief Represents a store of same-sized pages spread across texture arrays, lent out one page at a time.
     ///
-    /// \note A page may span several layers, each its own texture array in its own format and size, lent as one number.
-    ///
     /// \tparam Capacity The number of pages the album can lend in total.
-    /// \tparam Layers   The number of texture arrays every page spans.
+    /// \tparam Layers   The number of texture arrays every page spans, each in its own format and size.
     template<UInt Capacity, UInt Layers = 1>
     class Album final
     {

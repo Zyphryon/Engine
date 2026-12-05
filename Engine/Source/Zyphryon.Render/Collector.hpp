@@ -25,7 +25,7 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Enumerates the rendering queues for collected commands.
+        /// \brief Specifies the rendering queue commands are collected into.
         enum class Priority : UInt8
         {
             Opaque,         ///< Opaque objects that can be rendered in any order.
@@ -84,6 +84,8 @@ namespace ZyRender
             {
             }
         };
+
+    public:
 
         /// \brief Constructs a collector with no commands recorded.
         ZY_INLINE Collector()
@@ -157,8 +159,8 @@ namespace ZyRender
 
     private:
 
-        /// The bits of an order key that identify a batch, indexed by queue.
-        static constexpr UInt64 kGroupMask[]
+        /// \brief The bits of an order key that identify a batch, indexed by queue.
+        static constexpr Array<UInt64, 2> kGroupMask
         {
             0xFFFFFFFFFF000000ull,  // Opaque keys batch on their high 40 bits.
             0x000000FFFFFFFFFFull,  // Transparent keys batch on their low 40 bits.

@@ -25,12 +25,10 @@ namespace ZyRender
     {
     public:
 
-        /// \brief The value a slot takes while the clip asked for has not been found in the model.
+        /// \brief The place a clip takes while the one asked for has not been found in the model.
         static constexpr UInt16 kUnresolved = kMaximum<UInt16>;
 
         /// \brief Represents the scratch space for posing, shared by every animator advanced on one thread.
-        ///
-        /// \note Local poses are never read once folded into the palette, so one set per thread is enough.
         class Scratch final
         {
         public:
@@ -205,7 +203,7 @@ namespace ZyRender
             Real32                Rate      = 1.0f;
 
             /// The place of the clip in the model's list, or \ref kUnresolved while the model lists no such clip.
-            UInt16                Slot      = kUnresolved;
+            UInt16                Place     = kUnresolved;
 
             /// The cursor tracking where the clip has reached.
             Playback              Cursor;
@@ -286,7 +284,7 @@ namespace ZyRender
 
         /// \brief Moves one slot's clips to a time, letting go of what ran out.
         ///
-        /// \param Entry The slot.
+        /// \param Entry The slot whose clips are moved.
         /// \param Time  The current simulation time, in seconds.
         /// \param Rig   The skeleton the clips are playing over.
         /// \return `true` when the slot still holds a clip, `false` when it holds none.
@@ -294,14 +292,14 @@ namespace ZyRender
 
         /// \brief Works out how far into the pose a slot stands, as it weighs in from nothing and out again.
         ///
-        /// \param Entry The slot.
+        /// \param Entry The slot to weigh.
         /// \param Time  The current simulation time, in seconds.
         /// \return The weight, from `0` for a slot holding nothing to `1` for one wholly in.
         static Real32 Weigh(ConstRef<Lane> Entry, Real64 Time);
 
         /// \brief Works out where a blend stands between its inputs, by the parameter driving it.
         ///
-        /// \param Node The blend.
+        /// \param Node The blend node, whose parameter and range are read.
         /// \return The weight of the second input, from `0` to `1`.
         Real32 Lean(ConstRef<Model3D::Node> Node) const;
 

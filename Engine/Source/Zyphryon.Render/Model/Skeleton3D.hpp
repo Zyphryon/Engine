@@ -117,9 +117,7 @@ namespace ZyRender
             return Entry ? static_cast<SInt32>(* Entry) : kMissing;
         }
 
-        /// \brief Writes every bone's resting local transform into a pose.
-        ///
-        /// \note A bone no lane drives keeps this rest transform instead of collapsing onto its parent.
+        /// \brief Writes every bone's resting local transform into a pose, which a bone no lane drives then keeps.
         ///
         /// \param Output Receives each bone's resting position, scale and rotation.
         void Rest(ConstRef<Pose> Output) const;
@@ -136,8 +134,6 @@ namespace ZyRender
         void Skin(Span<Matrix4x3> Palette) const;
 
         /// \brief Folds the bind pose out of a composed pose to produce the matrices vertices are skinned by.
-        ///
-        /// \note Kept apart from \ref Compose, whose output a socket reads.
         ///
         /// \param Composed The bone transforms in skeleton space, as produced by \ref Compose.
         /// \param Palette  Receives the matrix each bone deforms its vertices by, which may alias \p Composed.

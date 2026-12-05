@@ -88,7 +88,7 @@ namespace ZyRender
             Vector4 Filter;
         };
 
-        /// \brief Enumerates the step of the exposure a pass takes.
+        /// \brief Specifies the step of the exposure a pass takes.
         enum class Sweep : UInt8
         {
             Measure, ///< Reads the image into the meter, as the log of its brightness weighted toward the middle.
@@ -103,12 +103,9 @@ namespace ZyRender
 
             /// \brief Constructs a step of the exposure.
             ///
-            /// \param Host The service host the technique is loaded through.
-            /// \param Axis The step this instance takes.
-            Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Axis);
-
-            /// \copydoc Pass::Run
-            void Run(Ref<Encoder> Encoder, ConstRef<Graph> Graph) override;
+            /// \param Host  The service host the technique is loaded through.
+            /// \param Sweep The step of the exposure the pass takes.
+            Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Sweep);
 
             /// \brief Sets how much light the image is given, which the adaptation reads its mode and range from.
             ///
@@ -119,6 +116,9 @@ namespace ZyRender
             ///
             /// \param Time The time of the frame, in seconds.
             void SetTime(Real64 Time);
+
+            /// \copydoc Pass::Run
+            void Run(Ref<Encoder> Encoder, ConstRef<Graph> Graph) override;
 
         private:
 
