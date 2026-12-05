@@ -76,6 +76,18 @@ namespace ZyScene
             Walk::Run(* mOwner, * mState, Callback);
         }
 
+        /// \brief Hands every match to a callback spread over the workers when it pays, holding every structural change.
+        ///
+        /// \param Callback The callable, safe to call from many threads at once, taking the entity first when it asks.
+        template<typename Callable>
+        ZY_INLINE void Spread(AnyRef<Callable> Callback) const
+        {
+            ZY_ASSERT(mState, "The query matches nothing");
+
+            Walk::Declare<StripAll<Callable>>(* mOwner, * mState);
+            Walk::Spread(* mOwner, * mState, Callback);
+        }
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
