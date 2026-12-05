@@ -626,6 +626,12 @@ namespace ZyRender
         const ConstSpan<Model3D::Node> Graph = mModel->GetGraph();
         const UInt                     Count = Graph.GetSize();
 
+        // Sized to the graph, so a small one clears a handful of entries and not room for the largest.
+        Output.Shown.Resize(Count);
+        Output.Toward.Resize(Count);
+        Output.Reach.Resize(Count);
+        Output.Needed.Resize(Count);
+
         for (UInt Index = 0; Index < Count; ++Index)
         {
             ConstRef<Model3D::Node> Node = Graph[Index];

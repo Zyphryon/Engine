@@ -260,16 +260,16 @@ namespace ZyRender
         struct Plan final
         {
             /// The weight each node stands in with, from `0` to `1`, by its slot's fade or by the inputs it blends.
-            Array<Real32, kMaximum<UInt8> + 1> Shown;
+            Sequence<Real32, kMaximum<UInt8> + 1> Shown;
 
             /// The lean of each blend toward its second input, from `0` to `1`.
-            Array<Real32, kMaximum<UInt8> + 1> Toward;
+            Sequence<Real32, kMaximum<UInt8> + 1> Toward;
 
             /// The share of the posed rig each node makes up, from `0` to `1`.
-            Array<Real32, kMaximum<UInt8> + 1> Reach;
+            Sequence<Real32, kMaximum<UInt8> + 1> Reach;
 
             /// `true` for each node the pose reads, `false` for one it passes over.
-            Array<Bool,   kMaximum<UInt8> + 1> Needed;
+            Sequence<Bool,   kMaximum<UInt8> + 1> Needed;
         };
 
         /// \brief Gives every slot of the model's graph a lane, once the model has landed.
