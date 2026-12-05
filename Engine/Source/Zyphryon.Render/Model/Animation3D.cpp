@@ -34,8 +34,8 @@ namespace ZyRender
 
     void Animation3D::Arrange(AnyRef<Sequence<Lane>> Lanes)
     {
-        mLockstep = !Lanes.IsEmpty();
         mLanes    = Move(Lanes);
+        mTiming   = Cadence();
         mDuration = 0.0;
 
         for (ConstRef<Lane> Entry : mLanes)
@@ -44,7 +44,21 @@ namespace ZyRender
             mDuration = Max(mDuration, Entry.Scale.GetDuration());
             mDuration = Max(mDuration, Entry.Rotation.GetDuration());
 
-            mLockstep = mLockstep && Entry.IsLockstep();
+            // A lane that holds still agrees with any cadence, so the longest one is the one to share.
+            if (Entry.Timing.GetSize() > mTiming.GetSize())
+            {
+                mTiming = Entry.Timing;
+            }
+        }
+
+        mLockstep = mTiming.IsValid();
+
+        for (ConstRef<Lane> Entry : mLanes)
+        {
+            mLockstep = mLockstep
+                && mTiming.Agrees(Entry.Position)
+                && mTiming.Agrees(Entry.Scale)
+                && mTiming.Agrees(Entry.Rotation);
         }
     }
 
@@ -84,12 +98,13 @@ namespace ZyRender
 
         if (mLockstep)
         {
+            const Cursor Cursor = mTiming.Locate(Time);
+
             for (UInt Index = 0; Index < mLanes.GetSize(); ++Index)
             {
                 if (const SInt32 Bone = Binding[Index]; Bone != Skeleton3D::kMissing)
                 {
-                    ConstRef<Lane> Entry  = mLanes[Index];
-                    const Cursor   Cursor = Entry.Timing.Locate(Time);
+                    ConstRef<Lane> Entry = mLanes[Index];
 
                     Output.Position[Bone] = Entry.Position.Sample(Cursor, Output.Position[Bone]);
                     Output.Scale[Bone]    = Entry.Scale.Sample(Cursor, Output.Scale[Bone]);

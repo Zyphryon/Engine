@@ -134,6 +134,7 @@ namespace ZyRender
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Bool           mLockstep;
+        Cadence        mTiming;
         Sequence<Lane> mLanes;
         Real64         mDuration;
         Sphere         mExtent;
