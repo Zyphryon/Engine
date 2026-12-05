@@ -64,7 +64,7 @@ namespace ZyRender
             /// The hash of the bone's name, matching \ref Skeleton2D::Bone::Name, or zero on a slot no lane was given.
             UInt64        Bone = 0;
 
-            /// The keys, in authored order.
+            /// The keys, in authored order until \ref Arrange puts them by row and then by frame.
             Sequence<Key> Keys;
         };
 
@@ -142,7 +142,7 @@ namespace ZyRender
         /// \return The lane, or `nullptr` when no lane drives it.
         ConstPtr<Lane> Find(UInt64 Bone) const;
 
-        /// \brief Lays the lanes out so the lane at each index drives the bone at that index.
+        /// \brief Lays the lanes out so the lane at each index drives the bone at that index, and orders their keys.
         ///
         /// \param Skeleton The skeleton whose bones the lanes are laid over, each found by its name.
         /// \return `true` when every keyed lane found a bone of its own, `false` when one was kept after the last bone.

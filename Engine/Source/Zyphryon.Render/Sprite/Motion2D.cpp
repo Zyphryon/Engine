@@ -62,6 +62,15 @@ namespace ZyRender
         }
 
         mLanes = Move(Arranged);
+
+        // A row's keys sit side by side in frame order, which is how sampling walks them.
+        for (Ref<Lane> Entry : mLanes)
+        {
+            Entry.Keys.Sort([](ConstRef<Key> Left, ConstRef<Key> Right)
+            {
+                return Left.Row != Right.Row ? Left.Row < Right.Row : Left.Keyframe < Right.Keyframe;
+            });
+        }
         return Complete;
     }
 
@@ -75,44 +84,45 @@ namespace ZyRender
             return false;
         }
 
-        const ConstPtr<Lane> Entry = AddressOf(mLanes[Bone]);
+        const ConstSpan<Key> Keys = mLanes[Bone].Keys;
 
-        ConstPtr<Key> Before = nullptr;
-        ConstPtr<Key> After  = nullptr;
-        ConstPtr<Key> First  = nullptr;
-        ConstPtr<Key> Last   = nullptr;
+        // Keys go by row and then by frame, so the row is one run of them and the frame splits it in two.
+        UInt Start = 0;
 
-        for (ConstRef<Key> Each : Entry->Keys)
+        while (Start < Keys.GetSize() && Keys[Start].Row < Row)
         {
-            if (Each.Row != Row)
-            {
-                continue;
-            }
-
-            if (Each.Keyframe <= Keyframe && (Before == nullptr || Each.Keyframe > Before->Keyframe))
-            {
-                Before = AddressOf(Each);
-            }
-
-            if (Each.Keyframe >= Keyframe && (After == nullptr || Each.Keyframe < After->Keyframe))
-            {
-                After = AddressOf(Each);
-            }
-
-            if (First == nullptr || Each.Keyframe < First->Keyframe)
-            {
-                First = AddressOf(Each);
-            }
-
-            if (Last == nullptr || Each.Keyframe > Last->Keyframe)
-            {
-                Last = AddressOf(Each);
-            }
+            ++Start;
         }
 
-        if (First == nullptr)
+        UInt Split = Start;
+
+        while (Split < Keys.GetSize() && Keys[Split].Row == Row && Keys[Split].Keyframe < Keyframe)
+        {
+            ++Split;
+        }
+
+        UInt End = Split;
+
+        while (End < Keys.GetSize() && Keys[End].Row == Row)
+        {
+            ++End;
+        }
+
+        if (Start == End)
         {
             return false;
+        }
+
+        const ConstPtr<Key> First = AddressOf(Keys[Start]);
+        const ConstPtr<Key> Last  = AddressOf(Keys[End - 1]);
+
+        ConstPtr<Key> After  = (Split < End ? AddressOf(Keys[Split]) : nullptr);
+        ConstPtr<Key> Before = (Split > Start ? AddressOf(Keys[Split - 1]) : nullptr);
+
+        // A key on the frame itself stands on both sides of it.
+        if (After != nullptr && After->Keyframe == Keyframe)
+        {
+            Before = After;
         }
 
         // Keyframes are counted on one line, so a key wrapped in from the other end of a lap sits a cycle away.
