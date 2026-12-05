@@ -176,8 +176,17 @@ inline namespace ZyMath
         /// \return The index of the frame showing then, or zero when the run holds nothing to show.
         ZY_INLINE UInt32 Locate(Real64 Time, Easing Function = Easing::Linear) const
         {
-            const Real64 Cycle = GetDuration();
+            return Locate(Time, GetDuration(), Function);
+        }
 
+        /// \brief Finds the frame showing at a moment in time, within a cycle the caller measured already.
+        ///
+        /// \param Time     The time to look up, in seconds.
+        /// \param Cycle    The time the frames run for in total, in seconds, as \ref GetDuration adds them up.
+        /// \param Function The easing to warp the pass with, which leaves the frames evenly spaced when linear.
+        /// \return The index of the frame showing then, or zero when the run holds nothing to show.
+        ZY_INLINE UInt32 Locate(Real64 Time, Real64 Cycle, Easing Function = Easing::Linear) const
+        {
             if (mFrames.GetSize() < 2 || Cycle <= 0.0)
             {
                 return 0;

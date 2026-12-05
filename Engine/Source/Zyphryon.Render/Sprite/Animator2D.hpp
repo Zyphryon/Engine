@@ -218,15 +218,16 @@ namespace ZyRender
         {
             const UInt32 Count = Frames.GetCount();
             const Real64 Local = mPlayback.GetTime();
+            const Real64 Cycle = mPlayback.GetDuration();
 
             // A clip with no frames or no length stays on its first frame.
-            if (Count == 0 || mPlayback.GetDuration() <= 0.0)
+            if (Count == 0 || Cycle <= 0.0)
             {
                 return 0;
             }
 
             // The far end of a pass shows the last frame, where the run would otherwise wrap to the first.
-            return static_cast<UInt8>(Local >= mPlayback.GetDuration() ? Count - 1 : Frames.Locate(Local));
+            return static_cast<UInt8>(Local >= Cycle ? Count - 1 : Frames.Locate(Local, Cycle));
         }
 
         /// \brief Gets which pass over the clip an unwrapped local time falls in.

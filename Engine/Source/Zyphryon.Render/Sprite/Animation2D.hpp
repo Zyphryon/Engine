@@ -140,6 +140,16 @@ namespace ZyRender
             return mFlipbook.Locate(Time, mEasing);
         }
 
+        /// \brief Finds the frame showing at a time into the clip, for a caller that measured the clip already.
+        ///
+        /// \param Time  The time into the clip, in seconds, wrapped past its end.
+        /// \param Cycle The time the clip runs for, in seconds, as \ref GetDuration measures it.
+        /// \return The index of the frame, or zero when the clip holds fewer than two.
+        ZY_INLINE UInt32 Locate(Real64 Time, Real64 Cycle) const
+        {
+            return mFlipbook.Locate(Time, Cycle, mEasing);
+        }
+
         /// \brief Sets how the clip plays once started.
         ///
         /// \param Status The mode the clip plays in.
