@@ -268,11 +268,11 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static RECT Measure(HMONITOR Monitor)
+    static RECT Measure(HMONITOR Monitor, Bool Whole)
     {
         MONITORINFO Info { .cbSize = sizeof(MONITORINFO) };
         ::GetMonitorInfoW(Monitor, AddressOf(Info));
-        return Info.rcWork;
+        return Whole ? Info.rcMonitor : Info.rcWork;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -833,7 +833,7 @@ namespace ZyPlatform
         if (Fullscreen)
         {
             ::GetWindowRect(mBackend->Handle, AddressOf(mBackend->Region));
-            Bounds = Measure(::MonitorFromWindow(mBackend->Handle, MONITOR_DEFAULTTONEAREST));
+            Bounds = Measure(::MonitorFromWindow(mBackend->Handle, MONITOR_DEFAULTTONEAREST), true);
         }
 
         ::SetWindowLongPtrW(mBackend->Handle, GWL_STYLE, ConvertStyle(IsBorderless(), Fullscreen));
@@ -1012,7 +1012,7 @@ namespace ZyPlatform
         ::AdjustWindowRectExForDpi(AddressOf(Frame), ConvertStyle(Borderless, false), FALSE, WS_EX_APPWINDOW, DpiX);
 
         // A window taller than the work area is cut down to it, so the taskbar never covers its bottom edge.
-        const RECT Work = Measure(Monitor);
+        const RECT Work = Measure(Monitor, false);
         const LONG Room = Work.bottom - Work.top;
 
         if (!Fullscreen && Frame.bottom - Frame.top > Room)
@@ -1034,7 +1034,7 @@ namespace ZyPlatform
         mBackend->Region.top    -= Lift;
         mBackend->Region.bottom -= Lift;
 
-        const RECT Bounds = Fullscreen ? Measure(Monitor) : mBackend->Region;
+        const RECT Bounds = Fullscreen ? Measure(Monitor, true) : mBackend->Region;
 
         mTitle  = Title;
         mX      = Bounds.left;
