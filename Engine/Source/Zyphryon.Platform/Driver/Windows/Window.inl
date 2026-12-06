@@ -837,11 +837,11 @@ namespace ZyPlatform
         }
 
         ::SetWindowLongPtrW(mBackend->Handle, GWL_STYLE, ConvertStyle(IsBorderless(), Fullscreen));
-        ::SetWindowLongPtrW(mBackend->Handle, GWL_EXSTYLE, WS_EX_APPWINDOW | (Fullscreen ? WS_EX_TOPMOST : 0));
+        ::SetWindowLongPtrW(mBackend->Handle, GWL_EXSTYLE, WS_EX_APPWINDOW);
 
         ::SetWindowPos(
             mBackend->Handle,
-            Fullscreen ? HWND_TOPMOST : HWND_NOTOPMOST,
+            HWND_NOTOPMOST,
             Bounds.left,
             Bounds.top,
             Bounds.right - Bounds.left,
@@ -1046,7 +1046,7 @@ namespace ZyPlatform
         mStates = SetOrClearBit(mStates, State::Fullscreen, Fullscreen);
 
         mBackend->Handle = ::CreateWindowExW(
-            WS_EX_APPWINDOW | (Fullscreen ? WS_EX_TOPMOST : 0),
+            WS_EX_APPWINDOW,
             Backend::kClass,
             Caption.GetData(),
             ConvertStyle(Borderless, Fullscreen),
