@@ -13,6 +13,7 @@
 #include "MTLLoader.hpp"
 #include "Parser.hpp"
 #include "Zyphryon.Content/Service.hpp"
+#include "Zyphryon.Graphic/Technique.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -20,50 +21,6 @@
 
 namespace ZyGraphic
 {
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static void ReadImage(
-        Ref<ZyContent::Service> Service,
-        Ref<ZyContent::Scope>   Scope,
-        Ref<Material>           Asset,
-        ConstRef<Str>           Key,
-        Ref<JsonValue>          Node)
-    {
-        if (Node.IsObject())
-        {
-            const JsonObject JsonImage(Node);
-            const Text       Path(JsonImage.GetString("Path"));
-
-            Asset.SetImage(Hash(Key), Service.Load<Image>(Path, AddressOf(Scope)));
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static void ReadSampler(Ref<Material> Asset, ConstRef<Str> Key, Ref<JsonValue> Node)
-    {
-        if (Node.IsObject())
-        {
-            Sampler Defaults;
-            Defaults.Filter = TextureFilter::Point;
-
-            Asset.SetSampler(Hash(Key), ParseSampler(JsonObject(Node), Defaults));
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static void ReadParameter(Ref<Material> Asset, ConstRef<Str> Key, Ref<JsonValue> Node)
-    {
-        if (Node.IsObject())
-        {
-            Asset.SetParameter(Hash(Key), ParseParameter(JsonObject(Node)));
-        }
-    }
-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
@@ -93,11 +50,29 @@ namespace ZyGraphic
         ConstRef<JsonObject>    Root,
         Ref<Material>           Asset)
     {
+        if (const JsonObject JsonTechniques = Root.GetObject("Technique"); JsonTechniques.IsValid())
+        {
+            JsonTechniques.ForEach([&](ConstRef<Str> Key, Ref<JsonValue> Node)
+            {
+                if (Node.IsString())
+                {
+                    Asset.SetTechnique(
+                        Hash(Key), Service.Load<Technique>(Text(Node.GetString()), AddressOf(Scope)));
+                }
+            });
+        }
+
         if (const JsonObject JsonImages = Root.GetObject("Images"); JsonImages.IsValid())
         {
             JsonImages.ForEach([&](ConstRef<Str> Key, Ref<JsonValue> Node)
             {
-                ReadImage(Service, Scope, Asset, Key, Node);
+                if (Node.IsObject())
+                {
+                    const JsonObject JsonImage(Node);
+                    const Text       Path(JsonImage.GetString("Path"));
+
+                    Asset.SetImage(Hash(Key), Service.Load<Image>(Path, AddressOf(Scope)));
+                }
             });
         }
 
@@ -105,7 +80,13 @@ namespace ZyGraphic
         {
             JsonSamplers.ForEach([&](ConstRef<Str> Key, Ref<JsonValue> Node)
             {
-                ReadSampler(Asset, Key, Node);
+                if (Node.IsObject())
+                {
+                    Sampler Defaults;
+                    Defaults.Filter = TextureFilter::Point;
+
+                    Asset.SetSampler(Hash(Key), ParseSampler(JsonObject(Node), Defaults));
+                }
             });
         }
 
@@ -113,7 +94,10 @@ namespace ZyGraphic
         {
             JsonParameters.ForEach([&](ConstRef<Str> Key, Ref<JsonValue> Node)
             {
-                ReadParameter(Asset, Key, Node);
+                if (Node.IsObject())
+                {
+                    Asset.SetParameter(Hash(Key), ParseParameter(JsonObject(Node)));
+                }
             });
         }
     }

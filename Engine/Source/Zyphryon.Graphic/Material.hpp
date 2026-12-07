@@ -21,6 +21,8 @@
 
 namespace ZyGraphic
 {
+    class Technique;
+
     /// \brief Represents a material resource combining textures, samplers, and uniform data.
     class ZY_API Material final : public ZyContent::AbstractResource<Material>
     {
@@ -56,6 +58,9 @@ namespace ZyGraphic
         /// \param Key The unique content key identifying this material.
         explicit Material(AnyRef<ZyContent::Uri> Key);
 
+        /// \brief Destroys the material, letting go of the techniques it draws its passes with.
+        ~Material() override;
+
         /// \brief Gets the resource handle for this material.
         ///
         /// \return The material slot, or `0` before upload.
@@ -63,6 +68,18 @@ namespace ZyGraphic
         {
             return mHandle;
         }
+
+        /// \brief Draws the named pass with a technique of the material's own, in place of the renderer's.
+        ///
+        /// \param Pass      The pre-hashed pass name.
+        /// \param Technique The technique to draw the pass with.
+        void SetTechnique(UInt64 Pass, ConstRetainer<Technique> Technique);
+
+        /// \brief Gets the technique the material draws the named pass with.
+        ///
+        /// \param Pass The pre-hashed pass name.
+        /// \return The technique, or `nullptr` when the renderer's own draws the pass.
+        ConstPtr<Technique> GetTechnique(UInt64 Pass) const;
 
         /// \brief Binds an image to the named texture, replacing any image already bound to it.
         ///
@@ -189,6 +206,7 @@ namespace ZyGraphic
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Object                                        mHandle;
+        Table<UInt64, Retainer<Technique>>            mTechniques;
         Sequence<TextureEntry, Command::kMaxTextures> mTextures;
         Sequence<SamplerEntry, Command::kMaxSamplers> mSamplers;
         Table<UInt64, Parameter>                      mParameters;
