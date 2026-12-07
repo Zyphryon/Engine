@@ -56,8 +56,7 @@ namespace ZyGraphic
             {
                 if (Node.IsString())
                 {
-                    Asset.SetTechnique(
-                        Hash(Key), Service.Load<Technique>(Text(Node.GetString()), AddressOf(Scope)));
+                    Asset.SetTechnique(Hash(Key), Service.Load<Technique>(Node.GetString(), AddressOf(Scope)));
                 }
             });
         }
