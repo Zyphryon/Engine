@@ -48,6 +48,11 @@ namespace ZyPlatform
         /// \return `true` if the window was successfully initialized, otherwise `false`.
         Bool Initialize(Text Target, Text Title, UInt32 Width, UInt32 Height, Bool Borderless, Bool Fullscreen);
 
+        /// \brief Gets the language the user reads the system in.
+        ///
+        /// \return The language tag such as `es-AR`, or empty when the platform reports none.
+        Str GetLocale() const;
+
         /// \brief Gets the display managed by the platform service.
         ///
         /// \return A reference to the display.

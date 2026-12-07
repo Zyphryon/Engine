@@ -37,4 +37,19 @@ namespace ZyPlatform
             LOG_W("Platform: Could not make the process DPI aware, so windows will be stretched by the system");
         }
     }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Str Service::GetLocale() const
+    {
+        const LCID Language = MAKELCID(::GetUserDefaultUILanguage(), SORT_DEFAULT);
+        Wide       Name[LOCALE_NAME_MAX_LENGTH] { };
+
+        if (::LCIDToLocaleName(Language, Name, LOCALE_NAME_MAX_LENGTH, 0) == 0)
+        {
+            return Str();
+        }
+        return Str::ConvertFromUTF16(StrConvert(Name));
+    }
 }
