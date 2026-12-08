@@ -33,10 +33,9 @@ namespace ZyPlatform
         {
             Ref<Monitor> Monitor = Output->Append(Handle);
             Monitor.SetName(Str::ConvertFromUTF16(StrConvert(Info.szDevice)));
-            Monitor.SetX(Info.rcMonitor.left);
-            Monitor.SetY(Info.rcMonitor.top);
-            Monitor.SetWidth(Info.rcMonitor.right - Info.rcMonitor.left);
-            Monitor.SetHeight(Info.rcMonitor.bottom - Info.rcMonitor.top);
+            Monitor.SetArea(IntRect(Info.rcMonitor.left,  Info.rcMonitor.top,
+                                    Info.rcMonitor.right, Info.rcMonitor.bottom));
+            Monitor.SetWork(IntRect(Info.rcWork.left, Info.rcWork.top, Info.rcWork.right, Info.rcWork.bottom));
 
             if (HasBit(Info.dwFlags, MONITORINFOF_PRIMARY))
             {

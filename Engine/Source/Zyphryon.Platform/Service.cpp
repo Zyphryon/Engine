@@ -41,10 +41,9 @@ namespace ZyPlatform
 
         for (ConstRef<Monitor> Monitor : mDisplay.GetMonitors())
         {
-            LOG_I("Platform: Found monitor '{0}' {1}x{2} @ {3} Hz, scale {4:.2f}",
+            LOG_I("Platform: Found monitor '{0}' {1} @ {2} Hz, scale {3:.2f}",
                 Monitor.GetName(),
-                Monitor.GetWidth(),
-                Monitor.GetHeight(),
+                Monitor.GetArea(),
                 Monitor.GetFrequency(),
                 Monitor.GetScale());
         }
@@ -94,11 +93,13 @@ namespace ZyPlatform
             LOG_W("Platform: Can't find monitor '{0}', defaulting to '{1}'", Target, Monitor.GetName());
         }
 
-        Width  = Min(static_cast<UInt32>(Round(Width * Monitor.GetScale())), Monitor.GetWidth());
-        Height = Min(static_cast<UInt32>(Round(Height * Monitor.GetScale())), Monitor.GetHeight());
+        const IntRect Area = Monitor.GetArea();
 
-        const SInt32 PositionX = Monitor.GetX() + static_cast<SInt32>(Monitor.GetWidth() - Width) / 2;
-        const SInt32 PositionY = Monitor.GetY() + static_cast<SInt32>(Monitor.GetHeight() - Height) / 2;
+        Width  = Min(static_cast<UInt32>(Round(Width * Monitor.GetScale())), static_cast<UInt32>(Area.GetWidth()));
+        Height = Min(static_cast<UInt32>(Round(Height * Monitor.GetScale())), static_cast<UInt32>(Area.GetHeight()));
+
+        const SInt32 PositionX = Area.GetX() + (Area.GetWidth() - static_cast<SInt32>(Width)) / 2;
+        const SInt32 PositionY = Area.GetY() + (Area.GetHeight() - static_cast<SInt32>(Height)) / 2;
         return mWindow.Initialize(Title, PositionX, PositionY, Width, Height, Monitor.GetScale(), Borderless, Fullscreen);
     }
 }

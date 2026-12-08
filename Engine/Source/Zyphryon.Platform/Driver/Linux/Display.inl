@@ -105,11 +105,12 @@ namespace ZyPlatform
                     Ref<Monitor> Monitor = mMonitors.Append(
                         reinterpret_cast<Monitor::Handle>(static_cast<UInt>(Identity)));
 
+                    const SInt32 Width  = static_cast<SInt32>(Region->width);
+                    const SInt32 Height = static_cast<SInt32>(Region->height);
+
                     Monitor.SetName(Text(Output->name, static_cast<UInt>(Output->nameLen)));
-                    Monitor.SetX(Region->x);
-                    Monitor.SetY(Region->y);
-                    Monitor.SetWidth(Region->width);
-                    Monitor.SetHeight(Region->height);
+                    Monitor.SetArea(IntRect(Region->x, Region->y, Region->x + Width, Region->y + Height));
+                    Monitor.SetWork(Monitor.GetArea());
                     Monitor.SetFrequency(ConvertRefreshRate(Resources, Region->mode));
 
                     const Bool Rotated = (Region->rotation & (RR_Rotate_90 | RR_Rotate_270)) != 0;

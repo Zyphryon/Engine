@@ -32,12 +32,13 @@ namespace ZyPlatform
         // The screen is measured in css pixels and the monitor in device pixels.
         const Real64 DPI = emscripten_get_device_pixel_ratio();
 
+        Width  = static_cast<SInt32>(Round(Width * DPI));
+        Height = static_cast<SInt32>(Round(Height * DPI));
+        
         Ref<Monitor> Entry = mMonitors.Append(nullptr);
         Entry.SetName("Display");
-        Entry.SetX(0);
-        Entry.SetY(0);
-        Entry.SetWidth(static_cast<UInt32>(Round(Width * DPI)));
-        Entry.SetHeight(static_cast<UInt32>(Round(Height * DPI)));
+        Entry.SetArea(IntRect(0, 0, Width, Height));
+        Entry.SetWork(Entry.GetArea());
         Entry.SetScale(static_cast<Real32>(DPI));
         Entry.SetFrequency(0);
 

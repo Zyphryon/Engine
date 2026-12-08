@@ -9,6 +9,12 @@
 #pragma once
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+// [  HEADER  ]
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+#include "Zyphryon.Math/Geometry/Rect.hpp"
+
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
@@ -38,10 +44,6 @@ namespace ZyPlatform
         /// \param Handle The platform-specific handle to the monitor.
         ZY_INLINE Monitor(Handle Handle)
             : mHandle     { Handle },
-              mX          { 0 },
-              mY          { 0 },
-              mWidth      { 0 },
-              mHeight     { 0 },
               mScale      { 1.0f },
               mFrequency  { 0 },
               mAttributes { Attribute::None }
@@ -72,68 +74,36 @@ namespace ZyPlatform
             return mName;
         }
 
-        /// \brief Sets the horizontal position in virtual screen space.
+        /// \brief Sets the whole monitor.
         ///
-        /// \param X The X coordinate to assign to the monitor.
-        ZY_INLINE void SetX(SInt32 X)
+        /// \param Area The area to set, in virtual screen space.
+        ZY_INLINE void SetArea(IntRect Area)
         {
-            mX = X;
+            mArea = Area;
         }
 
-        /// \brief Gets the horizontal position in virtual screen space.
+        /// \brief Gets the whole monitor.
         ///
-        /// \return The X coordinate of the monitor.
-        ZY_INLINE SInt32 GetX() const
+        /// \return The area in virtual screen space, in pixels.
+        ZY_INLINE IntRect GetArea() const
         {
-            return mX;
+            return mArea;
         }
 
-        /// \brief Sets the vertical position in virtual screen space.
+        /// \brief Sets the part of the monitor a window may cover, without the taskbar, docks or panels.
         ///
-        /// \param Y The Y coordinate to assign to the monitor.
-        ZY_INLINE void SetY(SInt32 Y)
+        /// \param Work The area to set, in virtual screen space.
+        ZY_INLINE void SetWork(IntRect Work)
         {
-            mY = Y;
+            mWork = Work;
         }
 
-        /// \brief Gets the vertical position in virtual screen space.
+        /// \brief Gets the part of the monitor a window may cover, without the taskbar, docks or panels.
         ///
-        /// \return The Y coordinate of the monitor.
-        ZY_INLINE SInt32 GetY() const
+        /// \return The area in virtual screen space, the whole monitor where the platform reports nothing smaller.
+        ZY_INLINE IntRect GetWork() const
         {
-            return mY;
-        }
-
-        /// \brief Sets the width in pixels.
-        ///
-        /// \param Width The width to assign to the monitor.
-        ZY_INLINE void SetWidth(UInt32 Width)
-        {
-            mWidth = Width;
-        }
-
-        /// \brief Gets the width in pixels.
-        ///
-        /// \return The width of the monitor.
-        ZY_INLINE UInt32 GetWidth() const
-        {
-            return mWidth;
-        }
-
-        /// \brief Sets the height in pixels.
-        ///
-        /// \param Height The height to assign to the monitor.
-        ZY_INLINE void SetHeight(UInt32 Height)
-        {
-            mHeight = Height;
-        }
-
-        /// \brief Gets the height in pixels.
-        ///
-        /// \return The height of the monitor.
-        ZY_INLINE UInt32 GetHeight() const
-        {
-            return mHeight;
+            return mWork;
         }
 
         /// \brief Sets the refresh rate.
@@ -199,10 +169,8 @@ namespace ZyPlatform
 
         Handle    mHandle;
         Str       mName;
-        SInt32    mX;
-        SInt32    mY;
-        UInt32    mWidth;
-        UInt32    mHeight;
+        IntRect   mArea;
+        IntRect   mWork;
         Real32    mScale;
         UInt16    mFrequency;
         Attribute mAttributes;

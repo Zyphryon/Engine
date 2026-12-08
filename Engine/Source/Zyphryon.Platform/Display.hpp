@@ -65,10 +65,7 @@ namespace ZyPlatform
         {
             for (ConstRef<Monitor> Monitor : mMonitors)
             {
-                const SInt32 Right  = Monitor.GetX() + static_cast<SInt32>(Monitor.GetWidth());
-                const SInt32 Bottom = Monitor.GetY() + static_cast<SInt32>(Monitor.GetHeight());
-
-                if (X >= Monitor.GetX() && X < Right && Y >= Monitor.GetY() && Y < Bottom)
+                if (Monitor.GetArea().Contains(X, Y))
                 {
                     return AddressOf(Monitor);
                 }
