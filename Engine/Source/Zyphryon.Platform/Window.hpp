@@ -186,6 +186,12 @@ namespace ZyPlatform
             return mScale;
         }
 
+        /// \brief Sets the cursor the pointer wears over the window, in place of the system's arrow.
+        ///
+        /// \param Cursor The bytes of a `.cur` file, or empty to wear the system's arrow again.
+        /// \param Scale  The scale to draw the cursor at, `1.0` drawing its first image at its own size.
+        void SetCursor(ConstSpan<Byte> Cursor, Real32 Scale);
+
         /// \brief Sets the cursor position relative to the window.
         ///
         /// \param X The new X position of the cursor.

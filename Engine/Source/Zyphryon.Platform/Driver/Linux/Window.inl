@@ -280,6 +280,129 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    static ::Cursor ConvertCursor(Ptr<::Display> Connection, ::Window Owner, ConstSpan<Byte> Cursor, Real32 Scale)
+    {
+        // A cursor file is a count of images, each listed in 16 bytes after the first 6, by side, hotspot and bytes.
+        const ConstPtr<Byte> File  = Cursor.GetData();
+        const UInt           Size  = Cursor.GetSize();
+        const UInt           Count = Size >= 6 ? (File[4] | File[5] << 8) : 0;
+
+        if (Count == 0 || Size < 6 + 16 * Count)
+        {
+            return None;
+        }
+
+        const auto GetSide = [File](UInt Entry)
+        {
+            return File[6 + 16 * Entry] == 0 ? 256 : static_cast<SInt32>(File[6 + 16 * Entry]);
+        };
+        const auto GetWord = [](ConstPtr<Byte> Data)
+        {
+            return Data[0] | Data[1] << 8 | Data[2] << 16 | static_cast<UInt32>(Data[3]) << 24;
+        };
+        const SInt32 Side = Clamp(static_cast<SInt32>(Round(GetSide(0) * Scale)), 16, 256);
+
+        // The image closest in size is drawn, the larger of two as close, so it is shrunk rather than stretched.
+        UInt Best = 0;
+
+        for (UInt Entry = 1; Entry < Count; ++Entry)
+        {
+            const SInt32 Gap  = Abs(GetSide(Entry) - Side);
+            const SInt32 Kept = Abs(GetSide(Best) - Side);
+
+            if (Gap < Kept || (Gap == Kept && GetSide(Entry) > GetSide(Best)))
+            {
+                Best = Entry;
+            }
+        }
+
+        const ConstPtr<Byte> Row    = File + 6 + 16 * Best;
+        const UInt32         Bytes  = GetWord(Row + 8);
+        const UInt32         Offset = GetWord(Row + 12);
+
+        // Only a bitmap of 32 bits a pixel is read, its rows of blue, green, red and alpha going from the bottom up.
+        if (Offset > Size || Bytes > Size - Offset || Bytes < 40 || GetWord(File + Offset) != 40
+            || (File[Offset + 14] | File[Offset + 15] << 8) != 32)
+        {
+            return None;
+        }
+
+        const ConstPtr<Byte> Image  = File + Offset;
+        const SInt32         Width  = static_cast<SInt32>(GetWord(Image + 4));
+        const SInt32         Height = static_cast<SInt32>(GetWord(Image + 8)) / 2;
+
+        if (Width <= 0 || Height <= 0 || Width > 256 || Height > 256 || Bytes < 40u + Width * Height * 4u)
+        {
+            return None;
+        }
+
+        // The image is resampled to the side made, each pixel weighed by its alpha as the X server expects.
+        const auto GetPixel = [Image, Width, Height](SInt32 X, SInt32 Y, UInt Channel)
+        {
+            const ConstPtr<Byte> Pixel = Image + 40 + ((Height - 1 - Y) * Width + X) * 4;
+            return Channel == 3 ? Pixel[3] : Pixel[Channel] * Pixel[3] / 255.0f;
+        };
+
+        Sequence<UInt32> Pixels(Side * Side);
+        Pixels.Advance(Side * Side);
+
+        for (SInt32 Y = 0; Y < Side; ++Y)
+        {
+            const Real32 SourceY = Clamp((Y + 0.5f) * Height / Side - 0.5f, 0.0f, Height - 1.0f);
+            const SInt32 Top     = static_cast<SInt32>(SourceY);
+            const SInt32 Bottom  = Min(Top + 1, Height - 1);
+            const Real32 Down    = SourceY - Top;
+
+            for (SInt32 X = 0; X < Side; ++X)
+            {
+                const Real32 SourceX = Clamp((X + 0.5f) * Width / Side - 0.5f, 0.0f, Width - 1.0f);
+                const SInt32 Left    = static_cast<SInt32>(SourceX);
+                const SInt32 Right   = Min(Left + 1, Width - 1);
+                const Real32 Across  = SourceX - Left;
+
+                const auto GetBlend = [&](SInt32 Line, UInt Channel)
+                {
+                    return GetPixel(Left, Line, Channel) * (1.0f - Across) + GetPixel(Right, Line, Channel) * Across;
+                };
+
+                UInt32 Value = 0;
+
+                for (UInt Channel = 0; Channel < 4; ++Channel)
+                {
+                    const Real32 Blend = GetBlend(Top, Channel) * (1.0f - Down) + GetBlend(Bottom, Channel) * Down;
+
+                    Value |= static_cast<UInt32>(Round(Blend)) << (8 * Channel);
+                }
+                Pixels[Y * Side + X] = Value;
+            }
+        }
+
+        // The X server makes a cursor from a picture of the pixels, the hotspot scaled to the side made.
+        const Ptr<XImage> Frame  = ::XCreateImage(
+            Connection, nullptr, 32, ZPixmap, 0, reinterpret_cast<Ptr<Char>>(Pixels.GetData()), Side, Side, 32, 0);
+        const Pixmap      Canvas = ::XCreatePixmap(Connection, Owner, Side, Side, 32);
+        const GC          Pen    = ::XCreateGC(Connection, Canvas, 0, nullptr);
+
+        ::XPutImage(Connection, Canvas, Pen, Frame, 0, 0, 0, 0, Side, Side);
+        ::XFreeGC(Connection, Pen);
+
+        // The pixels stay with the sequence, so only the image's own record is let go.
+        Frame->data = nullptr;
+        ::XFree(Frame);
+
+        const Picture  Source = ::XRenderCreatePicture(
+            Connection, Canvas, ::XRenderFindStandardFormat(Connection, PictStandardARGB32), 0, nullptr);
+        const ::Cursor Made   = ::XRenderCreateCursor(
+            Connection, Source, (Row[4] | Row[5] << 8) * Side / Width, (Row[6] | Row[7] << 8) * Side / Height);
+
+        ::XRenderFreePicture(Connection, Source);
+        ::XFreePixmap(Connection, Canvas);
+        return Made;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     struct Window::Backend
     {
         /// The time a read of the clipboard waits for the program holding it to answer, in milliseconds.
@@ -302,6 +425,9 @@ namespace ZyPlatform
 
         /// The pixmap backing \ref Blank.
         Pixmap         Stipple    = None;
+
+        /// The cursor made from the program's drawing, or `None` while the window wears the system's arrow.
+        ::Cursor       Shape      = None;
 
         /// The `WM_DELETE_WINDOW` atom, delivered as a client message when the frame's close button is used.
         Atom           Close      = None;
@@ -363,6 +489,21 @@ namespace ZyPlatform
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+        ZY_INLINE void ApplyCursor()
+        {
+            if (Shape)
+            {
+                ::XDefineCursor(Connection, Handle, Shape);
+            }
+            else
+            {
+                ::XUndefineCursor(Connection, Handle);
+            }
+        }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
         ZY_INLINE void ApplyCursorLock(Bool Lock)
         {
             if (Lock)
@@ -376,7 +517,7 @@ namespace ZyPlatform
             else
             {
                 ::XUngrabPointer(Connection, CurrentTime);
-                ::XUndefineCursor(Connection, Handle);
+                ApplyCursor();
 
                 // Recorded before the warp so the motion it sends carries no delta.
                 CursorX = RestoreX;
@@ -705,6 +846,10 @@ namespace ZyPlatform
         {
             ::XFreePixmap(mBackend->Connection, mBackend->Stipple);
         }
+        if (mBackend->Shape)
+        {
+            ::XFreeCursor(mBackend->Connection, mBackend->Shape);
+        }
         if (mBackend->Handle)
         {
             ::XDestroyWindow(mBackend->Connection, mBackend->Handle);
@@ -947,6 +1092,34 @@ namespace ZyPlatform
 
         mBackend->CursorX = X;
         mBackend->CursorY = Y;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Window::SetCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    {
+        const ::Cursor Made = Cursor.IsEmpty()
+            ? None
+            : ConvertCursor(mBackend->Connection, mBackend->Handle, Cursor, Scale);
+
+        if (!Made && !Cursor.IsEmpty())
+        {
+            LOG_W("Platform: The cursor cannot be made, so the window wears the system's arrow");
+        }
+
+        if (mBackend->Shape)
+        {
+            ::XFreeCursor(mBackend->Connection, mBackend->Shape);
+        }
+        mBackend->Shape = Made;
+
+        // A locked pointer keeps wearing the blank cursor, and takes this one when it is let go.
+        if (!IsCursorLocked() || !IsFocused())
+        {
+            mBackend->ApplyCursor();
+        }
+        ::XFlush(mBackend->Connection);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

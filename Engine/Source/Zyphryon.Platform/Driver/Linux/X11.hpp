@@ -37,7 +37,9 @@
 #define XCloseIM                     zyXCloseIM
 #define XConnectionNumber            zyXConnectionNumber
 #define XConvertSelection            zyXConvertSelection
+#define XCreateGC                    zyXCreateGC
 #define XCreateIC                    zyXCreateIC
+#define XCreateImage                 zyXCreateImage
 #define XCreatePixmap                zyXCreatePixmap
 #define XCreatePixmapCursor          zyXCreatePixmapCursor
 #define XCreateWindow                zyXCreateWindow
@@ -50,6 +52,7 @@
 #define XFlush                       zyXFlush
 #define XFree                        zyXFree
 #define XFreeCursor                  zyXFreeCursor
+#define XFreeGC                      zyXFreeGC
 #define XFreePixmap                  zyXFreePixmap
 #define XGetSelectionOwner           zyXGetSelectionOwner
 #define XGetWindowAttributes         zyXGetWindowAttributes
@@ -64,6 +67,7 @@
 #define XOpenDisplay                 zyXOpenDisplay
 #define XOpenIM                      zyXOpenIM
 #define XPending                     zyXPending
+#define XPutImage                    zyXPutImage
 #define XRaiseWindow                 zyXRaiseWindow
 #define XResizeWindow                zyXResizeWindow
 #define XRootWindow                  zyXRootWindow
@@ -91,6 +95,10 @@
 #define XRRGetOutputInfo             zyXRRGetOutputInfo
 #define XRRGetOutputPrimary          zyXRRGetOutputPrimary
 #define XRRGetScreenResourcesCurrent zyXRRGetScreenResourcesCurrent
+#define XRenderCreateCursor          zyXRenderCreateCursor
+#define XRenderCreatePicture         zyXRenderCreatePicture
+#define XRenderFindStandardFormat    zyXRenderFindStandardFormat
+#define XRenderFreePicture           zyXRenderFreePicture
 
 namespace ZyPlatform
 {
@@ -117,8 +125,9 @@ namespace ZyPlatform
         {
             static Library Xlib("libX11.so.6");
             static Library Xrandr("libXrandr.so.2");
+            static Library Xrender("libXrender.so.1");
 
-            Bool Complete = Xlib.IsOpen() && Xrandr.IsOpen();
+            Bool Complete = Xlib.IsOpen() && Xrandr.IsOpen() && Xrender.IsOpen();
 
 #define ZY_X11(Source, Name)                                          \
             zy##Name = Source.GetFunction<decltype(zy##Name)>(#Name); \
@@ -128,7 +137,7 @@ namespace ZyPlatform
 
             if (!Complete)
             {
-                LOG_E("Platform: Failed to load X11 (libX11.so.6 and libXrandr.so.2)");
+                LOG_E("Platform: Failed to load X11 (libX11.so.6, libXrandr.so.2 and libXrender.so.1)");
             }
             return Complete;
         }

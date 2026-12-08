@@ -289,6 +289,66 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    static HCURSOR ConvertCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    {
+        // A cursor file is a count of images, each listed in 16 bytes after the first 6, by side, hotspot and bytes.
+        const ConstPtr<Byte> File  = Cursor.GetData();
+        const UInt           Size  = Cursor.GetSize();
+        const UInt           Count = Size >= 6 ? (File[4] | File[5] << 8) : 0;
+
+        if (Count == 0 || Size < 6 + 16 * Count)
+        {
+            return nullptr;
+        }
+
+        const auto GetSide = [File](UInt Entry)
+        {
+            return File[6 + 16 * Entry] == 0 ? 256 : static_cast<SInt32>(File[6 + 16 * Entry]);
+        };
+        const SInt32 Side = Clamp(static_cast<SInt32>(Round(GetSide(0) * Scale)), 16, 256);
+
+        // The image closest in size is drawn, the larger of two as close, so it is shrunk rather than stretched.
+        UInt Best = 0;
+
+        for (UInt Entry = 1; Entry < Count; ++Entry)
+        {
+            const SInt32 Gap  = Abs(GetSide(Entry) - Side);
+            const SInt32 Kept = Abs(GetSide(Best) - Side);
+
+            if (Gap < Kept || (Gap == Kept && GetSide(Entry) > GetSide(Best)))
+            {
+                Best = Entry;
+            }
+        }
+
+        const ConstPtr<Byte> Row    = File + 6 + 16 * Best;
+        const UInt32         Bytes  = Row[8] | Row[9] << 8 | Row[10] << 16 | static_cast<UInt32>(Row[11]) << 24;
+        const UInt32         Offset = Row[12] | Row[13] << 8 | Row[14] << 16 | static_cast<UInt32>(Row[15]) << 24;
+
+        if (Offset > Size || Bytes > Size - Offset)
+        {
+            return nullptr;
+        }
+
+        // The system makes a cursor from its hotspot followed by its bitmap, the hotspot scaled to the side made.
+        const SInt32 Drawn = GetSide(Best);
+        const SInt32 SpotX = (Row[4] | Row[5] << 8) * Side / Drawn;
+        const SInt32 SpotY = (Row[6] | Row[7] << 8) * Side / Drawn;
+
+        Sequence<Byte> Buffer(4 + Bytes);
+        Buffer.Advance(4 + Bytes);
+        Buffer[0] = static_cast<Byte>(SpotX);
+        Buffer[1] = static_cast<Byte>(SpotX >> 8);
+        Buffer[2] = static_cast<Byte>(SpotY);
+        Buffer[3] = static_cast<Byte>(SpotY >> 8);
+        Copy(Buffer.GetData() + 4, Bytes, File + Offset);
+
+        return ::CreateIconFromResourceEx(Buffer.GetData(), 4 + Bytes, FALSE, 0x00030000, Side, Side, LR_DEFAULTCOLOR);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     struct Window::Backend
     {
         /// The name the window class is registered under.
@@ -302,6 +362,9 @@ namespace ZyPlatform
 
         /// The cursor position seen by the last motion message, which is also where the cursor returns when unlocked.
         POINT Cursor    = { };
+
+        /// The cursor made from the program's drawing, or `nullptr` while the window wears the system's arrow.
+        HCURSOR Shape   = nullptr;
 
         /// The window area (position and size) before entering fullscreen.
         RECT  Region    = { };
@@ -708,6 +771,11 @@ namespace ZyPlatform
         {
             ::DestroyWindow(mBackend->Handle);
         }
+
+        if (mBackend->Shape)
+        {
+            ::DestroyCursor(mBackend->Shape);
+        }
         ::UnregisterClassW(Backend::kClass, ::GetModuleHandleW(nullptr));
     }
 
@@ -942,6 +1010,35 @@ namespace ZyPlatform
         POINT Point = { .x = static_cast<LONG>(X), .y = static_cast<LONG>(Y) };
         ::ClientToScreen(mBackend->Handle, AddressOf(Point));
         ::SetCursorPos(Point.x, Point.y);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Window::SetCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    {
+        const HCURSOR Made  = Cursor.IsEmpty() ? nullptr : ConvertCursor(Cursor, Scale);
+        const HCURSOR Shown = Made ? Made : ::LoadCursorW(nullptr, IDC_ARROW);
+
+        if (!Made && !Cursor.IsEmpty())
+        {
+            LOG_W("Platform: The cursor cannot be made, so the window wears the system's arrow");
+        }
+
+        // The window's class names the cursor it wears, which the system puts back each time the pointer moves.
+        ::SetClassLongPtrW(mBackend->Handle, GCLP_HCURSOR, reinterpret_cast<LONG_PTR>(Shown));
+
+        // A pointer already standing over the window changes at once, not at its next move.
+        if (POINT Point; ::GetCursorPos(AddressOf(Point)) && ::WindowFromPoint(Point) == mBackend->Handle)
+        {
+            ::SetCursor(Shown);
+        }
+
+        if (mBackend->Shape)
+        {
+            ::DestroyCursor(mBackend->Shape);
+        }
+        mBackend->Shape = Made;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
