@@ -758,8 +758,10 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    void Window::SetCursor(ConstPtr<Cursor> Cursor)
     {
+        const ConstSpan<Byte> File = Cursor ? Cursor->GetFile() : ConstSpan<Byte>();
+
         // The browser draws a cursor file at its own size, and the scale is left to it.
         EM_ASM(
         {
@@ -770,7 +772,7 @@ namespace ZyPlatform
                 var jsLink = $1 ? URL.createObjectURL(new Blob([HEAPU8.slice($0, $0 + $1)])) : '';
                 jsElement.style.cursor = jsLink ? 'url(' + jsLink + '), auto' : 'auto';
             }
-        }, Cursor.GetData(), Cursor.GetSize());
+        }, File.GetData(), File.GetSize());
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

@@ -289,61 +289,23 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static HCURSOR ConvertCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    static HCURSOR ConvertCursor(ConstRef<Cursor> Cursor)
     {
-        // A cursor file is a count of images, each listed in 16 bytes after the first 6, by side, hotspot and bytes.
-        const ConstPtr<Byte> File  = Cursor.GetData();
-        const UInt           Size  = Cursor.GetSize();
-        const UInt           Count = Size >= 6 ? (File[4] | File[5] << 8) : 0;
+        const ConstSpan<Byte> Image = Cursor.GetImage();
+        const SInt32          Side  = static_cast<SInt32>(Cursor.GetSide());
+        const IntVector2      Spot  = Cursor.GetSpot();
 
-        if (Count == 0 || Size < 6 + 16 * Count)
-        {
-            return nullptr;
-        }
+        // The system makes a cursor from its hotspot followed by its image, a bitmap or a `.png` file alike.
+        Sequence<Byte> Buffer(4 + Image.GetSize());
+        Buffer.Advance(4 + Image.GetSize());
+        Buffer[0] = static_cast<Byte>(Spot.GetX());
+        Buffer[1] = static_cast<Byte>(Spot.GetX() >> 8);
+        Buffer[2] = static_cast<Byte>(Spot.GetY());
+        Buffer[3] = static_cast<Byte>(Spot.GetY() >> 8);
+        Copy(Buffer.GetData() + 4, Image.GetSize(), Image.GetData());
 
-        const auto GetSide = [File](UInt Entry)
-        {
-            return File[6 + 16 * Entry] == 0 ? 256 : static_cast<SInt32>(File[6 + 16 * Entry]);
-        };
-        const SInt32 Side = Clamp(static_cast<SInt32>(Round(GetSide(0) * Scale)), 16, 256);
-
-        // The image closest in size is drawn, the larger of two as close, so it is shrunk rather than stretched.
-        UInt Best = 0;
-
-        for (UInt Entry = 1; Entry < Count; ++Entry)
-        {
-            const SInt32 Gap  = Abs(GetSide(Entry) - Side);
-            const SInt32 Kept = Abs(GetSide(Best) - Side);
-
-            if (Gap < Kept || (Gap == Kept && GetSide(Entry) > GetSide(Best)))
-            {
-                Best = Entry;
-            }
-        }
-
-        const ConstPtr<Byte> Row    = File + 6 + 16 * Best;
-        const UInt32         Bytes  = Row[8] | Row[9] << 8 | Row[10] << 16 | static_cast<UInt32>(Row[11]) << 24;
-        const UInt32         Offset = Row[12] | Row[13] << 8 | Row[14] << 16 | static_cast<UInt32>(Row[15]) << 24;
-
-        if (Offset > Size || Bytes > Size - Offset)
-        {
-            return nullptr;
-        }
-
-        // The system makes a cursor from its hotspot followed by its bitmap, the hotspot scaled to the side made.
-        const SInt32 Drawn = GetSide(Best);
-        const SInt32 SpotX = (Row[4] | Row[5] << 8) * Side / Drawn;
-        const SInt32 SpotY = (Row[6] | Row[7] << 8) * Side / Drawn;
-
-        Sequence<Byte> Buffer(4 + Bytes);
-        Buffer.Advance(4 + Bytes);
-        Buffer[0] = static_cast<Byte>(SpotX);
-        Buffer[1] = static_cast<Byte>(SpotX >> 8);
-        Buffer[2] = static_cast<Byte>(SpotY);
-        Buffer[3] = static_cast<Byte>(SpotY >> 8);
-        Copy(Buffer.GetData() + 4, Bytes, File + Offset);
-
-        return ::CreateIconFromResourceEx(Buffer.GetData(), 4 + Bytes, FALSE, 0x00030000, Side, Side, LR_DEFAULTCOLOR);
+        const DWORD Length = static_cast<DWORD>(Buffer.GetSize());
+        return ::CreateIconFromResourceEx(Buffer.GetData(), Length, FALSE, 0x00030000, Side, Side, LR_DEFAULTCOLOR);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -1015,12 +977,12 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    void Window::SetCursor(ConstPtr<Cursor> Cursor)
     {
-        const HCURSOR Made  = Cursor.IsEmpty() ? nullptr : ConvertCursor(Cursor, Scale);
+        const HCURSOR Made  = Cursor ? ConvertCursor(* Cursor) : nullptr;
         const HCURSOR Shown = Made ? Made : ::LoadCursorW(nullptr, IDC_ARROW);
 
-        if (!Made && !Cursor.IsEmpty())
+        if (!Made && Cursor)
         {
             LOG_W("Platform: The cursor cannot be made, so the window wears the system's arrow");
         }

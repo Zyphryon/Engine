@@ -280,56 +280,24 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static ::Cursor ConvertCursor(Ptr<::Display> Connection, ::Window Owner, ConstSpan<Byte> Cursor, Real32 Scale)
+    static ::Cursor ConvertCursor(Ptr<::Display> Connection, ::Window Owner, ConstRef<Cursor> Cursor)
     {
-        // A cursor file is a count of images, each listed in 16 bytes after the first 6, by side, hotspot and bytes.
-        const ConstPtr<Byte> File  = Cursor.GetData();
-        const UInt           Size  = Cursor.GetSize();
-        const UInt           Count = Size >= 6 ? (File[4] | File[5] << 8) : 0;
-
-        if (Count == 0 || Size < 6 + 16 * Count)
-        {
-            return None;
-        }
-
-        const auto GetSide = [File](UInt Entry)
-        {
-            return File[6 + 16 * Entry] == 0 ? 256 : static_cast<SInt32>(File[6 + 16 * Entry]);
-        };
         const auto GetWord = [](ConstPtr<Byte> Data)
         {
             return Data[0] | Data[1] << 8 | Data[2] << 16 | static_cast<UInt32>(Data[3]) << 24;
         };
-        const SInt32 Side = Clamp(static_cast<SInt32>(Round(GetSide(0) * Scale)), 16, 256);
-
-        // The image closest in size is drawn, the larger of two as close, so it is shrunk rather than stretched.
-        UInt Best = 0;
-
-        for (UInt Entry = 1; Entry < Count; ++Entry)
-        {
-            const SInt32 Gap  = Abs(GetSide(Entry) - Side);
-            const SInt32 Kept = Abs(GetSide(Best) - Side);
-
-            if (Gap < Kept || (Gap == Kept && GetSide(Entry) > GetSide(Best)))
-            {
-                Best = Entry;
-            }
-        }
-
-        const ConstPtr<Byte> Row    = File + 6 + 16 * Best;
-        const UInt32         Bytes  = GetWord(Row + 8);
-        const UInt32         Offset = GetWord(Row + 12);
+        const ConstPtr<Byte> Image = Cursor.GetImage().GetData();
+        const UInt           Bytes = Cursor.GetImage().GetSize();
+        const SInt32         Side  = static_cast<SInt32>(Cursor.GetSide());
 
         // Only a bitmap of 32 bits a pixel is read, its rows of blue, green, red and alpha going from the bottom up.
-        if (Offset > Size || Bytes > Size - Offset || Bytes < 40 || GetWord(File + Offset) != 40
-            || (File[Offset + 14] | File[Offset + 15] << 8) != 32)
+        if (Bytes < 40 || GetWord(Image) != 40 || (Image[14] | Image[15] << 8) != 32)
         {
             return None;
         }
 
-        const ConstPtr<Byte> Image  = File + Offset;
-        const SInt32         Width  = static_cast<SInt32>(GetWord(Image + 4));
-        const SInt32         Height = static_cast<SInt32>(GetWord(Image + 8)) / 2;
+        const SInt32 Width  = static_cast<SInt32>(GetWord(Image + 4));
+        const SInt32 Height = static_cast<SInt32>(GetWord(Image + 8)) / 2;
 
         if (Width <= 0 || Height <= 0 || Width > 256 || Height > 256 || Bytes < 40u + Width * Height * 4u)
         {
@@ -377,7 +345,7 @@ namespace ZyPlatform
             }
         }
 
-        // The X server makes a cursor from a picture of the pixels, the hotspot scaled to the side made.
+        // The X server makes a cursor from a picture of the pixels.
         const Ptr<XImage> Frame  = ::XCreateImage(
             Connection, nullptr, 32, ZPixmap, 0, reinterpret_cast<Ptr<Char>>(Pixels.GetData()), Side, Side, 32, 0);
         const Pixmap      Canvas = ::XCreatePixmap(Connection, Owner, Side, Side, 32);
@@ -393,7 +361,7 @@ namespace ZyPlatform
         const Picture  Source = ::XRenderCreatePicture(
             Connection, Canvas, ::XRenderFindStandardFormat(Connection, PictStandardARGB32), 0, nullptr);
         const ::Cursor Made   = ::XRenderCreateCursor(
-            Connection, Source, (Row[4] | Row[5] << 8) * Side / Width, (Row[6] | Row[7] << 8) * Side / Height);
+            Connection, Source, Cursor.GetSpot().GetX(), Cursor.GetSpot().GetY());
 
         ::XRenderFreePicture(Connection, Source);
         ::XFreePixmap(Connection, Canvas);
@@ -1097,13 +1065,11 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetCursor(ConstSpan<Byte> Cursor, Real32 Scale)
+    void Window::SetCursor(ConstPtr<Cursor> Cursor)
     {
-        const ::Cursor Made = Cursor.IsEmpty()
-            ? None
-            : ConvertCursor(mBackend->Connection, mBackend->Handle, Cursor, Scale);
+        const ::Cursor Made = Cursor ? ConvertCursor(mBackend->Connection, mBackend->Handle, * Cursor) : None;
 
-        if (!Made && !Cursor.IsEmpty())
+        if (!Made && Cursor)
         {
             LOG_W("Platform: The cursor cannot be made, so the window wears the system's arrow");
         }
