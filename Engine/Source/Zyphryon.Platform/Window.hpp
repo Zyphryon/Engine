@@ -70,8 +70,10 @@ namespace ZyPlatform
 
         /// \brief Sets the icon the platform shows for the window, in its frame, its taskbar or the tab of its page.
         ///
-        /// \param Icon The bytes of a square `.png` file, which X11 ignores since it takes pixels and not a picture.
-        void SetIcon(ConstSpan<Byte> Icon);
+        /// \param Data   The pixels row by row from the top, each red, green, blue and alpha bytes, or empty for the default.
+        /// \param Width  The width of the icon in pixels.
+        /// \param Height The height of the icon in pixels.
+        void SetIcon(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height);
 
         /// \brief Sets the position of the window on the screen.
         ///

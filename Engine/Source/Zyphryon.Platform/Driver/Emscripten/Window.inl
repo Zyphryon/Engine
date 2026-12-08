@@ -640,11 +640,21 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetIcon(ConstSpan<Byte> Icon)
+    void Window::SetIcon(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height)
     {
+        // The page takes an icon as a picture, drawn here from the pixels.
         EM_ASM(
         {
             var jsLink = document.querySelector('link[rel~=icon]');
+
+            if (!$0)
+            {
+                if (jsLink)
+                {
+                    jsLink.remove();
+                }
+                return;
+            }
 
             if (!jsLink)
             {
@@ -652,8 +662,18 @@ namespace ZyPlatform
                 jsLink.rel = 'icon';
                 document.head.appendChild(jsLink);
             }
-            jsLink.href = URL.createObjectURL(new Blob([HEAPU8.slice($0, $0 + $1)], { type: 'image/png' }));
-        }, Icon.GetData(), Icon.GetSize());
+
+            var jsCanvas = document.createElement('canvas');
+            jsCanvas.width  = $1;
+            jsCanvas.height = $2;
+
+            var jsContext = jsCanvas.getContext('2d');
+            var jsImage   = jsContext.createImageData($1, $2);
+            jsImage.data.set(HEAPU8.subarray($0, $0 + $1 * $2 * 4));
+            jsContext.putImageData(jsImage, 0, 0);
+
+            jsLink.href = jsCanvas.toDataURL();
+        }, Data.IsEmpty() ? nullptr : Data.GetData(), Width, Height);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -750,29 +770,45 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetCursorPosition(UInt32 X, UInt32 Y)
-    {
-        // The browser does not let a page move the cursor.
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     void Window::SetCursor(ConstPtr<Cursor> Cursor)
     {
-        const ConstSpan<Byte> File = Cursor ? Cursor->GetFile() : ConstSpan<Byte>();
+        const UInt32     Width  = Cursor ? Cursor->GetWidth() : 0;
+        const UInt32     Height = Cursor ? Cursor->GetHeight() : 0;
+        const IntVector2 Spot   = Cursor ? Cursor->GetSpot() : IntVector2();
 
-        // The browser draws a cursor file at its own size, and the scale is left to it.
+        // The browser takes a cursor as a picture, drawn here from the pixels.
         EM_ASM(
         {
             var jsElement = specialHTMLTargets['!ZyWindowHTML5'];
 
             if (jsElement)
             {
-                var jsLink = $1 ? URL.createObjectURL(new Blob([HEAPU8.slice($0, $0 + $1)])) : '';
-                jsElement.style.cursor = jsLink ? 'url(' + jsLink + '), auto' : 'auto';
+                var jsStyle = 'auto';
+
+                if ($1 && $2)
+                {
+                    var jsCanvas = document.createElement('canvas');
+                    jsCanvas.width  = $1;
+                    jsCanvas.height = $2;
+
+                    var jsContext = jsCanvas.getContext('2d');
+                    var jsImage   = jsContext.createImageData($1, $2);
+                    jsImage.data.set(HEAPU8.subarray($0, $0 + $1 * $2 * 4));
+                    jsContext.putImageData(jsImage, 0, 0);
+
+                    jsStyle = 'url(' + jsCanvas.toDataURL() + ') ' + $3 + ' ' + $4 + ', auto';
+                }
+                jsElement.style.cursor = jsStyle;
             }
-        }, File.GetData(), File.GetSize());
+        }, Cursor ? Cursor->GetData().GetData() : nullptr, Width, Height, Spot.GetX(), Spot.GetY());
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Window::SetCursorPosition(UInt32 X, UInt32 Y)
+    {
+        // The browser does not let a page move the cursor.
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

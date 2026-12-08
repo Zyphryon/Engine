@@ -20,53 +20,60 @@
 
 namespace ZyPlatform
 {
-    /// \brief Represents the picture the pointer wears, kept as a cursor file with the image it is drawn from.
+    /// \brief Represents the picture the pointer wears, as pixels with the point that stands at the pointer's position.
     class ZY_API Cursor final
     {
     public:
 
         /// \brief Constructs an empty cursor.
         ZY_INLINE Cursor()
-            : mOffset { 0 },
-              mLength { 0 },
-              mSide   { 0 }
+            : mWidth  { 0 },
+              mHeight { 0 }
         {
         }
 
-        /// \brief Keeps a cursor file, choosing the image closest to the size it is drawn at.
+        /// \brief Constructs a cursor from its pixels.
         ///
-        /// \param File  The bytes of a `.cur` file.
-        /// \param Scale The scale to draw the cursor at, `1.0` drawing its first image at its own size.
-        /// \return `true` if the file lists an image that lies within it, otherwise `false`.
-        Bool Load(ConstSpan<Byte> File, Real32 Scale);
-
-        /// \brief Gets the bytes of the cursor file.
-        ///
-        /// \return The bytes of the `.cur` file, empty while nothing is loaded.
-        ZY_INLINE ConstSpan<Byte> GetFile() const
+        /// \param Data   The pixels row by row from the top, each red, green, blue and alpha bytes, alpha not premultiplied.
+        /// \param Width  The width of the picture in pixels.
+        /// \param Height The height of the picture in pixels.
+        /// \param Spot   The point that stands at the pointer's position, in pixels from the top-left corner.
+        ZY_INLINE Cursor(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height, IntVector2 Spot)
+            : mData   { Data },
+              mWidth  { Width },
+              mHeight { Height },
+              mSpot   { Spot }
         {
-            return mFile;
+            ZY_ASSERT(Data.GetSize() == Width * Height * 4, "Cursor: The pixels do not fill the picture");
         }
 
-        /// \brief Gets the bytes of the image the cursor is drawn from.
+        /// \brief Gets the pixels of the cursor.
         ///
-        /// \return The image as the file stores it, a bitmap without its file header or a `.png` file.
-        ZY_INLINE ConstSpan<Byte> GetImage() const
+        /// \return The pixels row by row from the top, each red, green, blue and alpha bytes, alpha not premultiplied.
+        ZY_INLINE ConstSpan<Byte> GetData() const
         {
-            return ConstSpan<Byte>(mFile).Slice(mOffset, mLength);
+            return mData;
         }
 
-        /// \brief Gets the side of the cursor drawn.
+        /// \brief Gets the width of the cursor.
         ///
-        /// \return The width and height of the cursor on the screen in pixels, `0` while nothing is loaded.
-        ZY_INLINE UInt32 GetSide() const
+        /// \return The width of the picture in pixels, `0` while the cursor is empty.
+        ZY_INLINE UInt32 GetWidth() const
         {
-            return mSide;
+            return mWidth;
+        }
+
+        /// \brief Gets the height of the cursor.
+        ///
+        /// \return The height of the picture in pixels, `0` while the cursor is empty.
+        ZY_INLINE UInt32 GetHeight() const
+        {
+            return mHeight;
         }
 
         /// \brief Gets the point of the cursor that stands at the pointer's position.
         ///
-        /// \return The hotspot, in pixels from the top-left corner of the cursor drawn.
+        /// \return The hotspot, in pixels from the top-left corner.
         ZY_INLINE IntVector2 GetSpot() const
         {
             return mSpot;
@@ -77,10 +84,9 @@ namespace ZyPlatform
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        Sequence<Byte> mFile;
-        UInt32         mOffset;
-        UInt32         mLength;
-        UInt32         mSide;
+        Sequence<Byte> mData;
+        UInt32         mWidth;
+        UInt32         mHeight;
         IntVector2     mSpot;
     };
 }

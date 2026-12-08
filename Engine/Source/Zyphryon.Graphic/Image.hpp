@@ -98,6 +98,14 @@ namespace ZyGraphic
             return mLevels;
         }
 
+        /// \brief Gets the pixel data of this image.
+        ///
+        /// \return The pixel data as set up, empty once it is uploaded to the GPU.
+        ZY_INLINE ConstSpan<Byte> GetData() const
+        {
+            return mData;
+        }
+
         /// \brief Uploads the image data to the GPU, creating the texture resource.
         ///
         /// \param Service The graphic service used to create the resource.

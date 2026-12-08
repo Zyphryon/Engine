@@ -46,6 +46,7 @@
 #define XDefaultRootWindow           zyXDefaultRootWindow
 #define XDefaultScreen               zyXDefaultScreen
 #define XDefineCursor                zyXDefineCursor
+#define XDeleteProperty              zyXDeleteProperty
 #define XDestroyIC                   zyXDestroyIC
 #define XDestroyWindow               zyXDestroyWindow
 #define XFilterEvent                 zyXFilterEvent

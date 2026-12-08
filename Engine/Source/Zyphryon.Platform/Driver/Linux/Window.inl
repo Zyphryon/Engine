@@ -282,76 +282,35 @@ namespace ZyPlatform
 
     static ::Cursor ConvertCursor(Ptr<::Display> Connection, ::Window Owner, ConstRef<Cursor> Cursor)
     {
-        const auto GetWord = [](ConstPtr<Byte> Data)
-        {
-            return Data[0] | Data[1] << 8 | Data[2] << 16 | static_cast<UInt32>(Data[3]) << 24;
-        };
-        const ConstPtr<Byte> Image = Cursor.GetImage().GetData();
-        const UInt           Bytes = Cursor.GetImage().GetSize();
-        const SInt32         Side  = static_cast<SInt32>(Cursor.GetSide());
+        const ConstSpan<Byte> Data   = Cursor.GetData();
+        const UInt32          Width  = Cursor.GetWidth();
+        const UInt32          Height = Cursor.GetHeight();
 
-        // Only a bitmap of 32 bits a pixel is read, its rows of blue, green, red and alpha going from the bottom up.
-        if (Bytes < 40 || GetWord(Image) != 40 || (Image[14] | Image[15] << 8) != 32)
+        if (Data.IsEmpty())
         {
             return None;
         }
 
-        const SInt32 Width  = static_cast<SInt32>(GetWord(Image + 4));
-        const SInt32 Height = static_cast<SInt32>(GetWord(Image + 8)) / 2;
+        // The X server takes each pixel as one word of alpha, red, green and blue, each weighed by its alpha.
+        Sequence<UInt32> Pixels(Width * Height);
 
-        if (Width <= 0 || Height <= 0 || Width > 256 || Height > 256 || Bytes < 40u + Width * Height * 4u)
+        for (UInt Index = 0; Index < Data.GetSize(); Index += 4)
         {
-            return None;
-        }
+            const UInt32 Alpha = Data[Index + 3];
+            const UInt32 Red   = Data[Index] * Alpha / 255;
+            const UInt32 Green = Data[Index + 1] * Alpha / 255;
+            const UInt32 Blue  = Data[Index + 2] * Alpha / 255;
 
-        // The image is resampled to the side made, each pixel weighed by its alpha as the X server expects.
-        const auto GetPixel = [Image, Width, Height](SInt32 X, SInt32 Y, UInt Channel)
-        {
-            const ConstPtr<Byte> Pixel = Image + 40 + ((Height - 1 - Y) * Width + X) * 4;
-            return Channel == 3 ? Pixel[3] : Pixel[Channel] * Pixel[3] / 255.0f;
-        };
-
-        Sequence<UInt32> Pixels(Side * Side);
-        Pixels.Advance(Side * Side);
-
-        for (SInt32 Y = 0; Y < Side; ++Y)
-        {
-            const Real32 SourceY = Clamp((Y + 0.5f) * Height / Side - 0.5f, 0.0f, Height - 1.0f);
-            const SInt32 Top     = static_cast<SInt32>(SourceY);
-            const SInt32 Bottom  = Min(Top + 1, Height - 1);
-            const Real32 Down    = SourceY - Top;
-
-            for (SInt32 X = 0; X < Side; ++X)
-            {
-                const Real32 SourceX = Clamp((X + 0.5f) * Width / Side - 0.5f, 0.0f, Width - 1.0f);
-                const SInt32 Left    = static_cast<SInt32>(SourceX);
-                const SInt32 Right   = Min(Left + 1, Width - 1);
-                const Real32 Across  = SourceX - Left;
-
-                const auto GetBlend = [&](SInt32 Line, UInt Channel)
-                {
-                    return GetPixel(Left, Line, Channel) * (1.0f - Across) + GetPixel(Right, Line, Channel) * Across;
-                };
-
-                UInt32 Value = 0;
-
-                for (UInt Channel = 0; Channel < 4; ++Channel)
-                {
-                    const Real32 Blend = GetBlend(Top, Channel) * (1.0f - Down) + GetBlend(Bottom, Channel) * Down;
-
-                    Value |= static_cast<UInt32>(Round(Blend)) << (8 * Channel);
-                }
-                Pixels[Y * Side + X] = Value;
-            }
+            Pixels.Append(Alpha << 24 | Red << 16 | Green << 8 | Blue);
         }
 
         // The X server makes a cursor from a picture of the pixels.
         const Ptr<XImage> Frame  = ::XCreateImage(
-            Connection, nullptr, 32, ZPixmap, 0, reinterpret_cast<Ptr<Char>>(Pixels.GetData()), Side, Side, 32, 0);
-        const Pixmap      Canvas = ::XCreatePixmap(Connection, Owner, Side, Side, 32);
+            Connection, nullptr, 32, ZPixmap, 0, reinterpret_cast<Ptr<Char>>(Pixels.GetData()), Width, Height, 32, 0);
+        const Pixmap      Canvas = ::XCreatePixmap(Connection, Owner, Width, Height, 32);
         const GC          Pen    = ::XCreateGC(Connection, Canvas, 0, nullptr);
 
-        ::XPutImage(Connection, Canvas, Pen, Frame, 0, 0, 0, 0, Side, Side);
+        ::XPutImage(Connection, Canvas, Pen, Frame, 0, 0, 0, 0, Width, Height);
         ::XFreeGC(Connection, Pen);
 
         // The pixels stay with the sequence, so only the image's own record is let go.
@@ -975,9 +934,33 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetIcon(ConstSpan<Byte> Icon)
+    void Window::SetIcon(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height)
     {
-        // The window manager takes an icon as pixels, and nothing here turns a picture into them.
+        const Atom Property = mBackend->GetAtom("_NET_WM_ICON");
+
+        if (Data.IsEmpty())
+        {
+            ::XDeleteProperty(mBackend->Connection, mBackend->Handle, Property);
+        }
+        else
+        {
+            // The window manager takes the width, the height and every pixel as alpha, red, green and blue.
+            Sequence<UInt> Values(2 + Width * Height);
+            Values.Append(Width);
+            Values.Append(Height);
+
+            for (UInt Index = 0; Index < Data.GetSize(); Index += 4)
+            {
+                const UInt Alpha = Data[Index + 3];
+
+                Values.Append(Alpha << 24 | Data[Index] << 16 | Data[Index + 1] << 8 | Data[Index + 2]);
+            }
+
+            ::XChangeProperty(
+                mBackend->Connection, mBackend->Handle, Property, XA_CARDINAL, 32, PropModeReplace,
+                reinterpret_cast<ConstPtr<Byte>>(Values.GetData()), static_cast<SInt32>(Values.GetSize()));
+        }
+        ::XFlush(mBackend->Connection);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

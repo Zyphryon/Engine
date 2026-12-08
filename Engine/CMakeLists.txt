@@ -22,7 +22,7 @@ IF    (ZY_MODE_HEADLESS)
 
     ZyAddTarget(${PROJECT_NAME} STATIC PCH "Source/Zyphryon.Base/Base.hpp"
             EXCLUDE "/Zyphryon\\.(Audio|Graphic|Input|Render)/"
-                    "/Zyphryon\\.Platform/(Cursor|Dispatcher|Display|Monitor|Service|Window)\\.cpp$")
+                    "/Zyphryon\\.Platform/(Dispatcher|Display|Monitor|Service|Window)\\.cpp$")
 
     TARGET_COMPILE_DEFINITIONS(${PROJECT_NAME} PUBLIC "ZY_MODE_HEADLESS")
 

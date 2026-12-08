@@ -278,34 +278,63 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static HICON ConvertIcon(ConstSpan<Byte> Icon, SInt32 Size)
+    static HICON ConvertPicture(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height, Bool Icon, IntVector2 Spot)
     {
-        const PBYTE Data   = const_cast<PBYTE>(Icon.GetData());
-        const DWORD Length = static_cast<DWORD>(Icon.GetSize());
+        if (Data.IsEmpty())
+        {
+            return nullptr;
+        }
 
-        return ::CreateIconFromResourceEx(Data, Length, TRUE, 0x00030000, Size, Size, LR_DEFAULTCOLOR);
-    }
+        // The system makes a picture from a top-down bitmap of its pixels, whose alpha stands in for the mask.
+        BITMAPV5HEADER Header {
+            .bV5Size        = sizeof(BITMAPV5HEADER),
+            .bV5Width       = static_cast<LONG>(Width),
+            .bV5Height      = -static_cast<LONG>(Height),
+            .bV5Planes      = 1,
+            .bV5BitCount    = 32,
+            .bV5Compression = BI_BITFIELDS,
+            .bV5RedMask     = 0x00FF0000,
+            .bV5GreenMask   = 0x0000FF00,
+            .bV5BlueMask    = 0x000000FF,
+            .bV5AlphaMask   = 0xFF000000
+        };
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        Ptr<void>     Bits   = nullptr;
+        const HDC     Screen = ::GetDC(nullptr);
+        const HBITMAP Color  = ::CreateDIBSection(
+            Screen, reinterpret_cast<Ptr<BITMAPINFO>>(AddressOf(Header)), DIB_RGB_COLORS, AddressOf(Bits), nullptr, 0);
+        ::ReleaseDC(nullptr, Screen);
 
-    static HCURSOR ConvertCursor(ConstRef<Cursor> Cursor)
-    {
-        const ConstSpan<Byte> Image = Cursor.GetImage();
-        const SInt32          Side  = static_cast<SInt32>(Cursor.GetSide());
-        const IntVector2      Spot  = Cursor.GetSpot();
+        if (!Color)
+        {
+            return nullptr;
+        }
 
-        // The system makes a cursor from its hotspot followed by its image, a bitmap or a `.png` file alike.
-        Sequence<Byte> Buffer(4 + Image.GetSize());
-        Buffer.Advance(4 + Image.GetSize());
-        Buffer[0] = static_cast<Byte>(Spot.GetX());
-        Buffer[1] = static_cast<Byte>(Spot.GetX() >> 8);
-        Buffer[2] = static_cast<Byte>(Spot.GetY());
-        Buffer[3] = static_cast<Byte>(Spot.GetY() >> 8);
-        Copy(Buffer.GetData() + 4, Image.GetSize(), Image.GetData());
+        // The bitmap holds each pixel as blue, green, red and alpha bytes.
+        const Ptr<Byte> Target = static_cast<Ptr<Byte>>(Bits);
 
-        const DWORD Length = static_cast<DWORD>(Buffer.GetSize());
-        return ::CreateIconFromResourceEx(Buffer.GetData(), Length, FALSE, 0x00030000, Side, Side, LR_DEFAULTCOLOR);
+        for (UInt Index = 0; Index < Data.GetSize(); Index += 4)
+        {
+            Target[Index]     = Data[Index + 2];
+            Target[Index + 1] = Data[Index + 1];
+            Target[Index + 2] = Data[Index];
+            Target[Index + 3] = Data[Index + 3];
+        }
+
+        const HBITMAP Mask = ::CreateBitmap(static_cast<SInt32>(Width), static_cast<SInt32>(Height), 1, 1, nullptr);
+        ICONINFO      Info {
+            .fIcon    = Icon ? TRUE : FALSE,
+            .xHotspot = static_cast<DWORD>(Spot.GetX()),
+            .yHotspot = static_cast<DWORD>(Spot.GetY()),
+            .hbmMask  = Mask,
+            .hbmColor = Color
+        };
+
+        const HICON Made = ::CreateIconIndirect(AddressOf(Info));
+
+        ::DeleteObject(Mask);
+        ::DeleteObject(Color);
+        return Made;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -782,10 +811,10 @@ namespace ZyPlatform
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Window::SetIcon(ConstSpan<Byte> Icon)
+    void Window::SetIcon(ConstSpan<Byte> Data, UInt32 Width, UInt32 Height)
     {
-        const HICON Large = ConvertIcon(Icon, ::GetSystemMetrics(SM_CXICON));
-        const HICON Small = ConvertIcon(Icon, ::GetSystemMetrics(SM_CXSMICON));
+        const HICON Large = ConvertPicture(Data, Width, Height, true, IntVector2());
+        const HICON Small = ConvertPicture(Data, Width, Height, true, IntVector2());
 
         // The window hands back the icons it wore, which are let go, and wears its executable's when given none.
         ::DestroyIcon(reinterpret_cast<HICON>(
@@ -979,7 +1008,9 @@ namespace ZyPlatform
 
     void Window::SetCursor(ConstPtr<Cursor> Cursor)
     {
-        const HCURSOR Made  = Cursor ? ConvertCursor(* Cursor) : nullptr;
+        const HCURSOR Made  = Cursor
+            ? ConvertPicture(Cursor->GetData(), Cursor->GetWidth(), Cursor->GetHeight(), false, Cursor->GetSpot())
+            : nullptr;
         const HCURSOR Shown = Made ? Made : ::LoadCursorW(nullptr, IDC_ARROW);
 
         if (!Made && Cursor)
