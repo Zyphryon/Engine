@@ -61,7 +61,7 @@ inline namespace ZyBase
 
             for (ConstRef<Pair> Entry : List)
             {
-                DoAssign(Entry.First, Entry.Second);
+                Assign(Entry.First, Entry.Second);
             }
         }
 
@@ -97,7 +97,6 @@ inline namespace ZyBase
         /// \brief Destroys the hash table, releasing all stored key-value pairs and allocated memory.
         ZY_INLINE ~Table()
         {
-            Clear();
             Free();
         }
 
@@ -165,7 +164,7 @@ inline namespace ZyBase
             for (UInt32 Index = 0u; Index < mSize; ++Index)
             {
                 const UInt64 Digest = Hash(mEntries[Index].First);
-                DoInsert(Compute(Digest), Index, Digest & mMask);
+                Insert(Compute(Digest), Index, Digest & mMask);
             }
         }
 
@@ -177,14 +176,7 @@ inline namespace ZyBase
                 return;
             }
 
-            if constexpr (!IsTriviallyDestructible<Pair>)
-            {
-                for (UInt Index = 0u; Index < mSize; ++Index)
-                {
-                    Destruct(mEntries[Index]);
-                }
-            }
-
+            Destroy();
             Fill(mControl, (mMask + 1u), 0u);
             mSize = 0u;
         }
@@ -197,7 +189,18 @@ inline namespace ZyBase
         template<typename KeyType = Key, typename ValueType>
         ZY_INLINE Bool Assign(AnyRef<KeyType> Needle, AnyRef<ValueType> Data)
         {
-            return DoAssign(Forward<KeyType>(Needle), Forward<ValueType>(Data));
+            UInt32 Metadata;
+            UInt32 Slot;
+
+            if (const UInt32 Match = Prepare(Needle, Metadata, Slot); Match != kInvalid)
+            {
+                mEntries[mIndices[Match]].Second = Forward<ValueType>(Data);
+                return false;
+            }
+
+            Construct<Pair>(AddressOf(mEntries[mSize]), Forward<KeyType>(Needle), Forward<ValueType>(Data));
+            Insert(Metadata, mSize++, Slot);
+            return true;
         }
 
         /// \brief Removes a key-value pair from the table.
@@ -207,7 +210,7 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Bool Erase(AnyRef<KeyType> Needle)
         {
-            return DoErase(Needle);
+            return EraseIf(Needle, [](ConstRef<Value>) { return true; });
         }
 
         /// \brief Removes a key-value pair from the table if the key still maps to the given value.
@@ -218,7 +221,7 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Bool Erase(AnyRef<KeyType> Needle, ConstRef<Value> Expected)
         {
-            return DoEraseIf(Needle, [& Expected](ConstRef<Value> Current)
+            return EraseIf(Needle, [& Expected](ConstRef<Value> Current)
             {
                 return Current == Expected;
             });
@@ -232,7 +235,14 @@ inline namespace ZyBase
         template<typename KeyType = Key, typename Callable>
         ZY_INLINE Bool EraseIf(AnyRef<KeyType> Needle, AnyRef<Callable> Predicate)
         {
-            return DoEraseIf(Needle, Predicate);
+            const UInt32 Match = Search(Needle);
+
+            if (Match == kInvalid || !Predicate(mEntries[mIndices[Match]].Second))
+            {
+                return false;
+            }
+            Remove(mIndices[Match], Match);
+            return true;
         }
 
         /// \brief Removes all entries satisfying the given predicate.
@@ -245,13 +255,8 @@ inline namespace ZyBase
             {
                 if (Predicate(mEntries[Index].First, mEntries[Index].Second))
                 {
-                    UInt32 Match = static_cast<UInt32>(Hash(mEntries[Index].First) & mMask);
-
-                    while (mIndices[Match] != static_cast<UInt32>(Index))
-                    {
-                        Match = (Match + 1u) & mMask;
-                    }
-                    DoRemove(static_cast<UInt32>(Index), Match);
+                    const UInt32 Entry = static_cast<UInt32>(Index);
+                    Remove(Entry, SlotOf(Entry));
                 }
             }
         }
@@ -264,19 +269,10 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Bool Extract(AnyRef<KeyType> Needle, Ref<Value> Output)
         {
-            if (mSize == 0u)
-            {
-                return false;
-            }
-
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
+            if (const UInt32 Match = Search(Needle); Match != kInvalid)
             {
                 Output = Move(mEntries[mIndices[Match]].Second);
-
-                DoRemove(mIndices[Match], Match);
+                Remove(mIndices[Match], Match);
                 return true;
             }
             return false;
@@ -289,7 +285,8 @@ inline namespace ZyBase
         template<typename KeyType>
         ZY_INLINE Ptr<Value> Find(AnyRef<KeyType> Needle)
         {
-            return DoFind(Needle);
+            const UInt32 Index = Locate(Needle);
+            return Index == kInvalid ? nullptr : AddressOf(mEntries[Index].Second);
         }
 
         /// \brief Searches for a value associated with the given key.
@@ -299,7 +296,8 @@ inline namespace ZyBase
         template<typename KeyType>
         ZY_INLINE ConstPtr<Value> Find(AnyRef<KeyType> Needle) const
         {
-            return DoFind(Needle);
+            const UInt32 Index = Locate(Needle);
+            return Index == kInvalid ? nullptr : AddressOf(mEntries[Index].Second);
         }
 
         /// \brief Searches for the place of the pair holding the given key in the dense array.
@@ -309,37 +307,18 @@ inline namespace ZyBase
         template<typename KeyType>
         ZY_INLINE UInt32 Locate(AnyRef<KeyType> Needle) const
         {
-            if (mSize == 0u)
-            {
-                return kInvalid;
-            }
-
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            const UInt32 Match = Probe(Needle, Metadata, Slot);
+            const UInt32 Match = Search(Needle);
             return Match != kInvalid ? mIndices[Match] : kInvalid;
         }
 
-        /// \brief Searches for a value associated with the given key, returning the value directly.
+        /// \brief Returns a copy of the value or a default value for an absent key.
         ///
         /// \param Needle The key to search for in the table.
-        /// \return A copy of the value if found, or a default-constructed value otherwise.
-        template<typename KeyType>
-        ZY_INLINE Value FindOrDefault(AnyRef<KeyType> Needle)
-        {
-            const Ptr<Value> Found = DoFind(Needle);
-            return Found ? (* Found) : Value { };
-        }
-
-        /// \brief Searches for a value associated with the given key, returning the value directly.
-        ///
-        /// \param Needle The key to search for in the table.
-        /// \return A copy of the value if found, or a default-constructed value otherwise.
+        /// \return The matching value or a default-constructed value.
         template<typename KeyType>
         ZY_INLINE Value FindOrDefault(AnyRef<KeyType> Needle) const
         {
-            const ConstPtr<Value> Found = DoFind(Needle);
+            const ConstPtr<Value> Found = Find(Needle);
             return Found ? (* Found) : Value { };
         }
 
@@ -350,24 +329,17 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Ref<Value> FindOrInsert(AnyRef<KeyType> Needle)
         {
-            if (mSize >= mThreshold)
-            {
-                Rehash((mMask + 1u) < 16u ? 16u : (mMask + 1u) * 2u);
-            }
-
             UInt32 Metadata;
             UInt32 Slot;
 
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
+            if (const UInt32 Match = Prepare(Needle, Metadata, Slot); Match != kInvalid)
             {
                 return mEntries[mIndices[Match]].Second;
             }
 
-            Construct<Pair>(AddressOf(mEntries[mSize]), Forward<KeyType>(Needle), Value { });
-            DoInsert(Metadata, mSize, Slot);
-            ++mSize;
-
-            return mEntries[mSize - 1u].Second;
+            Ref<Pair> Added = Construct<Pair>(AddressOf(mEntries[mSize]), Forward<KeyType>(Needle), Value { });
+            Insert(Metadata, mSize++, Slot);
+            return Added.Second;
         }
 
         /// \brief Checks whether the table contains the specified key.
@@ -377,7 +349,7 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Bool Contains(AnyRef<KeyType> Needle) const
         {
-            return DoFind(Needle) != nullptr;
+            return Search(Needle) != kInvalid;
         }
 
         /// \brief Replaces the contents by copying all key-value pairs from \p Other.
@@ -401,7 +373,6 @@ inline namespace ZyBase
         {
             if (this != AddressOf(Other))
             {
-                Clear();
                 Free();
 
                 mControl   = Exchange(Other.mControl,   nullptr);
@@ -474,20 +445,26 @@ inline namespace ZyBase
             Fill(mControl, Capacity, 0u);
         }
 
-        /// \brief Releases all allocated storage and resets the table to an empty state.
+        /// \brief Destroys the live pairs without touching the index.
+        ZY_INLINE void Destroy()
+        {
+            if constexpr (!IsTriviallyDestructible<Pair>)
+            {
+                for (UInt32 Index = 0; Index < mSize; ++Index)
+                {
+                    Destruct(mEntries[Index]);
+                }
+            }
+        }
+
+        /// \brief Releases the pairs and their index before destruction or replacement.
         ZY_INLINE void Free()
         {
             if (mControl)
             {
+                Destroy();
                 Release(mControl);
             }
-
-            mControl   = nullptr;
-            mIndices   = nullptr;
-            mEntries   = nullptr;
-            mSize      = 0u;
-            mMask      = 0u;
-            mThreshold = 0u;
         }
 
         /// \brief Releases a block \ref Allocate handed out, on the boundary it was allocated on.
@@ -545,7 +522,7 @@ inline namespace ZyBase
         /// \param Metadata The initial dist-and-fingerprint word for the entry.
         /// \param Entry    The index in the dense entry array.
         /// \param Slot     The starting slot index derived from the hash.
-        ZY_INLINE void DoInsert(UInt32 Metadata, UInt32 Entry, UInt32 Slot)
+        ZY_INLINE void Insert(UInt32 Metadata, UInt32 Entry, UInt32 Slot)
         {
             while (mControl[Slot] != 0u)
             {
@@ -561,132 +538,73 @@ inline namespace ZyBase
             mIndices[Slot] = Entry;
         }
 
-        /// \brief Inserts a new key-value pair or updates the value of an existing key.
+        /// \brief Finds a key before growing the table for a new entry.
         ///
-        /// \param Needle The key to insert or update.
-        /// \param Data   The value to associate with the key.
-        /// \return `true` if a new key was inserted, `false` if an existing key was updated.
-        template<typename KeyType = Key, typename ValueType>
-        ZY_INLINE Bool DoAssign(AnyRef<KeyType> Needle, AnyRef<ValueType> Data)
-        {
-            if (mSize >= mThreshold)
-            {
-                Rehash((mMask + 1u) < 16u ? 16u : (mMask + 1u) * 2u);
-            }
-
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
-            {
-                mEntries[mIndices[Match]].Second = Forward<ValueType>(Data);
-                return false;
-            }
-
-            Construct<Pair>(AddressOf(mEntries[mSize]), Forward<KeyType>(Needle), Forward<ValueType>(Data));
-            DoInsert(Metadata, mSize, Slot);
-            ++mSize;
-
-            return true;
-        }
-
-        /// \brief Searches for a value associated with the given key.
-        ///
-        /// \param Needle The key to search for in the table.
-        /// \return A pointer to the value if found, `nullptr` otherwise.
+        /// \param Needle   The key to look up.
+        /// \param Metadata Receives the probe word for the insertion.
+        /// \param Slot     Receives the slot at which to start the insertion.
+        /// \return The matching slot or `kInvalid` for a new entry.
         template<typename KeyType>
-        ZY_INLINE Ptr<Value> DoFind(AnyRef<KeyType> Needle) const
+        ZY_INLINE UInt32 Prepare(ConstRef<KeyType> Needle, Ref<UInt32> Metadata, Ref<UInt32> Slot)
         {
-            if (mSize == 0u)
+            if (mControl)
             {
-                return nullptr;
-            }
+                const UInt32 Match = Probe(Needle, Metadata, Slot);
 
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
-            {
-                return AddressOf(mEntries[mIndices[Match]].Second);
-            }
-            return nullptr;
-        }
-
-        /// \brief Removes a key-value pair from the table.
-        ///
-        /// \param Needle The key to remove from the table.
-        /// \return `true` if the key was found and removed, `false` otherwise.
-        template<typename KeyType = Key>
-        ZY_INLINE Bool DoErase(AnyRef<KeyType> Needle)
-        {
-            if (mSize == 0u)
-            {
-                return false;
-            }
-
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
-            {
-                DoRemove(mIndices[Match], Match);
-                return true;
-            }
-            return false;
-        }
-
-        /// \brief Removes a key-value pair from the table if it exists and satisfies the given predicate.
-        ///
-        /// \param Needle    The key to search for in the table.
-        /// \param Predicate The callable invoked with the matching value, which removes the entry by returning `true`.
-        /// \return `true` if the key was found and the predicate caused its removal, `false` otherwise.
-        template<typename KeyType = Key, typename Callable>
-        ZY_INLINE Bool DoEraseIf(AnyRef<KeyType> Needle, AnyRef<Callable> Predicate)
-        {
-            if (mSize == 0u)
-            {
-                return false;
-            }
-
-            UInt32 Metadata;
-            UInt32 Slot;
-
-            if (const UInt32 Match = Probe(Needle, Metadata, Slot); Match != kInvalid)
-            {
-                if (Predicate(mEntries[mIndices[Match]].Second))
+                if (Match != kInvalid || mSize < mThreshold)
                 {
-                    DoRemove(mIndices[Match], Match);
-                    return true;
+                    return Match;
                 }
             }
-            return false;
+            Rehash(Max(16u, (mMask + 1u) * 2u));
+
+            const UInt64 Digest = Hash(Needle);
+            Metadata = Compute(Digest);
+            Slot     = Digest & mMask;
+            return kInvalid;
+        }
+
+        /// \brief Finds the slot of a key without inserting it.
+        ///
+        /// \param Needle The key to look up.
+        /// \return The matching slot or `kInvalid` for an absent key.
+        template<typename KeyType>
+        ZY_INLINE UInt32 Search(ConstRef<KeyType> Needle) const
+        {
+            UInt32 Metadata;
+            UInt32 Slot;
+            return mSize ? Probe(Needle, Metadata, Slot) : kInvalid;
+        }
+
+        /// \brief Finds the slot pointing to a known entry.
+        ///
+        /// \param Entry The index in the dense array.
+        /// \return The slot holding the index.
+        ZY_INLINE UInt32 SlotOf(UInt32 Entry) const
+        {
+            UInt32 Slot = static_cast<UInt32>(Hash(mEntries[Entry].First) & mMask);
+
+            while (mIndices[Slot] != Entry)
+            {
+                Slot = (Slot + 1u) & mMask;
+            }
+            return Slot;
         }
 
         /// \brief Removes a key-value pair from the table by its dense array index and known slot.
         ///
         /// \param Entry The dense array index of the entry to remove.
         /// \param Match The slot index in the control array that points to the entry.
-        ZY_INLINE void DoRemove(UInt32 Entry, UInt32 Match)
+        ZY_INLINE void Remove(UInt32 Entry, UInt32 Match)
         {
             const UInt32 EntryLast = mSize - 1u;
 
             if (Entry != EntryLast)
             {
+                mIndices[SlotOf(EntryLast)] = Entry;
                 mEntries[Entry] = Move(mEntries[EntryLast]);
-                Destruct(mEntries[EntryLast]);
-
-                UInt32 Slot = static_cast<UInt32>(Hash(mEntries[Entry].First) & mMask);
-
-                while (mIndices[Slot] != EntryLast)
-                {
-                    Slot = (Slot + 1u) & mMask;
-                }
-                mIndices[Slot] = Entry;
             }
-            else
-            {
-                Destruct(mEntries[Entry]);
-            }
+            Destruct(mEntries[EntryLast]);
 
             UInt32 ShiftSlot = Match;
             UInt32 NextSlot  = (ShiftSlot + 1u) & mMask;
@@ -707,25 +625,23 @@ inline namespace ZyBase
         /// \brief Reallocates the table with a new capacity and rehashes all existing elements.
         ///
         /// \param Capacity The new capacity for the table (must be a power of two).
-        ZY_INLINE void Rehash(UInt Capacity)
+        void Rehash(UInt Capacity)
         {
             const Ptr<UInt32> OldControl = mControl;
-            const UInt        OldSize    = mSize;
             const Ptr<Pair>   OldEntries = mEntries;
 
             Allocate(Capacity);
 
             if (OldControl)
             {
-                for (UInt32 Index = 0u; Index < OldSize; ++Index)
+                for (UInt32 Index = 0u; Index < mSize; ++Index)
                 {
                     Relocate(mEntries[Index], Move(OldEntries[Index]));
 
                     const UInt64 Digest = Hash(mEntries[Index].First);
-                    DoInsert(Compute(Digest), Index, Digest & mMask);
+                    Insert(Compute(Digest), Index, Digest & mMask);
                 }
 
-                mSize = OldSize;
                 Release(OldControl);
             }
         }

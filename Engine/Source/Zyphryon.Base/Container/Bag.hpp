@@ -92,7 +92,7 @@ inline namespace ZyBase
         template<typename KeyType = Key>
         ZY_INLINE Bool Insert(AnyRef<KeyType> Needle)
         {
-            return mTable.Assign(Needle, Empty());
+            return mTable.Assign(Forward<KeyType>(Needle), Empty());
         }
 
         /// \brief Removes a key from the bag.
