@@ -33,8 +33,6 @@ namespace ZyInput
     {
         switch (Event.Kind)
         {
-        case Event::Type::KeyType:
-            break;
         case Event::Type::KeyUp:
             mThisKeys.Reset(ZyEnum::Cast(Event.KeyAction.Key));
             break;

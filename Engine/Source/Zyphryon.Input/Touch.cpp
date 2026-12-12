@@ -23,17 +23,18 @@ namespace ZyInput
 
     void Touch::Begin()
     {
-        mPoints.RemoveFastSomeIf([](ConstRef<Point> Entry)
+        mPoints.RemoveFastSomeIf([](Ref<Point> Entry)
         {
-            return Entry.Phase == Phase::Ended || Entry.Phase == Phase::Cancelled;
-        });
+            if (Entry.Phase == Phase::Ended || Entry.Phase == Phase::Cancelled)
+            {
+                return true;
+            }
 
-        for (Ref<Point> Entry : mPoints)
-        {
             Entry.Phase  = Phase::Moved;
             Entry.DeltaX = 0.0f;
             Entry.DeltaY = 0.0f;
-        }
+            return false;
+        });
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -66,14 +67,6 @@ namespace ZyInput
             break;
         }
         case Event::Type::TouchMove:
-            if (const Ptr<Point> Entry = Locate(Event.TouchAction.ID))
-            {
-                Entry->DeltaX += Event.TouchAction.X - Entry->X;
-                Entry->DeltaY += Event.TouchAction.Y - Entry->Y;
-                Entry->X       = Event.TouchAction.X;
-                Entry->Y       = Event.TouchAction.Y;
-            }
-            break;
         case Event::Type::TouchUp:
             if (const Ptr<Point> Entry = Locate(Event.TouchAction.ID))
             {
@@ -81,7 +74,11 @@ namespace ZyInput
                 Entry->DeltaY += Event.TouchAction.Y - Entry->Y;
                 Entry->X       = Event.TouchAction.X;
                 Entry->Y       = Event.TouchAction.Y;
-                Entry->Phase   = Phase::Ended;
+
+                if (Event.Kind == Event::Type::TouchUp)
+                {
+                    Entry->Phase = Phase::Ended;
+                }
             }
             break;
         case Event::Type::TouchCancel:

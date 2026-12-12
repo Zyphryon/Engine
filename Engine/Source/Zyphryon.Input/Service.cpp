@@ -41,7 +41,6 @@ namespace ZyInput
         {
             switch (Event.Kind)
             {
-            case Event::Type::KeyType:
             case Event::Type::KeyUp:
             case Event::Type::KeyDown:
                 mKeyboard.Process(Event);
@@ -87,10 +86,13 @@ namespace ZyInput
             }
         }
 
-        mMapping.ForEachChange([this](UInt64 Action, ZyInput::Action State)
+        if (!OnAction.IsEmpty())
         {
-            OnAction.Propagate(Action, State);
-        });
+            mMapping.ForEachChange([this](UInt64 Action, ZyInput::Action State)
+            {
+                OnAction.Propagate(Action, State);
+            });
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
