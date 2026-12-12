@@ -49,6 +49,16 @@ namespace ZyNavigation
             mCosts.Fill(1.0f);
         }
 
+        /// \brief Packs the coordinates of a tile into its lookup key.
+        ///
+        /// \param X The column of the tile, in tiles.
+        /// \param Z The row of the tile, in tiles.
+        /// \return The key, the column in the high half and the row in the low half.
+        ZY_INLINE static UInt64 GetKey(SInt32 X, SInt32 Z)
+        {
+            return (static_cast<UInt64>(static_cast<UInt32>(X)) << 32) | static_cast<UInt32>(Z);
+        }
+
         /// \brief Empties the chart, sets every area cost back to one, and sets the tile width and height weighting.
         ///
         /// \param Span  The width of a tile along each axis, in cells.
@@ -308,16 +318,6 @@ namespace ZyNavigation
         /// \param Nearest Receives the nearest point of the polygon from the tile's corner, the position itself inside.
         /// \return The squared distance in cells, zero when the position is inside the polygon.
         Real32 Measure(ConstRef<Tile> Held, UInt32 Polygon, Vector2 Spot, Ref<Vector2> Nearest) const;
-
-        /// \brief Packs the coordinates of a tile into its lookup key.
-        ///
-        /// \param X The column of the tile, in tiles.
-        /// \param Z The row of the tile, in tiles.
-        /// \return The key, the column in the high half and the row in the low half.
-        ZY_INLINE static UInt64 GetKey(SInt32 X, SInt32 Z)
-        {
-            return (static_cast<UInt64>(static_cast<UInt32>(X)) << 32) | static_cast<UInt32>(Z);
-        }
 
         /// \brief Gets the horizontal position of a mesh corner.
         ///

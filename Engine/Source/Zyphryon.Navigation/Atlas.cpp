@@ -39,7 +39,7 @@ namespace ZyNavigation
 
     void Atlas::Soil(SInt32 X, SInt32 Z)
     {
-        if (const UInt64 Key = GetKey(X, Z); !mSoiled.Contains(Key))
+        if (const UInt64 Key = Chart::GetKey(X, Z); !mSoiled.Contains(Key))
         {
             mSoiled.Append(Key);
         }
@@ -50,7 +50,7 @@ namespace ZyNavigation
 
     void Atlas::Remove(SInt32 X, SInt32 Z)
     {
-        mSoiled.Erase(GetKey(X, Z));
+        mSoiled.Erase(Chart::GetKey(X, Z));
         mChart.Remove(X, Z);
     }
 
@@ -84,7 +84,10 @@ namespace ZyNavigation
             }
         }
 
-        mSoiled.Remove(0, Count);
+        if (Count > 0)
+        {
+            mSoiled.Remove(0, Count);
+        }
         return static_cast<UInt32>(mSoiled.GetSize());
     }
 

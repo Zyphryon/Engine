@@ -166,16 +166,6 @@ namespace ZyNavigation
             return Vector3(Spot.GetX() * mScale.Cell, Height, Spot.GetZ() * mScale.Cell);
         }
 
-        /// \brief Packs the coordinates of a tile into one value.
-        ///
-        /// \param X The column of the tile, in tiles.
-        /// \param Z The row of the tile, in tiles.
-        /// \return The value, the column in the high half and the row in the low half.
-        ZY_INLINE static UInt64 GetKey(SInt32 X, SInt32 Z)
-        {
-            return (static_cast<UInt64>(static_cast<UInt32>(X)) << 32) | static_cast<UInt32>(Z);
-        }
-
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
