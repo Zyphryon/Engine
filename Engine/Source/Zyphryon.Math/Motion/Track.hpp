@@ -178,11 +178,11 @@ inline namespace ZyMath
             mIncoming.Clear();
             mOutgoing.Clear();
 
-            mValues.Resize(Count);
+            mValues.Clear();
 
             if (Count > 0)
             {
-                Blit(mValues.GetData(), Count * sizeof(Type), Values);
+                mValues.Append(ConstSpan<Type>(Values, Count));
             }
         }
 
@@ -203,13 +203,13 @@ inline namespace ZyMath
         {
             ZY_ASSERT(Count == mValues.GetSize(), "A track needs one tangent pair for every sample");
 
-            mIncoming.Resize(Count);
-            mOutgoing.Resize(Count);
+            mIncoming.Clear();
+            mOutgoing.Clear();
 
             if (Count > 0)
             {
-                Blit(mIncoming.GetData(), Count * sizeof(Type), Incoming);
-                Blit(mOutgoing.GetData(), Count * sizeof(Type), Outgoing);
+                mIncoming.Append(ConstSpan<Type>(Incoming, Count));
+                mOutgoing.Append(ConstSpan<Type>(Outgoing, Count));
             }
         }
 
