@@ -140,27 +140,15 @@ namespace ZyReplication
 
     void Manifest::Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Mask Dropped, Mask Delta) const
     {
-        // Only the bits set are visited, so a set costs what it names, not what the table holds.
-        Mask Held;
-
-        Wanted.ForEach([this, Actor, &Held](UInt Index)
-        {
-            if (Actor.Owns(ZyScene::Component(mEntries[Index].Identifier)))
-            {
-                Held.Set(Index);
-            }
-        });
-
-        // Asked for and not held is as gone as dropped, while dropped and held again stays, even when its change waits.
-        const Mask Absent = (Wanted | Dropped) & ~Held;
-
         // The length lets a set be stepped over whole, and the entries the owner ignores come last, so it stops there.
         Output.WriteBlock<UInt32>([&](Ref<Writer> Set)
         {
-            Absent.ForEach([this, &Set, Actor](UInt Index)
+            // A dropped component held again stays, but only a requested value is sent.
+            (Wanted | Dropped).ForEach([this, &Set, &Wanted, Actor](UInt Index)
             {
                 if (!Actor.Owns(ZyScene::Component(mEntries[Index].Identifier)))
                 {
+                    Wanted.Reset(Index);
                     Set.Write<UInt8>(static_cast<UInt8>(Index));
                 }
             });
@@ -185,8 +173,8 @@ namespace ZyReplication
                     Item.Info->Save(Set, Actor.Get(ZyScene::Component(Item.Identifier)));
                 }
             };
-            (Held & ~mOthers).ForEach(Present);
-            (Held & mOthers).ForEach(Present);
+            (Wanted & ~mOthers).ForEach(Present);
+            (Wanted & mOthers).ForEach(Present);
         });
     }
 

@@ -118,9 +118,12 @@ namespace ZyReplication
         // Gathered first, since what waited for them is spawned as they are taken in, and a walk holds that back.
         Sequence<ZyScene::Entity> Landed;
 
-        mLanded.Each([&Landed](ZyScene::Entity Actor, ConstRef<Replica>)
+        mLanded.Each([&Landed](ZyScene::Entity Actor, ConstRef<Replica> Record)
         {
-            Landed.Append(Actor);
+            if (Record.IsPersistent())
+            {
+                Landed.Append(Actor);
+            }
         });
 
         for (const ZyScene::Entity Actor : Landed)
@@ -166,7 +169,9 @@ namespace ZyReplication
         {
             return;
         }
-        mReplicas.Assign(Record.GetIdentifier(), Actor);
+        // Adding Remote may move the replica out of its chunk.
+        const UInt64 Identifier = Record.GetIdentifier();
+        mReplicas.Assign(Identifier, Actor);
 
         // Whatever is loaded from disk belongs to the publisher, save what is kept to this side.
         if (!Actor.Has<Client>())
@@ -174,7 +179,7 @@ namespace ZyReplication
             Actor.Add<Remote>();
         }
 
-        Release(Record.GetIdentifier());
+        Release(Identifier);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -198,16 +203,17 @@ namespace ZyReplication
 
     Bool Subscriber::IsHeld(UInt64 Identifier) const
     {
-        Bool Found = false;
-
-        mPending.ForEach([Identifier, &Found](UInt64, ConstRef<Sequence<Pending>> Items)
+        for (ConstRef<Table<UInt64, Sequence<Pending>>::Pair> Group : mPending)
         {
-            for (ConstRef<Pending> Item : Items)
+            for (ConstRef<Pending> Item : Group.Second)
             {
-                Found = Found || (Item.Code == Opcode::Enter && Item.Identifier == Identifier);
+                if (Item.Code == Opcode::Enter && Item.Identifier == Identifier)
+                {
+                    return true;
+                }
             }
-        });
-        return Found;
+        }
+        return false;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -215,6 +221,11 @@ namespace ZyReplication
 
     void Subscriber::Release(UInt64 Identifier)
     {
+        if (mPending.IsEmpty() && mReleases.IsEmpty())
+        {
+            return;
+        }
+
         // A replayed arrival releases its own children, which join the list instead of nesting another call.
         mReleases.Append(Identifier);
 
@@ -623,13 +634,10 @@ namespace ZyReplication
         Actor.Remove<Possessed>().Add<Remote>();
 
         // What only an owner receives is not this side's to keep once another peer owns it.
-        for (UInt8 Index = 0; Index < mManifest.GetCount(); ++Index)
+        mManifest.GetOwnerMask().ForEach([this, Actor](UInt Index)
         {
-            if (mManifest.GetOwnerMask().Test(Index))
-            {
-                Actor.Remove(ZyScene::Component(mManifest.GetEntry(Index).Identifier));
-            }
-        }
+            Actor.Remove(ZyScene::Component(mManifest.GetEntry(static_cast<UInt8>(Index)).Identifier));
+        });
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

@@ -453,30 +453,28 @@ namespace ZyReplication
         }
         Tracking->Moved = false;
 
-        // Peers keep what they hold of a replica arriving again, so what it changed goes first where they read it.
-        if (Tracking->Key != 0)
-        {
-            Broadcast(Actor, * Tracking);
-        }
-
         if (Tracking->Key == 0)
         {
             Arrive(Actor, * Tracking, Key, Parent);
 
             // A runtime arrival carried everything, while a persistent one still has its changes to send.
-            if (!Persistent)
+            if (Persistent)
             {
-                return;
+                Broadcast(Actor, * Tracking);
             }
+            return;
         }
-        else if (Tracking->Key != Key)
+
+        // Peers keep what they hold of a replica arriving again, so what it changed goes first where they read it.
+        Broadcast(Actor, * Tracking);
+
+        if (Tracking->Key != Key)
         {
             // Peers load a persistent replica from the key it was placed under, so it never moves.
             ZY_ASSERT(!Persistent, "A persistent replica changed key");
 
             Depart(Actor, * Tracking, Key);
             Arrive(Actor, * Tracking, Key, Parent);
-            return;
         }
         else if (Tracking->Parent != Parent || Tracking->Root != Root || Tracking->Reenter)
         {
@@ -498,9 +496,7 @@ namespace ZyReplication
             Tracking->Parent = Parent;
 
             Reveal(Target.Stream, Actor, * Tracking);
-            return;
         }
-        Broadcast(Actor, * Tracking);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -526,7 +522,7 @@ namespace ZyReplication
             Reveal(Target.Stream, Actor, Tracking);
         }
 
-        Descend(Actor, [this, Key](ZyScene::Entity Child)
+        Descend(Actor, [this, Key, &Target](ZyScene::Entity Child)
         {
             const Ptr<Tracker> Below = Track(Child);
 
@@ -535,18 +531,10 @@ namespace ZyReplication
                 return;
             }
 
-            // A persistent child is loaded by the peer, so it only goes back in line for its divergence.
-            if (Below->Identifier & kPersistent)
-            {
-                Below->Key    = Key;
-                Below->Parent = GetParentOf(Child);
-                Below->Root   = false;
-                Enqueue(Child, * Below);
-                return;
-            }
+            const Bool Persistent = (Below->Identifier & kPersistent) != 0;
 
             // A child published under another key before this one arrived leaves it first, or its peers keep it.
-            if (Below->Key != 0 && Below->Key != Key)
+            if (!Persistent && Below->Key != 0 && Below->Key != Key)
             {
                 Depart(Child, * Below, Key);
             }
@@ -554,8 +542,15 @@ namespace ZyReplication
             Below->Parent = GetParentOf(Child);
             Below->Root   = false;
 
-            // Looked up again, since a departure may have made room in the channels for the key it left.
-            Reveal(GetChannel(Key).Stream, Child, * Below);
+            // A persistent child is loaded by the peer, so it only goes back in line for its divergence.
+            if (Persistent)
+            {
+                Enqueue(Child, * Below);
+            }
+            else
+            {
+                Reveal(Target.Stream, Child, * Below);
+            }
         });
     }
 
@@ -618,11 +613,11 @@ namespace ZyReplication
         const Mask Delta = Wanted & ~Dropped;
 
         // Nobody reads the stream of a key no peer sees, and a peer that comes to see it reads its catch-up instead.
-        Ref<Channel> Target = GetChannel(Tracking.Key);
+        const Ptr<Channel> Target = FindChannel(Tracking.Key);
 
-        if (Target.Subscribers > 0 && ((Wanted | Dropped) & Shared).Any())
+        if (Target && Target->Subscribers > 0 && ((Wanted | Dropped) & Shared).Any())
         {
-            WriteUpdate(Target.Stream, Tracking.Identifier, Actor, Wanted & Shared, Dropped & Shared, Delta);
+            WriteUpdate(Target->Stream, Tracking.Identifier, Actor, Wanted & Shared, Dropped & Shared, Delta);
         }
 
         if (((Wanted | Dropped) & Owned).Any())
@@ -911,7 +906,8 @@ namespace ZyReplication
         // A root stands under its own key, yet a persistent parent is loaded on every side, so the root names it.
         if (IsRoot(Actor))
         {
-            const ConstPtr<Tracker> Holder = Actor.GetParent().IsAlive() ? Track(Actor.GetParent()) : nullptr;
+            const ZyScene::Entity   Parent = Actor.GetParent();
+            const ConstPtr<Tracker> Holder = Parent.IsAlive() ? Track(Parent) : nullptr;
             return Holder && (Holder->Identifier & kPersistent) ? Holder->Identifier : 0;
         }
 
