@@ -126,16 +126,9 @@ namespace ZyRender
                 return;
             }
 
-            const UInt32 Size = mQueue.GetSize();
-            const UInt64 Mask = kGroupMask[ZyEnum::Cast(mPhase)];
-
-            // The sort overwrites every element it lands on, so the scratch only ever needs raw capacity.
-            if (mScratch.GetSize() < Size * sizeof(Command))
-            {
-                mScratch = Blob::Allocate<Command>(mQueue.GetCapacity());
-            }
-
-            const ConstPtr<Command> Sorted = RadixSort64(mQueue.GetData(), mScratch.GetData<Command>(), Size);
+            const UInt32            Size   = mQueue.GetSize();
+            const UInt64            Mask   = kGroupMask[ZyEnum::Cast(mPhase)];
+            const ConstPtr<Command> Sorted = Sort();
 
             UInt32            Start = 0;
             ConstPtr<Command> Base  = Sorted;
@@ -159,6 +152,9 @@ namespace ZyRender
 
     private:
 
+        /// \brief The largest queue sorted by insertion before switching to radix sort.
+        static constexpr UInt32 kThreshold = 16;
+
         /// \brief The bits of an order key that identify a batch, indexed by queue.
         static constexpr Array<UInt64, 2> kGroupMask
         {
@@ -166,13 +162,10 @@ namespace ZyRender
             0x000000FFFFFFFFFFull,  // Transparent keys batch on their low 40 bits.
         };
 
-        /// \brief Sorts commands by order key with a radix sort that alternates between the two buffers.
+        /// \brief Sorts the queue by order key, preserving submission order for equal keys.
         ///
-        /// \param Input  The input buffer containing the commands to sort.
-        /// \param Output The output buffer with space for at least `Count` commands.
-        /// \param Count  The number of commands to sort.
-        /// \return The buffer holding the sorted commands, either of the two.
-        static Ptr<Command> RadixSort64(Ptr<Command> Input, Ptr<Command> Output, UInt32 Count);
+        /// \return The sorted commands in the queue or its scratch buffer.
+        ConstPtr<Command> Sort();
 
         /// \brief Generates a sort key for a draw command based on rendering state and priority.
         ///

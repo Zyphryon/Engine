@@ -66,9 +66,9 @@ namespace ZyRender
         // A material overrides a sampler only where it sets one, leaving the technique's own everywhere else.
         for (UInt32 Index = 0, Limit = Bound.Samplers.GetSize(); Index < Limit; ++Index)
         {
-            if (Bound.Overrides & (1u << Index))
+            if (const ZyGraphic::Object Handle = Bound.Samplers[Index])
             {
-                mCommand.Samplers[Index] = Bound.Samplers[Index];
+                mCommand.Samplers[Index] = Handle;
             }
         }
 
@@ -249,7 +249,6 @@ namespace ZyRender
 
         mBinding.Technique = AddressOf(Technique);
         mBinding.Material  = AddressOf(Material);
-        mBinding.Overrides = 0;
         mBinding.Variant   = Technique.Resolve(Material);
         mBinding.Uniforms  = Pack(Technique, Material);
 
@@ -264,20 +263,9 @@ namespace ZyRender
 
         mBinding.Samplers.Clear();
 
-        for (UInt32 Index = 0, Limit = Schema.GetSamplers().GetSize(); Index < Limit; ++Index)
+        for (ConstRef<ZyGraphic::Schema::Sampler> Field : Schema.GetSamplers())
         {
-            ConstRef<ZyGraphic::Schema::Sampler> Field = Schema.GetSamplers()[Index];
-
-            // Fall back to the technique's own sampler when the material supplies none.
-            if (const ZyGraphic::Object Handle = Material.GetSampler(Field.Hash))
-            {
-                mBinding.Samplers.Append(Handle);
-                mBinding.Overrides |= (1u << Index);
-            }
-            else
-            {
-                mBinding.Samplers.Append(Field.Handle);
-            }
+            mBinding.Samplers.Append(Material.GetSampler(Field.Hash));
         }
     }
 

@@ -225,9 +225,6 @@ namespace ZyRender
             /// The material resolved, compared by address.
             ConstPtr<ZyGraphic::Material>                                 Material  = nullptr;
 
-            /// The samplers the material supplied itself, one bit per slot, as opposed to the technique's own.
-            UInt32                                                        Overrides = 0;
-
             /// The variant the material's features select.
             ZyGraphic::Technique::Key                                     Variant   = 0;
 
@@ -237,7 +234,7 @@ namespace ZyRender
             /// The image handle for every texture the technique declares, zero where the material has none.
             Sequence<ZyGraphic::Object, ZyGraphic::Command::kMaxTextures> Textures;
 
-            /// The sampler for every slot the technique declares, the material's own or the technique's.
+            /// The sampler handle for every slot, zero where the technique's sampler stays bound.
             Sequence<ZyGraphic::Object, ZyGraphic::Command::kMaxSamplers> Samplers;
         };
 
