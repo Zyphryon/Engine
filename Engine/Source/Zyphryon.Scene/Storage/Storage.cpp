@@ -522,31 +522,15 @@ namespace ZyScene
         ZY_ASSERT(mDirectory.IsAlive(Actor), "The entity is not alive");
         ZY_ASSERT(!mDeferral.IsWalking(), "A component cannot be ensured while a query walks");
 
-        const UInt32       Index = Actor.GetIndex();
-        ConstRef<Metatype> Info  = Registry::Get().GetColumn(Identifier);
+        ConstRef<Directory::Slot> Entry = mDirectory[Actor.GetIndex()];
 
-        ZY_ASSERT(!Info.IsTag(), "A tag holds no value to ensure");
-
-        if (!mDirectory[Index].Holder->Has(Identifier))
+        if (const SInt16 Column = Entry.Holder->Find(Identifier); Column >= 0)
         {
-            const ConstPtr<Byte> Lent = mDirectory.FindLent(mDirectory[Index].Holder->GetBase(), Identifier);
-
-            if (Lent)
-            {
-                // Copied apart first, since the insertion moves the value in from a place of its own.
-                const Ptr<Byte> Fresh = Allocate<Byte>(Info.GetSize(), Info.GetAlignment());
-                Chunk::Copy(Info, Fresh, Lent, 1);
-                Give(Actor, Identifier, Fresh);
-                Free(Fresh, Info.GetAlignment());
-            }
-            else
-            {
-                Give(Actor, Identifier, nullptr);
-            }
+            return Entry.Holder->At(Column, Entry.Row);
         }
 
-        ConstRef<Directory::Slot> Entry = mDirectory[Index];
-        return Entry.Holder->At(Entry.Holder->Find(Identifier), Entry.Row);
+        ZY_ASSERT(!Registry::Get().GetColumn(Identifier).IsTag(), "A tag holds no value to ensure");
+        return Give(Actor, Identifier, nullptr, true);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -581,21 +565,23 @@ namespace ZyScene
             return;
         }
 
+        Ptr<Byte> Place;
+
         if (Column < 0)
         {
-            Give(Actor, Identifier, nullptr);
+            Place = Give(Actor, Identifier, nullptr);
         }
         else
         {
-            Chunk::Destruct(Info, Source.At(Column, mDirectory[Index].Row), 1);
-            Chunk::Construct(Info, Source.At(Column, mDirectory[Index].Row), 1);
+            Place = Source.At(Column, mDirectory[Index].Row);
+            Chunk::Destruct(Info, Place, 1);
+            Chunk::Construct(Info, Place, 1);
             Record(Identifier, Pull::Changed, Actor, nullptr);
         }
 
         if (Info.Load)
         {
-            Ref<Chunk> Target = * mDirectory[Index].Holder;
-            Info.Load(Input, Target.At(Target.Find(Identifier), mDirectory[Index].Row));
+            Info.Load(Input, Place);
         }
     }
 
@@ -868,8 +854,9 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Ptr<Byte> Storage::Grow(UInt32 Index, UInt32 Identifier)
+    Ptr<Byte> Storage::Give(Handle Actor, UInt32 Identifier, Ptr<Byte> Fresh, Bool Inherit)
     {
+        const UInt32     Index  = Actor.GetIndex();
         Ref<Chunk>       Source = * mDirectory[Index].Holder;
         const Ptr<Chunk> Target = Widen(Source, Identifier);
         Transfer(Index, * Target);
@@ -879,35 +866,29 @@ namespace ZyScene
             Build(Index, Source, Identifier, true);
         }
 
-        const SInt16 Column = Target->Find(Identifier);
-        return Column >= 0 ? Target->At(Column, mDirectory[Index].Row) : nullptr;
-    }
+        const ConstPtr<Byte> Lent   = mDirectory.FindLent(Source.GetBase(), Identifier);
+        const SInt16         Column = Target->Find(Identifier);
+        const Ptr<Byte>      Place  = Column >= 0 ? Target->At(Column, mDirectory[Index].Row) : nullptr;
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Storage::Give(Handle Actor, UInt32 Identifier, Ptr<Byte> Fresh)
-    {
-        const UInt32 Index = Actor.GetIndex();
-        const UInt32 Base  = mDirectory[Index].Holder->GetBase();
-        const Bool   Seen  = mDirectory.FindLent(Base, Identifier) != nullptr;
-
-        if (const Ptr<Byte> Place = Grow(Index, Identifier))
+        if (Place)
         {
-            // The column knows its type, which spares the registry's lock.
-            ConstRef<Chunk>    Holder = * mDirectory[Index].Holder;
-            ConstRef<Metatype> Info   = * Holder.GetColumns()[Holder.Find(Identifier)].Info;
+            ConstRef<Metatype> Info = * Target->GetColumns()[Column].Info;
 
             if (Fresh)
             {
                 Chunk::Relocate(Info, Place, Fresh, 1);
+            }
+            else if (Inherit && Lent)
+            {
+                Chunk::Copy(Info, Place, Lent, 1);
             }
             else
             {
                 Chunk::Construct(Info, Place, 1);
             }
         }
-        Record(Identifier, Seen ? Pull::Changed : Pull::Added, Actor, nullptr);
+        Record(Identifier, Lent ? Pull::Changed : Pull::Added, Actor, nullptr);
+        return Place;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

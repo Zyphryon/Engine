@@ -451,19 +451,14 @@ namespace ZyScene
         /// \param Change The change to apply.
         void Apply(ConstRef<Deferral::Command> Change);
 
-        /// \brief Moves an entity along the edge adding a component, building what came along but not the component.
-        ///
-        /// \param Index      The slot of the entity, which must not hold the component.
-        /// \param Identifier The identifier of the component to add.
-        /// \return The unbuilt place of the component's value, or `nullptr` for a tag.
-        Ptr<Byte> Grow(UInt32 Index, UInt32 Identifier);
-
         /// \brief Gives an entity a component it does not hold, recording it.
         ///
         /// \param Actor      The entity, which must be alive.
         /// \param Identifier The identifier of the component to give.
-        /// \param Fresh      The value, moved into place, or `nullptr` to build a default.
-        void Give(Handle Actor, UInt32 Identifier, Ptr<Byte> Fresh);
+        /// \param Fresh      The value to move into place, or `nullptr` to build it there.
+        /// \param Inherit    `true` to copy a lent value when building, `false` to build a default.
+        /// \return The value the entity now holds, or `nullptr` for a tag.
+        Ptr<Byte> Give(Handle Actor, UInt32 Identifier, Ptr<Byte> Fresh, Bool Inherit = false);
 
         /// \brief Makes a copy of every part of an archetype beneath an entity.
         ///
