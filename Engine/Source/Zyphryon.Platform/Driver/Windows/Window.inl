@@ -26,107 +26,28 @@ namespace ZyPlatform
 
     static ZyInput::Key ConvertVirtualKey(UInt32 Key, LPARAM Flags)
     {
+        if (Key >= 'A' && Key <= 'Z')
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::A) + (Key - 'A'));
+        }
+        if (Key >= '0' && Key <= '9')
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::Alpha0) + (Key - '0'));
+        }
+        if (Key >= VK_F1 && Key <= VK_F12)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::F1) + (Key - VK_F1));
+        }
+        if (Key >= VK_NUMPAD0 && Key <= VK_NUMPAD9)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::Keypad0) + (Key - VK_NUMPAD0));
+        }
+
         const UINT Scancode = (Flags >> 16) & 0xFF;
         const Bool Extended = (HIWORD(Flags) & KF_EXTENDED) != 0;
 
         switch (Key)
         {
-        case 'A':
-            return ZyInput::Key::A;
-        case 'B':
-            return ZyInput::Key::B;
-        case 'C':
-            return ZyInput::Key::C;
-        case 'D':
-            return ZyInput::Key::D;
-        case 'E':
-            return ZyInput::Key::E;
-        case 'F':
-            return ZyInput::Key::F;
-        case 'G':
-            return ZyInput::Key::G;
-        case 'H':
-            return ZyInput::Key::H;
-        case 'I':
-            return ZyInput::Key::I;
-        case 'J':
-            return ZyInput::Key::J;
-        case 'K':
-            return ZyInput::Key::K;
-        case 'L':
-            return ZyInput::Key::L;
-        case 'M':
-            return ZyInput::Key::M;
-        case 'N':
-            return ZyInput::Key::N;
-        case 'O':
-            return ZyInput::Key::O;
-        case 'P':
-            return ZyInput::Key::P;
-        case 'Q':
-            return ZyInput::Key::Q;
-        case 'R':
-            return ZyInput::Key::R;
-        case 'S':
-            return ZyInput::Key::S;
-        case 'T':
-            return ZyInput::Key::T;
-        case 'U':
-            return ZyInput::Key::U;
-        case 'V':
-            return ZyInput::Key::V;
-        case 'W':
-            return ZyInput::Key::W;
-        case 'X':
-            return ZyInput::Key::X;
-        case 'Y':
-            return ZyInput::Key::Y;
-        case 'Z':
-            return ZyInput::Key::Z;
-        case '0':
-            return ZyInput::Key::Alpha0;
-        case '1':
-            return ZyInput::Key::Alpha1;
-        case '2':
-            return ZyInput::Key::Alpha2;
-        case '3':
-            return ZyInput::Key::Alpha3;
-        case '4':
-            return ZyInput::Key::Alpha4;
-        case '5':
-            return ZyInput::Key::Alpha5;
-        case '6':
-            return ZyInput::Key::Alpha6;
-        case '7':
-            return ZyInput::Key::Alpha7;
-        case '8':
-            return ZyInput::Key::Alpha8;
-        case '9':
-            return ZyInput::Key::Alpha9;
-        case VK_F1:
-            return ZyInput::Key::F1;
-        case VK_F2:
-            return ZyInput::Key::F2;
-        case VK_F3:
-            return ZyInput::Key::F3;
-        case VK_F4:
-            return ZyInput::Key::F4;
-        case VK_F5:
-            return ZyInput::Key::F5;
-        case VK_F6:
-            return ZyInput::Key::F6;
-        case VK_F7:
-            return ZyInput::Key::F7;
-        case VK_F8:
-            return ZyInput::Key::F8;
-        case VK_F9:
-            return ZyInput::Key::F9;
-        case VK_F10:
-            return ZyInput::Key::F10;
-        case VK_F11:
-            return ZyInput::Key::F11;
-        case VK_F12:
-            return ZyInput::Key::F12;
         case VK_LEFT:
             return ZyInput::Key::Left;
         case VK_RIGHT:
@@ -203,26 +124,6 @@ namespace ZyPlatform
             return ZyInput::Key::Period;
         case VK_OEM_PLUS:
             return ZyInput::Key::Equal;
-        case VK_NUMPAD0:
-            return ZyInput::Key::Keypad0;
-        case VK_NUMPAD1:
-            return ZyInput::Key::Keypad1;
-        case VK_NUMPAD2:
-            return ZyInput::Key::Keypad2;
-        case VK_NUMPAD3:
-            return ZyInput::Key::Keypad3;
-        case VK_NUMPAD4:
-            return ZyInput::Key::Keypad4;
-        case VK_NUMPAD5:
-            return ZyInput::Key::Keypad5;
-        case VK_NUMPAD6:
-            return ZyInput::Key::Keypad6;
-        case VK_NUMPAD7:
-            return ZyInput::Key::Keypad7;
-        case VK_NUMPAD8:
-            return ZyInput::Key::Keypad8;
-        case VK_NUMPAD9:
-            return ZyInput::Key::Keypad9;
         case VK_DECIMAL:
             return ZyInput::Key::Decimal;
         case VK_DIVIDE:

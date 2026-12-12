@@ -26,130 +26,25 @@ namespace ZyPlatform
 
     static ZyInput::Key ConvertKeySymbol(KeySym Symbol)
     {
+        if (Symbol >= XK_a && Symbol <= XK_z)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::A) + (Symbol - XK_a));
+        }
+        if (Symbol >= XK_A && Symbol <= XK_Z)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::A) + (Symbol - XK_A));
+        }
+        if (Symbol >= XK_0 && Symbol <= XK_9)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::Alpha0) + (Symbol - XK_0));
+        }
+        if (Symbol >= XK_F1 && Symbol <= XK_F12)
+        {
+            return static_cast<ZyInput::Key>(ZyEnum::Cast(ZyInput::Key::F1) + (Symbol - XK_F1));
+        }
+
         switch (Symbol)
         {
-        case XK_a:
-        case XK_A:
-            return ZyInput::Key::A;
-        case XK_b:
-        case XK_B:
-            return ZyInput::Key::B;
-        case XK_c:
-        case XK_C:
-            return ZyInput::Key::C;
-        case XK_d:
-        case XK_D:
-            return ZyInput::Key::D;
-        case XK_e:
-        case XK_E:
-            return ZyInput::Key::E;
-        case XK_f:
-        case XK_F:
-            return ZyInput::Key::F;
-        case XK_g:
-        case XK_G:
-            return ZyInput::Key::G;
-        case XK_h:
-        case XK_H:
-            return ZyInput::Key::H;
-        case XK_i:
-        case XK_I:
-            return ZyInput::Key::I;
-        case XK_j:
-        case XK_J:
-            return ZyInput::Key::J;
-        case XK_k:
-        case XK_K:
-            return ZyInput::Key::K;
-        case XK_l:
-        case XK_L:
-            return ZyInput::Key::L;
-        case XK_m:
-        case XK_M:
-            return ZyInput::Key::M;
-        case XK_n:
-        case XK_N:
-            return ZyInput::Key::N;
-        case XK_o:
-        case XK_O:
-            return ZyInput::Key::O;
-        case XK_p:
-        case XK_P:
-            return ZyInput::Key::P;
-        case XK_q:
-        case XK_Q:
-            return ZyInput::Key::Q;
-        case XK_r:
-        case XK_R:
-            return ZyInput::Key::R;
-        case XK_s:
-        case XK_S:
-            return ZyInput::Key::S;
-        case XK_t:
-        case XK_T:
-            return ZyInput::Key::T;
-        case XK_u:
-        case XK_U:
-            return ZyInput::Key::U;
-        case XK_v:
-        case XK_V:
-            return ZyInput::Key::V;
-        case XK_w:
-        case XK_W:
-            return ZyInput::Key::W;
-        case XK_x:
-        case XK_X:
-            return ZyInput::Key::X;
-        case XK_y:
-        case XK_Y:
-            return ZyInput::Key::Y;
-        case XK_z:
-        case XK_Z:
-            return ZyInput::Key::Z;
-        case XK_0:
-            return ZyInput::Key::Alpha0;
-        case XK_1:
-            return ZyInput::Key::Alpha1;
-        case XK_2:
-            return ZyInput::Key::Alpha2;
-        case XK_3:
-            return ZyInput::Key::Alpha3;
-        case XK_4:
-            return ZyInput::Key::Alpha4;
-        case XK_5:
-            return ZyInput::Key::Alpha5;
-        case XK_6:
-            return ZyInput::Key::Alpha6;
-        case XK_7:
-            return ZyInput::Key::Alpha7;
-        case XK_8:
-            return ZyInput::Key::Alpha8;
-        case XK_9:
-            return ZyInput::Key::Alpha9;
-        case XK_F1:
-            return ZyInput::Key::F1;
-        case XK_F2:
-            return ZyInput::Key::F2;
-        case XK_F3:
-            return ZyInput::Key::F3;
-        case XK_F4:
-            return ZyInput::Key::F4;
-        case XK_F5:
-            return ZyInput::Key::F5;
-        case XK_F6:
-            return ZyInput::Key::F6;
-        case XK_F7:
-            return ZyInput::Key::F7;
-        case XK_F8:
-            return ZyInput::Key::F8;
-        case XK_F9:
-            return ZyInput::Key::F9;
-        case XK_F10:
-            return ZyInput::Key::F10;
-        case XK_F11:
-            return ZyInput::Key::F11;
-        case XK_F12:
-            return ZyInput::Key::F12;
         case XK_Left:
             return ZyInput::Key::Left;
         case XK_Right:
