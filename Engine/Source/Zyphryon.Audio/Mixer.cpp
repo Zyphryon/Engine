@@ -542,11 +542,16 @@ namespace ZyAudio
 
     void Mixer::Block(Ptr<Real32> Output, UInt32 Frames)
     {
-        for (UInt32 Frame = 0; Frame < Frames; ++Frame)
+        // With no voices the limiter alone can still be recovering from the last peak.
+        if (mVoices.IsEmpty() && mMasterGain == 1.0f)
         {
-            mMasterLeft[Frame]  = 0.0f;
-            mMasterRight[Frame] = 0.0f;
+            mMasterLevel = mMasterVolume.load(std::memory_order_relaxed);
+            Zero(Output, Frames * kMixerStride);
+            return;
         }
+
+        Zero(mMasterLeft.GetData(), Frames);
+        Zero(mMasterRight.GetData(), Frames);
 
         mVoices.ForEach([this, Frames](Ref<Voice> Voice)
         {

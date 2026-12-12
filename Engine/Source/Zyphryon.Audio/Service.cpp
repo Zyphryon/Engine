@@ -220,7 +220,6 @@ namespace ZyAudio
             return Object();
         }
 
-        Real32  Gain = Volume * mMixer.GetSubmixVolume(Category);
         Vector3 Position;
         Vector3 Forward;
 
@@ -228,17 +227,30 @@ namespace ZyAudio
         {
             Position = Transform->GetTranslation();
             Forward  = Vector3::Normalize(Transform->GetForward());
-
-            const Vector2 Placement = mListener.Compute(Position, Forward, * Emitter);
-
-            Gain *= Max(Placement.GetX(), Placement.GetY());
         }
 
-        const Object Playback = Reserve(Category, Gain);
+        Object Playback;
 
-        if (!Playback)
+        if (mInstances.IsFull())
         {
-            return Object();
+            Real32 Gain = Volume * mMixer.GetSubmixVolume(Category);
+
+            if (Emitter)
+            {
+                const Vector2 Placement = mListener.Compute(Position, Forward, * Emitter);
+                Gain *= Max(Placement.GetX(), Placement.GetY());
+            }
+
+            Playback = Steal(Category, Gain);
+
+            if (!Playback)
+            {
+                return Object();
+            }
+        }
+        else
+        {
+            Playback = mInstances.Allocate();
         }
 
         if (!mMixer.Play(Playback, Category, Decoder.Grab(), Sound->GetStride(), Volume, Emitter, Position, Forward))
@@ -347,24 +359,14 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Object Service::Reserve(Category Category, Real32 Gain)
+    Object Service::Steal(Category Category, Real32 Gain)
     {
-        if (const Object Handle = mInstances.Allocate())
-        {
-            return Handle;
-        }
-
         // With every slot taken the newcomer outranks one of them or it does not play, so arrival order stops deciding.
         Real32 Weakest = Mixer::Rank(Category, Gain);
         Object Victim;
 
         for (Object::Slot Slot = 1; Slot <= mInstances.GetTop(); ++Slot)
         {
-            if (!mInstances.IsOccupied(Slot))
-            {
-                continue;
-            }
-
             if (const Real32 Rank = mMixer.GetRank(Slot); Rank > 0.0f && Rank < Weakest)
             {
                 Weakest = Rank;

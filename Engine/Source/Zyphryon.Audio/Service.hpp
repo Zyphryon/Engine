@@ -179,12 +179,12 @@ namespace ZyAudio
 
     private:
 
-        /// \brief Reserves a playback slot, taking the least important voice's when the pool is full.
+        /// \brief Takes the least important voice's slot from a full pool for a sound that outranks it.
         ///
         /// \param Category The submix category the newcomer is routed through.
         /// \param Gain     The gain the newcomer would reach the listener at.
         /// \return The reserved handle, or `0` when nothing playing ranks below the newcomer.
-        Object Reserve(Category Category, Real32 Gain);
+        Object Steal(Category Category, Real32 Gain);
 
         /// \brief Registers built-in resource loaders for audio resources.
         void RegisterBuiltinLoaders();

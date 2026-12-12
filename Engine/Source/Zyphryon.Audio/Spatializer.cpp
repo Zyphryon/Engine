@@ -28,24 +28,22 @@ namespace ZyAudio
             return 1.0f;
         }
 
-        const Real32 Clamped = Min(Distance, Outer);
-
-        Real32 Value = 1.0f;
-        Real32 Floor = 0.0f;
-
-        switch (Model)
+        if (Distance >= Outer)
         {
-        case Attenuation::Linear:
-            Value = InverseLerp(Outer, Inner, Clamped);
-            break;
-        case Attenuation::Inverse:
-            Value = Inner / Clamped;
-            Floor = Inner / Outer;
-            break;
-        case Attenuation::Exponential:
-            Value = (Inner / Clamped) * (Inner / Clamped);
-            Floor = (Inner / Outer) * (Inner / Outer);
-            break;
+            return 0.0f;
+        }
+        if (Model == Attenuation::Linear)
+        {
+            return InverseLerp(Outer, Inner, Distance);
+        }
+
+        Real32 Value = Inner / Distance;
+        Real32 Floor = Inner / Outer;
+
+        if (Model == Attenuation::Exponential)
+        {
+            Value *= Value;
+            Floor *= Floor;
         }
         return InverseLerp(Floor, 1.0f, Value);
     }
@@ -53,18 +51,28 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Real32 Cone(Real32 Angle, Real32 HalfInner, Real32 HalfOuter, Real32 OuterGain)
+    static Real32 Cone(Vector3 Forward, Vector3 Direction, Angle Inner, Angle Outer, Real32 Gain)
     {
-        if (Angle <= HalfInner)
+        if (Inner.GetRadians() >= kTwoPI<Real32> || Gain == 1.0f)
         {
             return 1.0f;
         }
-        if (Angle >= HalfOuter)
+
+        const Real32 Cosine    = Clamp(Vector3::Dot(Forward, Direction), -1.0f, 1.0f);
+        const Real32 Radians   = Angle::FromCosine(Cosine).GetRadians();
+        const Real32 HalfInner = Inner.GetRadians() * 0.5f;
+        const Real32 HalfOuter = Outer.GetRadians() * 0.5f;
+
+        if (Radians <= HalfInner)
         {
-            return OuterGain;
+            return 1.0f;
+        }
+        if (Radians >= HalfOuter)
+        {
+            return Gain;
         }
 
-        return Lerp(1.0f, OuterGain, InverseLerp(HalfInner, HalfOuter, Angle));
+        return Lerp(1.0f, Gain, InverseLerp(HalfInner, HalfOuter, Radians));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -81,36 +89,19 @@ namespace ZyAudio
             return Vector2(0.70710678f);
         }
 
+        Real32 Gain = Attenuate(Emitter.GetAttenuation(), Distance, Emitter.GetInnerRadius(), Emitter.GetOuterRadius());
+
+        if (Gain == 0.0f)
+        {
+            return Vector2();
+        }
+
         const Vector3 Normal = Delta / Distance;
-
-        // Fade with distance.
-        Real32 Attenuation = Attenuate(
-            Emitter.GetAttenuation(),
-            Distance,
-            Emitter.GetInnerRadius(),
-            Emitter.GetOuterRadius());
-
-        // Quieter when the source faces away from the listener.
-        const Real32 EmitterCos   = Clamp(Vector3::Dot(Forward, -Normal), -1.0f, 1.0f);
-        const Real32 EmitterAngle = Angle::FromCosine(EmitterCos).GetRadians();
-
-        Attenuation *= Cone(
-            EmitterAngle,
-            Emitter.GetInnerAngle().GetRadians() * 0.5f,
-            Emitter.GetOuterAngle().GetRadians() * 0.5f,
-            Emitter.GetOuterGain());
-
-        // Quieter when the listener faces away from the source.
-        const Real32 ListenerCos   = Clamp(Vector3::Dot(mForward, Normal), -1.0f, 1.0f);
-        const Real32 ListenerAngle = Angle::FromCosine(ListenerCos).GetRadians();
-        Attenuation *= Cone(
-            ListenerAngle,
-            mInnerAngle.GetRadians() * 0.5f,
-            mOuterAngle.GetRadians() * 0.5f,
-            mOuterGain);
+        Gain *= Cone(Forward, -Normal, Emitter.GetInnerAngle(), Emitter.GetOuterAngle(), Emitter.GetOuterGain());
+        Gain *= Cone(mForward, Normal, mInnerAngle, mOuterAngle, mOuterGain);
 
         // Pan left or right, keeping the same loudness across the sweep.
         const Real32 Pan = Clamp((Vector3::Dot(Normal, mRight) + 1.0f) * 0.5f, 0.0f, 1.0f);
-        return Vector2(Sqrt(1.0f - Pan) * Attenuation, Sqrt(Pan) * Attenuation);
+        return Vector2(Sqrt(1.0f - Pan) * Gain, Sqrt(Pan) * Gain);
     }
 }
