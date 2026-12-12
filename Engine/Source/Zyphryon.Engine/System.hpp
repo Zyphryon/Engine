@@ -72,7 +72,8 @@ namespace ZyEngine
         template<typename Type>
         ZY_INLINE Retainer<Type> GetService() const
         {
-            return Retainer<Type>::Cast(mServices.FindOrDefault(Hash<Type>()));
+            const ConstPtr<Retainer<Unit>> Found = mServices.Find(Hash<Type>());
+            return Found ? Retainer<Type>::Cast(* Found) : Retainer<Type>();
         }
 
     private:
