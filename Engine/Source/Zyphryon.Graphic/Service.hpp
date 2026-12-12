@@ -377,10 +377,10 @@ namespace ZyGraphic
             /// The CPU-side writer, used while the buffer is not mapped and once a frame outgrows the mapping.
             Sequence<Byte> Memory;
 
-            /// The buffer's own memory while it is mapped for the frame, or null when writes go through \ref Memory.
+            /// The buffer's mapped memory, kept until the GPU thread unmaps it even if the frame spills.
             Ptr<Byte>      Mapping  = nullptr;
 
-            /// The bytes written into \ref Mapping so far.
+            /// The byte offset after the last allocation, including alignment padding.
             UInt32         Cursor   = 0;
 
             /// The GPU buffer handle that receives the uploaded data each frame.
@@ -483,10 +483,12 @@ namespace ZyGraphic
         /// \param Usage The intended GPU usage of the buffer backing this arena.
         void UpdateInFlightArena(Ref<InFlightArena> Arena, Usage Usage);
 
-        /// \brief Moves what a frame wrote through the mapping into the CPU writer, so the frame can keep growing.
+        /// \brief Grows the CPU writer, preserving earlier allocations if the frame outgrew its mapping.
         ///
-        /// \param Arena The in-flight arena whose mapping ran out.
-        void EvictInFlightArena(Ref<InFlightArena> Arena);
+        /// \param Arena The in-flight arena to grow.
+        /// \param Size  The total number of bytes required by the frame so far.
+        /// \return The base address of the CPU writer.
+        Ptr<Byte> GrowInFlightArena(Ref<InFlightArena> Arena, UInt32 Size);
 
         /// \brief Maps a single \ref InFlightArena, so the CPU writes straight into its buffer.
         ///
@@ -495,38 +497,24 @@ namespace ZyGraphic
 
         /// \brief Allocates a region of transient memory from the given arena.
         ///
-        /// \note The region is the GPU buffer's own memory while the arena is mapped, which is write-combined.
-        ///
         /// \param Arena  The in-flight arena from which to allocate the transient data.
         /// \param Stride The byte stride of each element, used for alignment and reservation.
         /// \param Count  The number of elements to allocate.
-        /// \return A transient mapping the allocated memory and the corresponding GPU stream.
+        /// \return The write-combined mapping or CPU fallback and its corresponding GPU stream.
         template<typename Type>
         ZY_INLINE Transient<Type> RequestInFlightArena(Ref<InFlightArena> Arena, UInt32 Stride, UInt32 Count)
         {
-            const UInt32 Size = Count * Stride;
+            const UInt32 Offset = AlignPowTwo(Arena.Cursor, Stride);
+            const UInt32 End    = Offset + Count * Stride;
 
-            // What fits the mapping is written straight into the buffer, with no copy behind it.
-            if (Arena.Mapping)
+            Ptr<Byte> Memory = Arena.Mapping;
+            if (!Memory || End > Arena.Capacity)
             {
-                const UInt32 Offset = AlignPowTwo(Arena.Cursor, Stride);
-
-                if (Offset + Size <= Arena.Capacity)
-                {
-                    Arena.Cursor = Offset + Size;
-
-                    const Ptr<Type> Address = reinterpret_cast<Ptr<Type>>(Arena.Mapping + Offset);
-                    return Transient<Type>(Address, Stream(Arena.Buffer, Stride, Offset));
-                }
-                EvictInFlightArena(Arena);
+                Memory = GrowInFlightArena(Arena, End);
             }
+            Arena.Cursor = End;
 
-            Ref<Sequence<Byte>> Buffer = Arena.Memory;
-
-            const UInt32 Offset = AlignPowTwo(static_cast<UInt32>(Buffer.GetSize()), Stride);
-            Buffer.Advance(Offset - Buffer.GetSize() + Size);
-
-            const Ptr<Type> Address = reinterpret_cast<Ptr<Type>>(Buffer.GetData() + Offset);
+            const Ptr<Type> Address = reinterpret_cast<Ptr<Type>>(Memory + Offset);
             return Transient<Type>(Address, Stream(Arena.Buffer, Stride, Offset));
         }
 

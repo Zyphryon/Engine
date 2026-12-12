@@ -417,7 +417,8 @@ namespace ZyGraphic
 #if !defined(ZY_PLATFORM_WEB)
         if (Arena.Mapping)
         {
-            mDriver->UnmapBuffer(Arena.Buffer, Arena.Cursor);
+            // On overflow the CPU writer already holds the whole frame, so the old buffer needs no upload.
+            mDriver->UnmapBuffer(Arena.Buffer, Arena.Memory.IsEmpty() ? Arena.Cursor : 0);
 
             Arena.Mapping = nullptr;
         }
@@ -454,15 +455,16 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::EvictInFlightArena(Ref<InFlightArena> Arena)
+    Ptr<Byte> Service::GrowInFlightArena(Ref<InFlightArena> Arena, UInt32 Size)
     {
-        ZY_ASSERT(Arena.Memory.IsEmpty(), "An evicted arena writes through its memory alone");
+        if (Arena.Mapping && Arena.Memory.IsEmpty())
+        {
+            Arena.Memory.Reserve(CeilBit(Size));
+            Arena.Memory.Append(ConstSpan<Byte>(Arena.Mapping, Arena.Cursor));
+        }
 
-        // What was written keeps its offsets, so every stream handed out before the spill still holds.
-        Arena.Memory.Advance(Arena.Cursor);
-        Blit(Arena.Memory.GetData(), Arena.Cursor, Arena.Mapping);
-
-        Arena.Mapping = nullptr;
+        Arena.Memory.Advance(Size - Arena.Cursor);
+        return Arena.Memory.GetData();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
