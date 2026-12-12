@@ -108,10 +108,24 @@ namespace ZyScene
 
     void Ledger::SetPosition(UInt32 Subscription, UInt64 Position)
     {
-        if (mSubscriptions[Subscription - 1].Position != Position)
+        Ref<Ledger::Subscription> Reader = mSubscriptions[Subscription - 1];
+
+        if (Reader.Position == Position)
         {
-            mSubscriptions[Subscription - 1].Position = Position;
-            Trim(mSubscriptions[Subscription - 1].List);
+            return;
+        }
+        Reader.Position = Position;
+
+        // A sole reader at the end can drop its list without visiting the readers of other components.
+        ConstRef<List> Target = * mLists[Reader.List];
+
+        if (Target.Subscribers == 1 && Position == Target.First + Target.Actors.GetSize())
+        {
+            Drop(Reader.List, Target.Actors.GetSize());
+        }
+        else
+        {
+            Trim(Reader.List);
         }
     }
 
@@ -175,6 +189,10 @@ namespace ZyScene
         {
             if (Other.List == Index)
             {
+                if (Other.Position == Target.First)
+                {
+                    return;
+                }
                 Oldest = Min(Oldest, Other.Position);
             }
         }
