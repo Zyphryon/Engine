@@ -61,6 +61,11 @@ namespace ZyJob
         {
             Guard Guard(mMutex);
             Count = GetExecutor(Lane::Main).GetSize();
+
+            if (Count == 0 && mOverflow.IsEmpty())
+            {
+                return;
+            }
         }
 
 #if !defined(ZY_HAS_THREADS)
@@ -136,15 +141,7 @@ namespace ZyJob
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::Dispatch(Lane Target, AnyRef<Task> Work)
-    {
-        Discard(Submit(Target, Forward<Task>(Work)));
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Handle Service::Submit(Lane Target, AnyRef<Task> Work)
+    Handle Service::Queue(Lane Target, AnyRef<Task> Work, Bool Tracked)
     {
         const Lane Actual = Reconcile(Target);
 
@@ -154,7 +151,7 @@ namespace ZyJob
         {
             Guard Guard(mMutex);
 
-            Result = mRegistry.Acquire(Forward<Task>(Work), Actual);
+            Result = mRegistry.Acquire(Forward<Task>(Work), Actual, Tracked);
 
             if (Result.IsValid())
             {
@@ -170,7 +167,7 @@ namespace ZyJob
             }
         }
 
-        if (Result.IsValid())
+        if (Result.IsValid() && Actual != Lane::Main)
         {
             GetExecutor(Actual).Signal();
         }
@@ -242,16 +239,22 @@ namespace ZyJob
         // Consume it, since a waiter may recycle the slot the instant it observes it.
         Job.Work.Consume();
 
+        Bool Tracked;
+
         {
             Guard Guard(mMutex);
 
             Job.Complete = true;
+            Tracked      = Job.References > 1;
 
             mRegistry.Retire(Value);
         }
 
-        // Waiters key off any completion, since a helping wait has to re-check its own job after each one.
-        mGate.Broadcast();
+        // Only jobs with an outstanding handle can have a waiter.
+        if (Tracked)
+        {
+            mGate.Broadcast();
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

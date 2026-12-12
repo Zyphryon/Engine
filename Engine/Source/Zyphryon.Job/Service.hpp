@@ -53,14 +53,20 @@ namespace ZyJob
         ///
         /// \param Target The lane to execute the job on.
         /// \param Work   The job to execute.
-        void Dispatch(Lane Target, AnyRef<Task> Work);
+        ZY_INLINE void Dispatch(Lane Target, AnyRef<Task> Work)
+        {
+            Queue(Target, Forward<Task>(Work), false);
+        }
 
         /// \brief Submits a job and returns a handle that tracks its completion.
         ///
         /// \param Target The lane to execute the job on.
         /// \param Work   The job to execute.
         /// \return The handle tracking the job, which must be passed to \ref Wait or \ref Discard exactly once.
-        Handle Submit(Lane Target, AnyRef<Task> Work);
+        ZY_INLINE Handle Submit(Lane Target, AnyRef<Task> Work)
+        {
+            return Queue(Target, Forward<Task>(Work), true);
+        }
 
         /// \brief Blocks until the given job completes, executing other compute jobs meanwhile, then releases it.
         ///
@@ -119,6 +125,14 @@ namespace ZyJob
 
         /// \brief The most workers one spread range calls on, which bounds the handles it waits on.
         static constexpr UInt32 kMaxHelpers    = 63;
+
+        /// \brief Queues a job with an optional claim for the caller.
+        ///
+        /// \param Target  The lane to execute the job on.
+        /// \param Work    The job to execute.
+        /// \param Tracked `true` to retain a handle for the caller, `false` to release the job on completion.
+        /// \return The job handle, or an invalid handle if the registry was full.
+        Handle Queue(Lane Target, AnyRef<Task> Work, Bool Tracked);
 
         /// \brief Runs a job to completion, then publishes it to its waiters.
         ///

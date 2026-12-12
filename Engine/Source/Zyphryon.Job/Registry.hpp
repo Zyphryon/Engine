@@ -45,10 +45,11 @@ namespace ZyJob
 
         /// \brief Takes a free slot and installs the given work in it.
         ///
-        /// \param Work   The job to execute, left untouched when the table is full.
-        /// \param Target The lane the job runs on.
-        /// \return The handle of the slot, claimed for its execution and for the handle, or none if the table is full.
-        Handle Acquire(AnyRef<Task> Work, Lane Target);
+        /// \param Work    The job to execute, left untouched when the table is full.
+        /// \param Target  The lane the job runs on.
+        /// \param Tracked `true` to reserve a claim for the caller, `false` for execution only.
+        /// \return The handle of the slot, or an invalid handle if the table is full.
+        Handle Acquire(AnyRef<Task> Work, Lane Target, Bool Tracked = true);
 
         /// \brief Resolves a handle to the slot it names.
         ///

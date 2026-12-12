@@ -21,7 +21,7 @@ namespace ZyJob
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Handle Registry::Acquire(AnyRef<Task> Work, Lane Target)
+    Handle Registry::Acquire(AnyRef<Task> Work, Lane Target, Bool Tracked)
     {
         if (mAllocator.IsFull())
         {
@@ -33,7 +33,7 @@ namespace ZyJob
 
         Ref<Entry> Job = mEntries[Index(Result.GetSlot())];
         Job.Work       = Forward<Task>(Work);
-        Job.References = 2;
+        Job.References = Tracked ? 2 : 1;
         Job.Complete   = false;
         Job.Target     = Target;
 
