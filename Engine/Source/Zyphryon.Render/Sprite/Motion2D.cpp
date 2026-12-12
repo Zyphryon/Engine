@@ -38,32 +38,22 @@ namespace ZyRender
         Sequence<Lane> Arranged;
         Arranged.Advance(Skeleton.GetBones().GetSize());
 
-        Sequence<Lane> Unplaced;
-
-        for (UInt Index = 0; Index < mLanes.GetSize(); ++Index)
+        for (Ref<Lane> Entry : mLanes)
         {
-            const SInt32 Bone = Skeleton.Find(mLanes[Index].Bone);
+            const SInt32 Bone = Skeleton.Find(Entry.Bone);
 
             if (Bone >= 0 && Arranged[Bone].Bone == 0)
             {
-                Arranged[Bone] = Move(mLanes[Index]);
+                Arranged[Bone] = Move(Entry);
             }
-            else if (!mLanes[Index].Keys.IsEmpty())
+            else if (!Entry.Keys.IsEmpty())
             {
-                Unplaced.Append(Move(mLanes[Index]));
+                Arranged.Append(Move(Entry));
             }
-        }
-
-        const Bool Complete = Unplaced.IsEmpty();
-
-        for (Ref<Lane> Entry : Unplaced)
-        {
-            Arranged.Append(Move(Entry));
         }
 
         mLanes = Move(Arranged);
 
-        // A row's keys sit side by side in frame order, which is how sampling walks them.
         for (Ref<Lane> Entry : mLanes)
         {
             Entry.Keys.Sort([](ConstRef<Key> Left, ConstRef<Key> Right)
@@ -71,7 +61,7 @@ namespace ZyRender
                 return Left.Row != Right.Row ? Left.Row < Right.Row : Left.Keyframe < Right.Keyframe;
             });
         }
-        return Complete;
+        return mLanes.GetSize() == Skeleton.GetBones().GetSize();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -86,60 +76,57 @@ namespace ZyRender
 
         const ConstSpan<Key> Keys = mLanes[Bone].Keys;
 
-        // Keys go by row and then by frame, so the row is one run of them and the frame splits it in two.
-        UInt Start = 0;
-
-        while (Start < Keys.GetSize() && Keys[Start].Row < Row)
+        // Find the first key at or past the frame. Only a looping clip needs a second search at a row boundary.
+        const auto Locate = [Keys](UInt32 Direction, UInt8 Frame)
         {
-            ++Start;
-        }
+            UInt First = 0;
+            UInt Last  = Keys.GetSize();
 
-        UInt Split = Start;
+            while (First < Last)
+            {
+                const UInt    Middle = First + (Last - First) / 2;
+                ConstRef<Key> Entry  = Keys[Middle];
 
-        while (Split < Keys.GetSize() && Keys[Split].Row == Row && Keys[Split].Keyframe < Keyframe)
-        {
-            ++Split;
-        }
+                if (Entry.Row < Direction || (Entry.Row == Direction && Entry.Keyframe < Frame))
+                {
+                    First = Middle + 1;
+                }
+                else
+                {
+                    Last = Middle;
+                }
+            }
+            return First;
+        };
 
-        UInt End = Split;
+        const UInt Split = Locate(Row, Keyframe);
 
-        while (End < Keys.GetSize() && Keys[End].Row == Row)
-        {
-            ++End;
-        }
+        ConstPtr<Key> After  = Split < Keys.GetSize() && Keys[Split].Row == Row ? AddressOf(Keys[Split]) : nullptr;
+        ConstPtr<Key> Before = Split > 0 && Keys[Split - 1].Row == Row ? AddressOf(Keys[Split - 1]) : nullptr;
 
-        if (Start == End)
+        if (!Before && !After)
         {
             return false;
         }
 
-        const ConstPtr<Key> First = AddressOf(Keys[Start]);
-        const ConstPtr<Key> Last  = AddressOf(Keys[End - 1]);
-
-        ConstPtr<Key> After  = (Split < End ? AddressOf(Keys[Split]) : nullptr);
-        ConstPtr<Key> Before = (Split > Start ? AddressOf(Keys[Split - 1]) : nullptr);
-
-        // A key on the frame itself stands on both sides of it.
-        if (After != nullptr && After->Keyframe == Keyframe)
+        if ((After && After->Keyframe == Keyframe) || (mCycle == 0 && (!Before || !After)))
         {
-            Before = After;
+            Output = (After ? After : Before)->Place;
+            return true;
         }
-
-        // Keyframes are counted on one line, so a key wrapped in from the other end of a lap sits a cycle away.
-        const Bool Wraps = mCycle > 0;
 
         SInt32 From = Before ? Before->Keyframe : 0;
         SInt32 Into = After  ? After->Keyframe  : 0;
 
-        if (Before == nullptr)
+        if (!Before)
         {
-            Before = Wraps ? Last : After;
-            From   = Wraps ? static_cast<SInt32>(Last->Keyframe) - static_cast<SInt32>(mCycle) : Into;
+            Before = AddressOf(Keys[Locate(Row + 1, 0) - 1]);
+            From   = static_cast<SInt32>(Before->Keyframe) - static_cast<SInt32>(mCycle);
         }
-        else if (After == nullptr)
+        else if (!After)
         {
-            After = Wraps ? First : Before;
-            Into  = Wraps ? static_cast<SInt32>(First->Keyframe) + static_cast<SInt32>(mCycle) : From;
+            After = AddressOf(Keys[Locate(Row, 0)]);
+            Into  = static_cast<SInt32>(After->Keyframe) + static_cast<SInt32>(mCycle);
         }
 
         const Real32 Gap   = static_cast<Real32>(Into - From);

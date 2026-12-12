@@ -96,35 +96,28 @@ namespace ZyRender
     {
         ZY_ASSERT(Binding.GetSize() >= mLanes.GetSize(), "Sampling needs a resolution for every lane");
 
-        if (mLockstep)
+        const auto Apply = [&]<typename Type>(ConstRef<Type> Where)
         {
-            const Cursor Cursor = mTiming.Locate(Time);
-
             for (UInt Index = 0; Index < mLanes.GetSize(); ++Index)
             {
                 if (const SInt32 Bone = Binding[Index]; Bone != Skeleton3D::kMissing)
                 {
                     ConstRef<Lane> Entry = mLanes[Index];
 
-                    Output.Position[Bone] = Entry.Position.Sample(Cursor, Output.Position[Bone]);
-                    Output.Scale[Bone]    = Entry.Scale.Sample(Cursor, Output.Scale[Bone]);
-                    Output.Rotation[Bone] = Entry.Rotation.Sample(Cursor, Output.Rotation[Bone]);
+                    Output.Position[Bone] = Entry.Position.Sample(Where, Output.Position[Bone]);
+                    Output.Scale[Bone]    = Entry.Scale.Sample(Where, Output.Scale[Bone]);
+                    Output.Rotation[Bone] = Entry.Rotation.Sample(Where, Output.Rotation[Bone]);
                 }
             }
+        };
+
+        if (mLockstep)
+        {
+            Apply(mTiming.Locate(Time));
         }
         else
         {
-            for (UInt Index = 0; Index < mLanes.GetSize(); ++Index)
-            {
-                if (const SInt32 Bone = Binding[Index]; Bone != Skeleton3D::kMissing)
-                {
-                    ConstRef<Lane> Entry = mLanes[Index];
-
-                    Output.Position[Bone] = Entry.Position.Sample(Time, Output.Position[Bone]);
-                    Output.Scale[Bone]    = Entry.Scale.Sample(Time, Output.Scale[Bone]);
-                    Output.Rotation[Bone] = Entry.Rotation.Sample(Time, Output.Rotation[Bone]);
-                }
-            }
+            Apply(Time);
         }
     }
 }
