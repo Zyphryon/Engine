@@ -41,13 +41,17 @@ ZyAffine ZyReadAffine(vec4 Row0, vec4 Row1, vec4 Row2)
 /// Carries a point from the instance's own space into the space it is placed in.
 vec3 ZyApplyAffine(ZyAffine Transform, vec3 Local)
 {
-    return Transform.Origin + Local.x * Transform.ColumnX + Local.y * Transform.ColumnY + Local.z * Transform.ColumnZ;
+    mat4x3 Basis = mat4x3(Transform.ColumnX, Transform.ColumnY, Transform.ColumnZ, Transform.Origin);
+
+    return Basis * vec4(Local, 1.0);
 }
 
 /// Carries a direction from the instance's own space into the space it is placed in, leaving the origin out.
 vec3 ZyTurnAffine(ZyAffine Transform, vec3 Local)
 {
-    return Local.x * Transform.ColumnX + Local.y * Transform.ColumnY + Local.z * Transform.ColumnZ;
+    mat3 Basis = mat3(Transform.ColumnX, Transform.ColumnY, Transform.ColumnZ);
+
+    return Basis * Local;
 }
 
 #endif // ZY_AFFINE_INCLUDED

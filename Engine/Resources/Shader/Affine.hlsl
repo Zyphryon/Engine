@@ -41,13 +41,17 @@ ZyAffine ZyReadAffine(float4 Row0, float4 Row1, float4 Row2)
 /// Carries a point from the instance's own space into the space it is placed in.
 float3 ZyApplyAffine(ZyAffine Transform, float3 Local)
 {
-    return Transform.Origin + Local.x * Transform.ColumnX + Local.y * Transform.ColumnY + Local.z * Transform.ColumnZ;
+    const float4x3 Basis = float4x3(Transform.ColumnX, Transform.ColumnY, Transform.ColumnZ, Transform.Origin);
+
+    return mul(float4(Local, 1.0), Basis);
 }
 
 /// Carries a direction from the instance's own space into the space it is placed in, leaving the origin out.
 float3 ZyTurnAffine(ZyAffine Transform, float3 Local)
 {
-    return Local.x * Transform.ColumnX + Local.y * Transform.ColumnY + Local.z * Transform.ColumnZ;
+    const float3x3 Basis = float3x3(Transform.ColumnX, Transform.ColumnY, Transform.ColumnZ);
+
+    return mul(Local, Basis);
 }
 
 #endif // ZY_AFFINE_INCLUDED
