@@ -14,9 +14,7 @@
 #include "Zyphryon.Base/Lexical/Unicode.hpp"
 
 #define SECURITY_WIN32
-#define SCHANNEL_USE_BLACKLISTS
 #include <windows.h>
-#include <subauth.h>
 #include <security.h>
 #include <schannel.h>
 
@@ -49,20 +47,23 @@ inline namespace ZyBase
         /// `true` while \ref Context exists, `false` before the first handshake step and once it is deleted.
         Bool                      Begun       = false;
 
-        /// `true` to refuse an untrusted certificate or one for another name, `false` to accept any.
-        Bool                      Verified    = false;
+        /// Whether Schannel validates the server against the system's authorities.
+        Bool                      Automatic   = false;
 
         /// The server's host name in UTF-16, terminated.
         Sequence<Wide, kMaxHost>  Host;
 
-        /// The PEM certificates of the only authorities trusted, or empty to trust the system's.
-        Sequence<Byte>            Authority;
+        /// The exclusive trust store for a caller that supplied its own authorities.
+        HCERTSTORE                Trusted     = nullptr;
 
         /// The sizes of a record's header and trailer and the most bytes one record encrypts.
         SecPkgContext_StreamSizes Sizes       { };
 
         /// The received bytes not yet consumed, kept until the rest of their message arrives.
         Sequence<Byte>            Inbound;
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         void Release()
         {
@@ -74,16 +75,81 @@ inline namespace ZyBase
             {
                 FreeCredentialsHandle(AddressOf(Credentials));
             }
+            if (Trusted)
+            {
+                CertCloseStore(Trusted, 0);
+            }
             Begun   = false;
             Granted = false;
+            Trusted = nullptr;
 
             Inbound.Clear();
         }
 
-        Bool Verify()
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+        Bool Trust(ConstSpan<Byte> Authority)
         {
             static constexpr Text kClosing = "-----END CERTIFICATE-----";
 
+            if (Authority.IsEmpty())
+            {
+                return true;
+            }
+            if (Authority.GetSize() > kMaximum<DWORD>)
+            {
+                return false;
+            }
+
+            Trusted = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, 0, nullptr);
+
+            if (!Trusted)
+            {
+                return false;
+            }
+
+            Text Remaining(reinterpret_cast<ConstPtr<Char>>(Authority.GetData()), Authority.GetSize());
+            Bool Loaded = false;
+
+            while (!Remaining.IsEmpty())
+            {
+                const SInt End = StrFind(Remaining, kClosing);
+
+                if (End == -1)
+                {
+                    break;
+                }
+
+                const DWORD Length = static_cast<DWORD>(End + kClosing.GetSize());
+                Byte        Encoded[kMaxAuthority];
+                DWORD       Size   = sizeof(Encoded);
+
+                const BOOL Decoded = CryptStringToBinaryA(
+                    Remaining.GetData(), Length, CRYPT_STRING_BASE64HEADER, Encoded, AddressOf(Size), nullptr, nullptr);
+
+                if (!Decoded)
+                {
+                    return false;
+                }
+
+                Loaded = CertAddEncodedCertificateToStore(
+                    Trusted, X509_ASN_ENCODING, Encoded, Size, CERT_STORE_ADD_ALWAYS, nullptr) != FALSE;
+
+                if (!Loaded)
+                {
+                    return false;
+                }
+                Remaining = Remaining.Slice(Length);
+            }
+            return Loaded;
+        }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+        Bool Verify()
+        {
             PCCERT_CONTEXT Shown = nullptr;
 
             const SECURITY_STATUS Status = QueryContextAttributesW(
@@ -94,44 +160,6 @@ inline namespace ZyBase
                 return false;
             }
 
-            const HCERTSTORE Trusted = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, 0, nullptr);
-            const Text       Written(reinterpret_cast<ConstPtr<Char>>(Authority.GetData()), Authority.GetSize());
-
-            for (UInt Cursor = 0; Cursor < Written.GetSize();)
-            {
-                const Text Rest = Written.Slice(Cursor);
-                UInt       End  = 0;
-
-                while (End + kClosing.GetSize() <= Rest.GetSize() && Rest.Slice(End, kClosing.GetSize()) != kClosing)
-                {
-                    ++End;
-                }
-                if (End + kClosing.GetSize() > Rest.GetSize())
-                {
-                    break;
-                }
-                End += kClosing.GetSize();
-
-                Byte  Encoded[kMaxAuthority];
-                DWORD Size = sizeof(Encoded);
-
-                const BOOL Decoded = CryptStringToBinaryA(
-                    Rest.GetData(),
-                    static_cast<DWORD>(End),
-                    CRYPT_STRING_BASE64HEADER,
-                    Encoded,
-                    AddressOf(Size),
-                    nullptr,
-                    nullptr);
-
-                if (Decoded)
-                {
-                    CertAddEncodedCertificateToStore(
-                        Trusted, X509_ASN_ENCODING, Encoded, Size, CERT_STORE_ADD_ALWAYS, nullptr);
-                }
-                Cursor += End;
-            }
-
             CERT_CHAIN_ENGINE_CONFIG Rules { };
             Rules.cbSize         = sizeof(Rules);
             Rules.hExclusiveRoot = Trusted;
@@ -139,8 +167,8 @@ inline namespace ZyBase
             CERT_CHAIN_PARA Asked { };
             Asked.cbSize = sizeof(Asked);
 
-            HCERTCHAINENGINE     Engine  = nullptr;
-            PCCERT_CHAIN_CONTEXT Chain   = nullptr;
+            HCERTCHAINENGINE     Engine = nullptr;
+            PCCERT_CHAIN_CONTEXT Chain  = nullptr;
             Bool                 Passed = false;
 
             if (CertCreateCertificateChainEngine(AddressOf(Rules), AddressOf(Engine))
@@ -171,11 +199,13 @@ inline namespace ZyBase
             {
                 CertFreeCertificateChainEngine(Engine);
             }
-            CertCloseStore(Trusted, 0);
             CertFreeCertificateContext(Shown);
 
             return Passed;
         }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Bool Handshake(Ref<State> Stage, Ref<Sequence<Byte>> Reply)
         {
@@ -189,19 +219,16 @@ inline namespace ZyBase
                     { static_cast<ULONG>(Inbound.GetSize()), SECBUFFER_TOKEN, Inbound.GetData() },
                     { 0, SECBUFFER_EMPTY, nullptr },
                 };
-                SecBuffer Given[1] =
-                {
-                    { 0, SECBUFFER_TOKEN, nullptr },
-                };
+                SecBuffer     Given  = { 0, SECBUFFER_TOKEN, nullptr };
                 SecBufferDesc Input  = { SECBUFFER_VERSION, 2, Taken };
-                SecBufferDesc Output = { SECBUFFER_VERSION, 1, Given };
+                SecBufferDesc Output = { SECBUFFER_VERSION, 1, AddressOf(Given) };
                 DWORD         Agreed = 0;
 
                 const SECURITY_STATUS Status = InitializeSecurityContextW(
                     AddressOf(Credentials),
                     Begun ? AddressOf(Context) : nullptr,
                     Host.GetData(),
-                    kAsked | (Verified && Authority.IsEmpty() ? 0 : ISC_REQ_MANUAL_CRED_VALIDATION),
+                    Automatic ? kAsked : (kAsked | ISC_REQ_MANUAL_CRED_VALIDATION),
                     0,
                     0,
                     Begun ? AddressOf(Input) : nullptr,
@@ -211,11 +238,10 @@ inline namespace ZyBase
                     AddressOf(Agreed),
                     nullptr);
 
-                if (Given[0].pvBuffer != nullptr)
+                if (Given.pvBuffer)
                 {
-                    Reply.Append(ConstSpan<Byte>(static_cast<ConstPtr<Byte>>(Given[0].pvBuffer), Given[0].cbBuffer));
-
-                    FreeContextBuffer(Given[0].pvBuffer);
+                    Reply.Append(ConstSpan(static_cast<ConstPtr<Byte>>(Given.pvBuffer), Given.cbBuffer));
+                    FreeContextBuffer(Given.pvBuffer);
                 }
 
                 if (Status == SEC_E_INCOMPLETE_MESSAGE)
@@ -240,14 +266,20 @@ inline namespace ZyBase
 
                 if (Status == SEC_E_OK)
                 {
-                    // Schannel validates against the system's authorities only, so given ones are checked here.
-                    if (Verified && !Authority.IsEmpty() && !Verify())
+                    if (Trusted && !Verify())
                     {
                         Stage = State::Failed;
                         return false;
                     }
-                    QueryContextAttributesW(AddressOf(Context), SECPKG_ATTR_STREAM_SIZES, AddressOf(Sizes));
 
+                    const SECURITY_STATUS Result = QueryContextAttributesW(
+                        AddressOf(Context), SECPKG_ATTR_STREAM_SIZES, AddressOf(Sizes));
+
+                    if (Result != SEC_E_OK || Sizes.cbMaximumMessage == 0)
+                    {
+                        Stage = State::Failed;
+                        return false;
+                    }
                     Stage = State::Open;
                 }
                 else if (Inbound.IsEmpty())
@@ -257,6 +289,9 @@ inline namespace ZyBase
             }
             return true;
         }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Bool Decrypt(Ref<State> Stage, Ref<Sequence<Byte>> Plain, Ref<Sequence<Byte>> Reply)
         {
@@ -291,7 +326,7 @@ inline namespace ZyBase
                 {
                     if (Part.BufferType == SECBUFFER_DATA)
                     {
-                        Plain.Append(ConstSpan<Byte>(static_cast<ConstPtr<Byte>>(Part.pvBuffer), Part.cbBuffer));
+                        Plain.Append(ConstSpan(static_cast<ConstPtr<Byte>>(Part.pvBuffer), Part.cbBuffer));
                     }
                     else if (Part.BufferType == SECBUFFER_EXTRA)
                     {
@@ -320,16 +355,27 @@ inline namespace ZyBase
     Bool TLS::Begin(Text Host, Bool Verified, ConstSpan<Byte> Authority, Ref<Sequence<Byte>> Reply)
     {
         mBackend->Release();
-        mBackend->Host      = Unicode::Widen<Backend::kMaxHost>(Host);
-        mBackend->Verified  = Verified;
-        mBackend->Authority = Authority;
+        mState = State::Failed;
 
-        const Bool Automatic = Verified && Authority.GetSize() == 0;
+        mBackend->Host = Unicode::Widen<Backend::kMaxHost>(Host);
 
-        SCH_CREDENTIALS Wanted { };
-        Wanted.dwVersion = SCH_CREDENTIALS_VERSION;
-        Wanted.dwFlags   = SCH_USE_STRONG_CRYPTO | SCH_CRED_NO_DEFAULT_CREDS
-                         | (Automatic ? SCH_CRED_AUTO_CRED_VALIDATION : SCH_CRED_MANUAL_CRED_VALIDATION);
+        if (mBackend->Host.IsEmpty() || StrFind(Host, '\0') != -1)
+        {
+            return false;
+        }
+        if (Verified && !mBackend->Trust(Authority))
+        {
+            return false;
+        }
+
+        mBackend->Automatic = Verified && !mBackend->Trusted;
+
+        const DWORD Validation = mBackend->Automatic ? SCH_CRED_AUTO_CRED_VALIDATION : SCH_CRED_MANUAL_CRED_VALIDATION;
+
+        SCHANNEL_CRED Wanted { };
+        Wanted.dwVersion             = SCHANNEL_CRED_VERSION;
+        Wanted.grbitEnabledProtocols = SP_PROT_TLS1_2_CLIENT;
+        Wanted.dwFlags               = SCH_USE_STRONG_CRYPTO | SCH_CRED_NO_DEFAULT_CREDS | Validation;
 
         const SECURITY_STATUS Status = AcquireCredentialsHandleW(
             nullptr,
@@ -344,7 +390,6 @@ inline namespace ZyBase
 
         if (Status != SEC_E_OK)
         {
-            mState = State::Failed;
             return false;
         }
 
@@ -384,9 +429,9 @@ inline namespace ZyBase
 
         ConstRef<SecPkgContext_StreamSizes> Sizes = mBackend->Sizes;
 
-        while (Plain.GetSize() > 0)
+        while (!Plain.IsEmpty())
         {
-            const UInt Size  = (Plain.GetSize() < Sizes.cbMaximumMessage ? Plain.GetSize() : Sizes.cbMaximumMessage);
+            const UInt Size  = Min(Plain.GetSize(), Sizes.cbMaximumMessage);
             const UInt Start = Wire.GetSize();
 
             Wire.Advance(Sizes.cbHeader + Size + Sizes.cbTrailer);

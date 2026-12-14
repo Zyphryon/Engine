@@ -12,6 +12,7 @@
 
 #include "TLS.hpp"
 #include "Zyphryon.Base/Lexical/String.hpp"
+#include <openssl/err.h>
 #include <openssl/pem.h>
 #include <openssl/ssl.h>
 
@@ -35,54 +36,87 @@ inline namespace ZyBase
         /// The OpenSSL session, which owns both of its memory buffers.
         Ptr<SSL>     Session = nullptr;
 
-        /// The memory buffer received bytes are written to, which OpenSSL reads from.
-        Ptr<BIO>     Arrived = nullptr;
-
-        /// The memory buffer OpenSSL writes the bytes to send into.
-        Ptr<BIO>     Leaving = nullptr;
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         void Release()
         {
-            if (Session)
-            {
-                SSL_free(Session);
-            }
-            if (Rules)
-            {
-                SSL_CTX_free(Rules);
-            }
-            Rules   = nullptr;
+            SSL_free(Session);
+            SSL_CTX_free(Rules);
+
             Session = nullptr;
-            Arrived = nullptr;
-            Leaving = nullptr;
+            Rules   = nullptr;
         }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+        Bool Trust(ConstSpan<Byte> Authority)
+        {
+            if (Authority.IsEmpty())
+            {
+                return SSL_CTX_set_default_verify_paths(Rules) == 1;
+            }
+            if (Authority.GetSize() > kMaximum<SInt32>)
+            {
+                return false;
+            }
+
+            const Ptr<BIO> Written = BIO_new_mem_buf(Authority.GetData(), static_cast<SInt32>(Authority.GetSize()));
+
+            if (!Written)
+            {
+                return false;
+            }
+
+            const Ptr<X509_STORE> Trusted = SSL_CTX_get_cert_store(Rules);
+            Bool                  Loaded  = false;
+
+            while (const Ptr<X509> Certificate = PEM_read_bio_X509(Written, nullptr, nullptr, nullptr))
+            {
+                Loaded = X509_STORE_add_cert(Trusted, Certificate) == 1;
+                X509_free(Certificate);
+
+                if (!Loaded)
+                {
+                    break;
+                }
+            }
+            BIO_free(Written);
+            return Loaded;
+        }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         void Drain(Ref<Sequence<Byte>> Output)
         {
-            Byte Chunk[kChunk];
+            const Ptr<BIO> Leaving = SSL_get_wbio(Session);
+            Ptr<Char>      Data    = nullptr;
+            const SInt     Size    = BIO_get_mem_data(Leaving, AddressOf(Data));
 
-            for (int Size = BIO_read(Leaving, Chunk, kChunk); Size > 0; Size = BIO_read(Leaving, Chunk, kChunk))
+            if (Size > 0)
             {
-                Output.Append(ConstSpan<Byte>(Chunk, static_cast<UInt>(Size)));
+                Output.Append(ConstSpan(reinterpret_cast<ConstPtr<Byte>>(Data), static_cast<UInt>(Size)));
+                BIO_reset(Leaving);
             }
         }
 
-        Bool Handshake(Ref<State> Stage, Ref<Sequence<Byte>> Reply)
-        {
-            const int Result = SSL_do_handshake(Session);
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-            Drain(Reply);
+        State Handshake()
+        {
+            ERR_clear_error();
+            const SInt32 Result = SSL_do_handshake(Session);
 
             if (Result == 1)
             {
-                Stage = State::Open;
+                return State::Open;
             }
-            else if (SSL_get_error(Session, Result) != SSL_ERROR_WANT_READ)
-            {
-                Stage = State::Failed;
-                return false;
-            }
-            return true;
+
+            const SInt32 Reason = SSL_get_error(Session, Result);
+            return (Reason == SSL_ERROR_WANT_READ ? State::Handshaking : State::Failed);
         }
     };
 
@@ -92,61 +126,58 @@ inline namespace ZyBase
     Bool TLS::Begin(Text Host, Bool Verified, ConstSpan<Byte> Authority, Ref<Sequence<Byte>> Reply)
     {
         mBackend->Release();
+        mState = State::Failed;
+
+        if (Host.IsEmpty() || StrFind(Host, '\0') != -1)
+        {
+            return false;
+        }
+
         mBackend->Rules = SSL_CTX_new(TLS_client_method());
 
-        if (mBackend->Rules == nullptr)
+        if (!mBackend->Rules || SSL_CTX_set_min_proto_version(mBackend->Rules, TLS1_2_VERSION) != 1)
         {
-            mState = State::Failed;
             return false;
         }
-
-        SSL_CTX_set_min_proto_version(mBackend->Rules, TLS1_2_VERSION);
+        if (Verified && !mBackend->Trust(Authority))
+        {
+            return false;
+        }
         SSL_CTX_set_verify(mBackend->Rules, Verified ? SSL_VERIFY_PEER : SSL_VERIFY_NONE, nullptr);
 
-        if (Verified && Authority.GetSize() > 0)
-        {
-            const Ptr<BIO>        Written = BIO_new_mem_buf(Authority.GetData(), static_cast<int>(Authority.GetSize()));
-            const Ptr<X509_STORE> Trusted = SSL_CTX_get_cert_store(mBackend->Rules);
+        const Ptr<SSL> Session = SSL_new(mBackend->Rules);
 
-            for (Ptr<X509> Each = PEM_read_bio_X509(Written, nullptr, nullptr, nullptr); Each != nullptr;
-                 Each = PEM_read_bio_X509(Written, nullptr, nullptr, nullptr))
-            {
-                X509_STORE_add_cert(Trusted, Each);
-                X509_free(Each);
-            }
-            BIO_free(Written);
-        }
-        else if (Verified)
+        if (!Session)
         {
-            SSL_CTX_set_default_verify_paths(mBackend->Rules);
-        }
-
-        mBackend->Session = SSL_new(mBackend->Rules);
-        mBackend->Arrived = BIO_new(BIO_s_mem());
-        mBackend->Leaving = BIO_new(BIO_s_mem());
-
-        if (mBackend->Session == nullptr || mBackend->Arrived == nullptr || mBackend->Leaving == nullptr)
-        {
-            mState = State::Failed;
             return false;
         }
+        mBackend->Session = Session;
 
-        // The session owns both buffers from here on, and frees them with itself.
-        SSL_set_bio(mBackend->Session, mBackend->Arrived, mBackend->Leaving);
-        SSL_set_connect_state(mBackend->Session);
+        // The session owns each buffer as soon as it is attached.
+        SSL_set0_rbio(Session, BIO_new(BIO_s_mem()));
+        SSL_set0_wbio(Session, BIO_new(BIO_s_mem()));
+
+        if (!SSL_get_rbio(Session) || !SSL_get_wbio(Session))
+        {
+            return false;
+        }
 
         const Str Name(Host);
 
-        SSL_set_tlsext_host_name(mBackend->Session, Name.GetData());
-
-        if (Verified)
+        if (SSL_set_tlsext_host_name(Session, Name.GetData()) != 1)
         {
-            SSL_set1_host(mBackend->Session, Name.GetData());
+            return false;
+        }
+        if (Verified && SSL_set1_host(Session, Name.GetData()) != 1)
+        {
+            return false;
         }
 
-        mState = State::Handshaking;
+        SSL_set_connect_state(Session);
+        mState = mBackend->Handshake();
+        mBackend->Drain(Reply);
 
-        return mBackend->Handshake(mState, Reply);
+        return mState != State::Failed;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -158,26 +189,39 @@ inline namespace ZyBase
         {
             return false;
         }
-        BIO_write(mBackend->Arrived, Wire.GetData(), static_cast<int>(Wire.GetSize()));
 
-        if (mState == State::Handshaking && !mBackend->Handshake(mState, Reply))
+        if (!Wire.IsEmpty())
         {
-            return false;
+            const Ptr<BIO> Arrived = SSL_get_rbio(mBackend->Session);
+            UInt           Written = 0;
+            const SInt32   Result  = BIO_write_ex(Arrived, Wire.GetData(), Wire.GetSize(), AddressOf(Written));
+
+            if (!Result || Written != Wire.GetSize())
+            {
+                mState = State::Failed;
+                return false;
+            }
+        }
+
+        if (mState == State::Handshaking)
+        {
+            mState = mBackend->Handshake();
         }
 
         Byte Chunk[Backend::kChunk];
 
         while (mState == State::Open)
         {
-            const int Size = SSL_read(mBackend->Session, Chunk, Backend::kChunk);
+            ERR_clear_error();
+            const SInt32 Size = SSL_read(mBackend->Session, Chunk, Backend::kChunk);
 
             if (Size > 0)
             {
-                Plain.Append(ConstSpan<Byte>(Chunk, static_cast<UInt>(Size)));
+                Plain.Append(ConstSpan(Chunk, static_cast<UInt>(Size)));
                 continue;
             }
 
-            const int Reason = SSL_get_error(mBackend->Session, Size);
+            const SInt32 Reason = SSL_get_error(mBackend->Session, Size);
 
             if (Reason == SSL_ERROR_WANT_READ)
             {
@@ -200,11 +244,11 @@ inline namespace ZyBase
             return false;
         }
 
-        while (Plain.GetSize() > 0)
+        while (!Plain.IsEmpty())
         {
-            const UInt Size = (Plain.GetSize() < Backend::kChunk ? Plain.GetSize() : Backend::kChunk);
+            const UInt Size = Min(Plain.GetSize(), Backend::kChunk);
 
-            if (SSL_write(mBackend->Session, Plain.GetData(), static_cast<int>(Size)) <= 0)
+            if (SSL_write(mBackend->Session, Plain.GetData(), static_cast<SInt32>(Size)) <= 0)
             {
                 mState = State::Failed;
                 return false;
