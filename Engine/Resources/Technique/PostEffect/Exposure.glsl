@@ -53,13 +53,19 @@ const float kShare = 0.5;
 float Adapt()
 {
     ivec2 Size  = textureSize(t_Scene, 0);
+    vec2  Texel = 1.0 / vec2(Size);
     vec2  Total = vec2(0.0);
 
-    for (int Y = 0; Y < Size.y; ++Y)
+    for (int Y = 1; Y < Size.y; Y += 4)
     {
-        for (int X = 0; X < Size.x; ++X)
+        for (int X = 1; X < Size.x; X += 4)
         {
-            Total += texelFetch(t_Scene, ivec2(X, Y), 0).rg;
+            vec2 Uv = vec2(X, Y) * Texel;
+
+            Total += textureLodOffset(t_Scene, Uv, 0.0, ivec2(0, 0)).rg;
+            Total += textureLodOffset(t_Scene, Uv, 0.0, ivec2(2, 0)).rg;
+            Total += textureLodOffset(t_Scene, Uv, 0.0, ivec2(0, 2)).rg;
+            Total += textureLodOffset(t_Scene, Uv, 0.0, ivec2(2, 2)).rg;
         }
     }
 

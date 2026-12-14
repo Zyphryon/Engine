@@ -25,7 +25,7 @@ namespace ZyRender
     {
         // The image is read into a small grid of its own, which the adaptation averages whole.
         const UInt32 Meter = Blueprint.AddTarget({
-            .Format = ZyGraphic::TextureFormat::RG32Float,
+            .Format = ZyGraphic::TextureFormat::RG16Float,
             .Sizing = Target::Scale::Fixed,
             .Width  = kMeter,
             .Height = kMeter });

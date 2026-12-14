@@ -63,15 +63,21 @@ float Adapt()
     uint Height;
     t_Scene.GetDimensions(Width, Height);
 
+    const float2 Texel = 1.0 / float2(Width, Height);
     float2 Total = 0.0;
 
     [loop]
-    for (uint Y = 0; Y < Height; ++Y)
+    for (uint Y = 1; Y < Height; Y += 4)
     {
         [loop]
-        for (uint X = 0; X < Width; ++X)
+        for (uint X = 1; X < Width; X += 4)
         {
-            Total += t_Scene.Load(int3(X, Y, 0)).rg;
+            const float2 Uv = float2(X, Y) * Texel;
+
+            Total += t_Scene.SampleLevel(s_Scene, Uv, 0, int2(0, 0)).rg;
+            Total += t_Scene.SampleLevel(s_Scene, Uv, 0, int2(2, 0)).rg;
+            Total += t_Scene.SampleLevel(s_Scene, Uv, 0, int2(0, 2)).rg;
+            Total += t_Scene.SampleLevel(s_Scene, Uv, 0, int2(2, 2)).rg;
         }
     }
 
