@@ -122,10 +122,10 @@ struct ZyLobe
 };
 
 /// Builds the BRDF terms every light on a point shares.
-ZyLobe ZyPrepareLobe(float3 Normal, float3 Sight, float3 Diffuse, float3 Specular, float Roughness)
+ZyLobe ZyPrepareLobe(float NoV, float3 Diffuse, float3 Specular, float Roughness)
 {
     ZyLobe Result;
-    Result.NoV         = max(dot(Normal, Sight), ZY_EPSILON);
+    Result.NoV         = max(NoV, ZY_EPSILON);
 
     const float2 Split = ZySplit(Roughness, Result.NoV);
     Result.Alpha       = ZySquare(max(Roughness, ZY_ROUGHNESS_FLOOR));
@@ -138,6 +138,11 @@ ZyLobe ZyPrepareLobe(float3 Normal, float3 Sight, float3 Diffuse, float3 Specula
     // Put back the energy GGX's single bounce loses on rough surfaces, what a white metal's misses (1/E - 1).
     Result.Gain        = 1.0 + Specular * (1.0 / (Split.x + Split.y) - 1.0);
     return Result;
+}
+
+ZyLobe ZyPrepareLobe(float3 Normal, float3 Sight, float3 Diffuse, float3 Specular, float Roughness)
+{
+    return ZyPrepareLobe(dot(Normal, Sight), Diffuse, Specular, Roughness);
 }
 
 /// Light sent to the eye from a light of given angular radius, using a prepared lobe.

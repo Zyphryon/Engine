@@ -177,10 +177,10 @@ ZyParticle ZyParticleAt(ZyEmitter Emitter, uint Slot)
     float Start  = Emitter.Sway.z * (Jitter * 2.0 - 1.0);
     float Rate   = Emitter.Sway.w * (fract(Pick) * 2.0 - 1.0);
 
-    uint Columns = max(Emitter.Grid.x, 1u);
-    uint Cells   = Columns * max(Emitter.Grid.y, 1u);
-    uint Index   = (Emitter.Grid.z != 0u) ? min(uint(Elapsed * float(Cells)), Cells - 1u) : Variant % Cells;
-    vec2 Cell    = Emitter.Crop.zw / vec2(float(Columns), float(Cells / Columns));
+    uvec2 Grid  = max(Emitter.Grid.xy, 1u);
+    uint  Cells = Grid.x * Grid.y;
+    uint  Index = (Emitter.Grid.z != 0u) ? min(uint(Elapsed * float(Cells)), Cells - 1u) : Variant % Cells;
+    vec2  Cell  = Emitter.Crop.zw / vec2(Grid);
 
     Result.Position = Position;
     Result.Velocity = Velocity + Emitter.Carry.xyz;
@@ -189,7 +189,7 @@ ZyParticle ZyParticleAt(ZyEmitter Emitter, uint Slot)
     Result.Size     = Grown * (1.0 + Emitter.Size.w * (Jitter * 2.0 - 1.0));
     Result.Turn     = radians(Start + Rate * Age);
     Result.Jitter   = Jitter;
-    Result.Crop     = vec4(Emitter.Crop.xy + vec2(float(Index % Columns), float(Index / Columns)) * Cell, Cell);
+    Result.Crop     = vec4(Emitter.Crop.xy + vec2(Index % Grid.x, Index / Grid.x) * Cell, Cell);
     Result.Color    = ZyParticleColor(Emitter, Elapsed);
     Result.Alive    = Lived > 0.0 && !(Landed && Emitter.Count.w == 1u);
     return Result;
