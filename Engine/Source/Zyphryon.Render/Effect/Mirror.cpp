@@ -56,7 +56,9 @@ namespace ZyRender
         }
         else
         {
-            mLayout.Toward = Vector4(Vector3::Normalize(Pole.GetXYZ()), 0.0f);
+            const Real32 Span = Pole.GetXYZ().GetLength();
+
+            mLayout.Toward = Vector4(Pole.GetXYZ() / Span, Span);
             mLayout.Eye    = Vector4::Zero();
         }
     }

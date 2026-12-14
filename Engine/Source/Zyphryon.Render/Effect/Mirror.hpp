@@ -86,7 +86,7 @@ namespace ZyRender
             /// The matrix that carries clip space back into the space the surfaces are searched in.
             Matrix4x4 Inverse = Matrix4x4::Identity();
 
-            /// The direction the view looks along, of unit length.
+            /// The unit view direction and the world length of one orthographic depth interval.
             Vector4   Toward  = Vector4::Zero();
 
             /// The point every line of sight leaves from, unused for an orthographic view.

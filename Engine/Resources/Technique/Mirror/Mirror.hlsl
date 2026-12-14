@@ -89,15 +89,22 @@ float4 main(fs_Input Input) : SV_Target0
 
 #if defined(MIRROR_PERSPECTIVE)
     const float3 Center = Locate(Screen, Along);
-    const float3 Ray    = reflect(normalize(Center - u_Eye.xyz), Normal);
+    const float3 Sight  = normalize(Center - u_Eye.xyz);
     const float3 Origin = mul(u_Camera, float4(Center, 1.0)).xyw;
 #else
-    const float3 Ray    = reflect(u_Toward.xyz, Normal);
+    const float3 Sight  = u_Toward.xyz;
     const float3 Origin = float3(Screen, 1.0);
 #endif
 
-    const float3 Travel = mul(u_Camera, float4(Ray, 0.0)).xyw;
-    const float  Slope  = dot(Ray, u_Toward.xyz);
+    const float3 Ray    = reflect(Sight, Normal);
+    const float4 Travel = mul(u_Camera, float4(Ray, 0.0));
+
+#if defined(MIRROR_PERSPECTIVE)
+    const float Slope = dot(Ray, u_Toward.xyz);
+#else
+    // A sheared projection measures depth along a different axis from the view direction.
+    const float Slope = Travel.z * u_Toward.w;
+#endif
 
     float Reached = 0.0;
     float Before  = 1.0;
@@ -106,7 +113,7 @@ float4 main(fs_Input Input) : SV_Target0
     for (int Step = 1; Step < kSteps; ++Step)
     {
         const float  Far  = kReach * ZySquare(float(Step) / float(kSteps));
-        const float3 Clip = Origin + Travel * Far;
+        const float3 Clip = Origin + Travel.xyw * Far;
 
         if (Clip.z <= 0.0 || any(abs(Clip.xy) > Clip.z))
         {
@@ -114,13 +121,22 @@ float4 main(fs_Input Input) : SV_Target0
         }
 
         const float2 Uv  = Clip.xy / Clip.z * float2(0.5, -0.5) + 0.5;
-        const float  Gap = Along + Slope * Far - t_Reach.SampleLevel(s_Glow, Uv, 0).r;
+        const float  Gap = Along + Slope * Far - t_Reach.SampleLevel(s_Reach, Uv, 0).r;
 
         if (Before <= 0.0 && Gap > 0.0 && Gap < (Far - Reached) * kThick)
         {
-            const float3 Cross = Origin + Travel * lerp(Reached, Far, Before / (Before - Gap));
-            const float2 Hit   = Cross.xy / Cross.z * float2(0.5, -0.5) + 0.5;
-            const float2 Last  = (Hit - 0.5) * u_Shift.zw + 0.5 + u_Shift.xy * float2(0.5, -0.5);
+            const float  Time  = lerp(Reached, Far, Before / (Before - Gap));
+            const float3 Cross = Origin + Travel.xyw * Time;
+
+            float2 Hit = Cross.xy / Cross.z * float2(0.5, -0.5) + 0.5;
+
+            // At a silhouette the interpolated point can fall back onto the background.
+            if (t_Reach.SampleLevel(s_Reach, Hit, 0).r > Along + Slope * Time + 0.05)
+            {
+                Hit = Uv;
+            }
+
+            const float2 Last = (Hit - 0.5) * u_Shift.zw + 0.5 + u_Shift.xy * float2(0.5, -0.5);
 
             if (any(Last != saturate(Last)))
             {
@@ -130,7 +146,7 @@ float4 main(fs_Input Input) : SV_Target0
             const float3 Faced = ZyDecodeNormalMap(t_Normal.SampleLevel(s_Normal, Hit, 0).rgb);
             const float2 Edge  = 0.5 - max(abs(Hit - 0.5), abs(Last - 0.5));
             const float  Share = saturate(min(Edge.x, Edge.y) / kEdge) * saturate((kReach - Far) / (kReach * kFade))
-                               * step(dot(Faced, Ray), 0.0);
+                               * saturate(1.0 - dot(Faced, Ray));
 
             return float4(t_Glow.SampleLevel(s_Glow, Last, 0).rgb * Share, Share);
         }
