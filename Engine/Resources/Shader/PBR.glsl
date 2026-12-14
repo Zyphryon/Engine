@@ -84,19 +84,10 @@ vec2 ZySplit(float Roughness, float NoV)
     float Rough = max(Roughness, ZY_ROUGHNESS_FLOOR);
     float Root  = sqrt(max(NoV, 0.05));
     vec4  Along = vec4(1.0, Root, Root * Root, Root * Root * Root);
-    vec4  Up    = vec4(1.0, Rough, Rough * Rough, Rough * Rough * Rough);
-    vec4  Scale = vec4(
-        dot(ZY_SCALE_0, Along),
-        dot(ZY_SCALE_1, Along),
-        dot(ZY_SCALE_2, Along),
-        dot(ZY_SCALE_3, Along));
-    vec4  Bias  = vec4(
-        dot(ZY_BIAS_0, Along),
-        dot(ZY_BIAS_1, Along),
-        dot(ZY_BIAS_2, Along),
-        dot(ZY_BIAS_3, Along));
+    vec4  Scale = ((ZY_SCALE_3 * Rough + ZY_SCALE_2) * Rough + ZY_SCALE_1) * Rough + ZY_SCALE_0;
+    vec4  Bias  = ((ZY_BIAS_3  * Rough + ZY_BIAS_2)  * Rough + ZY_BIAS_1)  * Rough + ZY_BIAS_0;
 
-    return max(vec2(dot(Up, Scale), dot(Up, Bias)), 0.0);
+    return max(vec2(dot(Along, Scale), dot(Along, Bias)), 0.0);
 }
 
 /// Holds the BRDF terms every light on a point shares, for one view.

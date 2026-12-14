@@ -84,19 +84,10 @@ float2 ZySplit(float Roughness, float NoV)
     const float  Rough = max(Roughness, ZY_ROUGHNESS_FLOOR);
     const float  Root  = sqrt(max(NoV, 0.05));
     const float4 Along = float4(1.0, Root, Root * Root, Root * Root * Root);
-    const float4 Up    = float4(1.0, Rough, Rough * Rough, Rough * Rough * Rough);
-    const float4 Scale = float4(
-        dot(ZY_SCALE_0, Along),
-        dot(ZY_SCALE_1, Along),
-        dot(ZY_SCALE_2, Along),
-        dot(ZY_SCALE_3, Along));
-    const float4 Bias  = float4(
-        dot(ZY_BIAS_0, Along),
-        dot(ZY_BIAS_1, Along),
-        dot(ZY_BIAS_2, Along),
-        dot(ZY_BIAS_3, Along));
+    const float4 Scale = ((ZY_SCALE_3 * Rough + ZY_SCALE_2) * Rough + ZY_SCALE_1) * Rough + ZY_SCALE_0;
+    const float4 Bias  = ((ZY_BIAS_3  * Rough + ZY_BIAS_2)  * Rough + ZY_BIAS_1)  * Rough + ZY_BIAS_0;
 
-    return max(float2(dot(Up, Scale), dot(Up, Bias)), 0.0);
+    return max(float2(dot(Along, Scale), dot(Along, Bias)), 0.0);
 }
 
 /// Holds the BRDF terms every light on a point shares, for one view.
