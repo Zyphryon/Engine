@@ -83,7 +83,7 @@ namespace ZyRender
         /// \brief Represents the per-pass data the bloom technique consumes.
         struct GpuBloomLayout final
         {
-            /// The threshold and the knee, then a texel of the level read across in `Z` and up in `W`.
+            /// The brightness threshold and the width of its knee in the first two channels.
             Vector4 Filter;
         };
 
@@ -102,10 +102,9 @@ namespace ZyRender
 
             /// \brief Constructs a step of the bloom.
             ///
-            /// \param Host   The service host the technique is loaded through.
-            /// \param Source The slot of the level the step reads, whose size sets the step between taps.
-            /// \param Sweep  The step of the bloom the pass takes.
-            Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Sweep);
+            /// \param Host  The service host the technique is loaded through.
+            /// \param Sweep The step of the bloom the pass takes.
+            Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Sweep);
 
             /// \brief Sets the brightness a pixel has to pass before it spills at all.
             ///
@@ -124,7 +123,6 @@ namespace ZyRender
             // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
             Retainer<ZyGraphic::Technique> mTechnique;
-            UInt32                         mSource;
             Sweep                          mSweep;
             Real32                         mThreshold;
         };

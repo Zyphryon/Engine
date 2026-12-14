@@ -43,7 +43,7 @@ namespace ZyRender
             const UInt32 Source = (Level == 0 ? Image : mDown[Level - 1]);
             const Sweep  Kind   = (Level == 0 ? Sweep::Sift : Sweep::Down);
 
-            Ref<Step> Down = Blueprint.AddPass<Step>(Level == 0 ? "Sift" : "Down", Host, Source, Kind);
+            Ref<Step> Down = Blueprint.AddPass<Step>(Level == 0 ? "Sift" : "Down", Host, Kind);
             Down.AddColor({ .Target = mDown[Level], .Load = ZyGraphic::Action::Discard });
             Down.AddInput({ .Name = "Scene"_Hash, .Target = Source });
             mSteps.Append(AddressOf(Down));
@@ -54,7 +54,7 @@ namespace ZyRender
         {
             const UInt32 Source = (Level + 2 < kLevels ? mUp[Level + 1] : mDown[Level + 1]);
 
-            Ref<Step> Up = Blueprint.AddPass<Step>("Up", Host, Source, Sweep::Up);
+            Ref<Step> Up = Blueprint.AddPass<Step>("Up", Host, Sweep::Up);
             Up.AddColor({ .Target = mUp[Level], .Load = ZyGraphic::Action::Discard });
             Up.AddInput({ .Name = "Scene"_Hash, .Target = Source       });
             Up.AddInput({ .Name = "Level"_Hash, .Target = mDown[Level] });
@@ -100,12 +100,11 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    PostEffectBloom::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Source, Sweep Sweep)
-        : mTechnique { Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique) },
-          mSource    { Source },
-          mSweep     { Sweep },
+    PostEffectBloom::Step::Step(Ref<ZyEngine::Subsystem::Host> Host, Sweep Sweep)
+        : mSweep     { Sweep },
           mThreshold { 1.0f }
     {
+        mTechnique = Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -115,11 +114,10 @@ namespace ZyRender
     {
         ZY_PROFILE_SCOPE("Render::PostEffectBloom::Run");
 
-        // Every step taps by a texel of the level it reads, whichever way the chain is being walked.
-        const Real32 Across = 1.0f / Graph.GetWidth(mSource);
-        const Real32 Up     = 1.0f / Graph.GetHeight(mSource);
-
-        Encoder.SetPass(GpuBloomLayout { .Filter = Vector4(mThreshold, kKnee, Across, Up) });
+        if (mSweep == Sweep::Sift)
+        {
+            Encoder.SetPass(GpuBloomLayout { .Filter = Vector4(mThreshold, kKnee, 0.0f, 0.0f) });
+        }
 
         Encoder::Binder Binder = Encoder.Begin(* mTechnique);
 

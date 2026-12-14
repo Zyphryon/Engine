@@ -9,11 +9,6 @@
 #include "Embedded://Shader/Vertex.glsl"
 #include "Embedded://Shader/Math.glsl"
 
-layout(std140, binding = 1) uniform cb_Pass
-{
-    vec4 u_Filter;
-};
-
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // Vertex Shader
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -45,22 +40,21 @@ in vec2 v_Texture;
 
 layout(location = 0) out vec4 out_Color;
 
-vec3 Tap(vec2 Uv, vec2 Offset)
-{
-    return textureLod(t_Scene, Uv + Offset * u_Filter.zw, 0.0).rgb;
-}
-
 #if defined(BLOOM_UP)
 
 // A three by three tent over the level below, one of its texels apart, which spreads it without a seam.
 vec3 Spread(vec2 Uv)
 {
-    vec3 Result = Tap(Uv, vec2(0.0, 0.0)) * 4.0;
+    vec3 Result = textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0,  0)).rgb * 4.0;
 
-    Result += (Tap(Uv, vec2(-1.0,  0.0)) + Tap(Uv, vec2(1.0, 0.0))
-            +  Tap(Uv, vec2( 0.0, -1.0)) + Tap(Uv, vec2(0.0, 1.0))) * 2.0;
-    Result += (Tap(Uv, vec2(-1.0, -1.0)) + Tap(Uv, vec2(1.0, -1.0))
-            +  Tap(Uv, vec2(-1.0,  1.0)) + Tap(Uv, vec2(1.0,  1.0)));
+    Result += (textureLodOffset(t_Scene, Uv, 0.0, ivec2(-1,  0)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 1,  0)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0, -1)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0,  1)).rgb) * 2.0;
+    Result += (textureLodOffset(t_Scene, Uv, 0.0, ivec2(-1, -1)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 1, -1)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2(-1,  1)).rgb
+             + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 1,  1)).rgb);
 
     return Result * (1.0 / 16.0);
 }
@@ -70,13 +64,19 @@ vec3 Spread(vec2 Uv)
 // Thirteen taps over the level above, weighted so a bright point lands in the half the same whichever way it moves.
 vec3 Halve(vec2 Uv)
 {
-    vec3 Middle  = Tap(Uv, vec2( 0.0,  0.0));
-    vec3 Inner   = Tap(Uv, vec2(-1.0, -1.0)) + Tap(Uv, vec2(1.0, -1.0))
-                 + Tap(Uv, vec2(-1.0,  1.0)) + Tap(Uv, vec2(1.0,  1.0));
-    vec3 Corners = Tap(Uv, vec2(-2.0, -2.0)) + Tap(Uv, vec2(2.0, -2.0))
-                 + Tap(Uv, vec2(-2.0,  2.0)) + Tap(Uv, vec2(2.0,  2.0));
-    vec3 Sides   = Tap(Uv, vec2( 0.0, -2.0)) + Tap(Uv, vec2(0.0,  2.0))
-                 + Tap(Uv, vec2(-2.0,  0.0)) + Tap(Uv, vec2(2.0,  0.0));
+    vec3 Middle  = textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0,  0)).rgb;
+    vec3 Inner   = textureLodOffset(t_Scene, Uv, 0.0, ivec2(-1, -1)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 1, -1)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2(-1,  1)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 1,  1)).rgb;
+    vec3 Corners = textureLodOffset(t_Scene, Uv, 0.0, ivec2(-2, -2)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 2, -2)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2(-2,  2)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 2,  2)).rgb;
+    vec3 Sides   = textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0, -2)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 0,  2)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2(-2,  0)).rgb
+                 + textureLodOffset(t_Scene, Uv, 0.0, ivec2( 2,  0)).rgb;
 
     return Middle * 0.125 + Inner * 0.125 + Corners * 0.03125 + Sides * 0.0625;
 }
@@ -84,6 +84,11 @@ vec3 Halve(vec2 Uv)
 #endif // BLOOM_UP
 
 #if defined(BLOOM_SIFT)
+
+layout(std140, binding = 1) uniform cb_Pass
+{
+    vec4 u_Filter;
+};
 
 // Keeps what clears the threshold, eased in over the knee.
 vec3 Extract(vec3 Scene)

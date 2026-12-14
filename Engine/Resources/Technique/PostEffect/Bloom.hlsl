@@ -9,11 +9,6 @@
 #include "Embedded://Shader/Vertex.hlsl"
 #include "Embedded://Shader/Math.hlsl"
 
-cbuffer cb_Pass : register(b1)
-{
-    float4 u_Filter;
-};
-
 struct fs_Input
 {
     float4 Position : SV_POSITION;
@@ -52,22 +47,21 @@ SamplerState s_Scene : register(s0);
 Texture2D    t_Level : register(t1);
 SamplerState s_Level : register(s1);
 
-float3 Tap(float2 Uv, float2 Offset)
-{
-    return t_Scene.SampleLevel(s_Scene, Uv + Offset * u_Filter.zw, 0).rgb;
-}
-
 #if defined(BLOOM_UP)
 
 // A three by three tent over the level below, one of its texels apart, which spreads it without a seam.
 float3 Spread(float2 Uv)
 {
-    float3 Result = Tap(Uv, float2(0.0, 0.0)) * 4.0;
+    float3 Result = t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0,  0)).rgb * 4.0;
 
-    Result += (Tap(Uv, float2(-1.0,  0.0)) + Tap(Uv, float2(1.0, 0.0))
-            +  Tap(Uv, float2( 0.0, -1.0)) + Tap(Uv, float2(0.0, 1.0))) * 2.0;
-    Result += (Tap(Uv, float2(-1.0, -1.0)) + Tap(Uv, float2(1.0, -1.0))
-            +  Tap(Uv, float2(-1.0,  1.0)) + Tap(Uv, float2(1.0,  1.0)));
+    Result += (t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-1,  0)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 1,  0)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0, -1)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0,  1)).rgb) * 2.0;
+    Result += (t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-1, -1)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 1, -1)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-1,  1)).rgb
+             + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 1,  1)).rgb);
 
     return Result * (1.0 / 16.0);
 }
@@ -77,13 +71,19 @@ float3 Spread(float2 Uv)
 // Thirteen taps over the level above, weighted so a bright point lands in the half the same whichever way it moves.
 float3 Halve(float2 Uv)
 {
-    const float3 Middle  = Tap(Uv, float2( 0.0,  0.0));
-    const float3 Inner   = Tap(Uv, float2(-1.0, -1.0)) + Tap(Uv, float2(1.0, -1.0))
-                         + Tap(Uv, float2(-1.0,  1.0)) + Tap(Uv, float2(1.0,  1.0));
-    const float3 Corners = Tap(Uv, float2(-2.0, -2.0)) + Tap(Uv, float2(2.0, -2.0))
-                         + Tap(Uv, float2(-2.0,  2.0)) + Tap(Uv, float2(2.0,  2.0));
-    const float3 Sides   = Tap(Uv, float2( 0.0, -2.0)) + Tap(Uv, float2(0.0,  2.0))
-                         + Tap(Uv, float2(-2.0,  0.0)) + Tap(Uv, float2(2.0,  0.0));
+    const float3 Middle  = t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0,  0)).rgb;
+    const float3 Inner   = t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-1, -1)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 1, -1)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-1,  1)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 1,  1)).rgb;
+    const float3 Corners = t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-2, -2)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 2, -2)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-2,  2)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 2,  2)).rgb;
+    const float3 Sides   = t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0, -2)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 0,  2)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2(-2,  0)).rgb
+                         + t_Scene.SampleLevel(s_Scene, Uv, 0, int2( 2,  0)).rgb;
 
     return Middle * 0.125 + Inner * 0.125 + Corners * 0.03125 + Sides * 0.0625;
 }
@@ -91,6 +91,11 @@ float3 Halve(float2 Uv)
 #endif // BLOOM_UP
 
 #if defined(BLOOM_SIFT)
+
+cbuffer cb_Pass : register(b1)
+{
+    float4 u_Filter;
+};
 
 // Keeps what clears the threshold, eased in over the knee.
 float3 Extract(float3 Scene)
