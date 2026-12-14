@@ -27,13 +27,12 @@ namespace ZyRender
     {
     public:
 
-        /// \brief Constructs the search, declaring its target into the blueprint and the inputs it reads.
+        /// \brief Traces reflections into a half-size target holding weighted light in RGB and coverage in alpha.
         ///
-        /// \param Host      The service host the technique is loaded through.
-        /// \param Blueprint The blueprint the search declares its target into.
-        /// \param Reach     The slot of the half-size depth past the near plane per texel, 1e6 or more for none.
-        /// \param Normal    The slot of the full-size normals, encoded as a normal map is.
-        Mirror(Ref<ZyEngine::Subsystem::Host> Host, Ref<Blueprint> Blueprint, UInt32 Reach, UInt32 Normal);
+        /// \param Host   The service host the technique is loaded through.
+        /// \param Reach  The slot of the half-size depth past the near plane per texel, 1e6 or more for none.
+        /// \param Normal The slot of the full-size normals, encoded as a normal map is.
+        Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal);
 
         /// \brief Sets the view used to measure depth.
         ///
@@ -54,14 +53,6 @@ namespace ZyRender
         ///
         /// \param Image The slot of the last lit image, or \ref Pass::kNone to search nothing.
         void SetGlow(UInt32 Image);
-
-        /// \brief Gets the slot the search writes into.
-        ///
-        /// \return The slot, holding the light found times its share in `RGB` and the share in alpha, at half size.
-        ZY_INLINE UInt32 GetOutput() const
-        {
-            return mOutput;
-        }
 
         /// \copydoc Pass::Run
         void Run(Ref<Encoder> Encoder, ConstRef<Graph> Graph) override;
@@ -102,7 +93,6 @@ namespace ZyRender
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Retainer<ZyGraphic::Technique> mTechnique;
-        UInt32                         mOutput;
         GpuMirrorLayout                mLayout;
         Bool                           mPerspective;
     };

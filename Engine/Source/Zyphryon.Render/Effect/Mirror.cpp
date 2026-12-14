@@ -21,13 +21,11 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Mirror::Mirror(Ref<ZyEngine::Subsystem::Host> Host, Ref<Blueprint> Blueprint, UInt32 Reach, UInt32 Normal)
+    Mirror::Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal)
         : mPerspective { false }
     {
         mTechnique = Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique);
-        mOutput    = Blueprint.AddTarget(Target(ZyGraphic::TextureFormat::RGBA16Float, Target::Scale::Half));
 
-        AddColor({ .Target = mOutput, .Load = ZyGraphic::Action::Discard });
         AddInput({ .Name = "Reach"_Hash,  .Target = Reach  });
         AddInput({ .Name = "Normal"_Hash, .Target = Normal });
         AddInput({ .Name = "Glow"_Hash });
