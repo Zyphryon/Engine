@@ -1,0 +1,42 @@
+{
+  "Properties": {
+    "Depth": {
+      "Mask": false,
+      "Condition": "Always"
+    },
+    "Rasterizer": {
+      "Cull": "None"
+    },
+    "Layout": {
+      "Attributes": [],
+      "Primitive": "TriangleList"
+    }
+  },
+  "Signature": {
+    "Textures": [
+      { "Name": "Normal" },
+      { "Name": "Reach" },
+      { "Name": "Glow", "Fallback": [0, 0, 0, 0] }
+    ],
+    "Samplers": [
+      { "Name": "Normal", "Filter": "Point" },
+      { "Name": "Reach",  "Filter": "Point" },
+      { "Name": "Glow",   "Filter": "Linear" }
+    ]
+  },
+  "Features": [
+    { "Name": "Perspective", "Program": { "Defines": ["MIRROR_PERSPECTIVE"] } }
+  ],
+  "Program": {
+    "Shaders": {
+      "HLSL": [
+        { "Path": "Mirror.hlsl", "Stage": "Vertex"   },
+        { "Path": "Mirror.hlsl", "Stage": "Fragment" }
+      ],
+      "GLSL": [
+        { "Path": "Mirror.glsl", "Stage": "Vertex"   },
+        { "Path": "Mirror.glsl", "Stage": "Fragment" }
+      ]
+    }
+  }
+}

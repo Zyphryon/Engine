@@ -1,0 +1,144 @@
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+// Copyright (C) 2021-2026 by Agustin L. Alvarez. All rights reserved.
+//
+// This work is licensed under the terms of the MIT license.
+//
+// For a copy, see <https://opensource.org/licenses/MIT>.
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+#include "Embedded://Shader/Vertex.hlsl"
+#include "Embedded://Shader/Packing.hlsl"
+#include "Embedded://Shader/Occlusion.hlsl"
+
+cbuffer cb_Pass : register(b1)
+{
+    float4x4 u_Camera;
+    float4x4 u_Inverse;
+    float4   u_Toward;
+    float4   u_Eye;
+    float4   u_Shift;
+};
+
+struct fs_Input
+{
+    float4 Position : SV_POSITION;
+    float2 Texture  : TEXCOORD0;
+};
+
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+// Vertex Shader
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+#ifdef VERTEX_SHADER
+
+fs_Input main(uint VertexID : SV_VertexID)
+{
+    const float4 Screen = ZyEmitScreen(VertexID);
+
+    fs_Input Result;
+
+    Result.Position = float4(Screen.xy, 0.0, 1.0);
+    Result.Texture  = Screen.zw;
+
+    return Result;
+}
+
+#endif // VERTEX_SHADER
+
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+// Fragment Shader
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+#ifdef FRAGMENT_SHADER
+
+Texture2D    t_Normal : register(t0);
+SamplerState s_Normal : register(s0);
+Texture2D    t_Reach  : register(t1);
+SamplerState s_Reach  : register(s1);
+Texture2D    t_Glow   : register(t2);
+SamplerState s_Glow   : register(s2);
+
+static const int   kSteps = 16;
+static const float kReach = 16.0;
+static const float kThick = 2.0;
+static const float kEdge  = 0.1;
+static const float kFade  = 0.25;
+
+#if defined(MIRROR_PERSPECTIVE)
+float3 Locate(float2 Clip, float Along)
+{
+    const float4 Near  = mul(u_Inverse, float4(Clip, 0.0, 1.0));
+    const float3 Start = Near.xyz / Near.w;
+    const float3 Sight = Start - u_Eye.xyz;
+
+    return Start + Sight * (Along / dot(Sight, u_Toward.xyz));
+}
+#endif
+
+float4 main(fs_Input Input) : SV_Target0
+{
+    const float Along = t_Reach.SampleLevel(s_Reach, Input.Texture, 0).r;
+
+    if (Along >= ZY_OCCLUSION_OPEN)
+    {
+        return 0.0;
+    }
+
+    const float2 Screen = (Input.Texture - 0.5) * float2(2.0, -2.0);
+    const float3 Normal = normalize(ZyDecodeNormalMap(t_Normal.SampleLevel(s_Normal, Input.Texture, 0).rgb));
+
+#if defined(MIRROR_PERSPECTIVE)
+    const float3 Center = Locate(Screen, Along);
+    const float3 Ray    = reflect(normalize(Center - u_Eye.xyz), Normal);
+    const float3 Origin = mul(u_Camera, float4(Center, 1.0)).xyw;
+#else
+    const float3 Ray    = reflect(u_Toward.xyz, Normal);
+    const float3 Origin = float3(Screen, 1.0);
+#endif
+
+    const float3 Travel = mul(u_Camera, float4(Ray, 0.0)).xyw;
+    const float  Slope  = dot(Ray, u_Toward.xyz);
+
+    float Reached = 0.0;
+    float Before  = 1.0;
+
+    [loop]
+    for (int Step = 1; Step < kSteps; ++Step)
+    {
+        const float  Far  = kReach * ZySquare(float(Step) / float(kSteps));
+        const float3 Clip = Origin + Travel * Far;
+
+        if (Clip.z <= 0.0 || any(abs(Clip.xy) > Clip.z))
+        {
+            break;
+        }
+
+        const float2 Uv  = Clip.xy / Clip.z * float2(0.5, -0.5) + 0.5;
+        const float  Gap = Along + Slope * Far - t_Reach.SampleLevel(s_Glow, Uv, 0).r;
+
+        if (Before <= 0.0 && Gap > 0.0 && Gap < (Far - Reached) * kThick)
+        {
+            const float3 Cross = Origin + Travel * lerp(Reached, Far, Before / (Before - Gap));
+            const float2 Hit   = Cross.xy / Cross.z * float2(0.5, -0.5) + 0.5;
+            const float2 Last  = (Hit - 0.5) * u_Shift.zw + 0.5 + u_Shift.xy * float2(0.5, -0.5);
+
+            if (any(Last != saturate(Last)))
+            {
+                break;
+            }
+
+            const float3 Faced = ZyDecodeNormalMap(t_Normal.SampleLevel(s_Normal, Hit, 0).rgb);
+            const float2 Edge  = 0.5 - max(abs(Hit - 0.5), abs(Last - 0.5));
+            const float  Share = saturate(min(Edge.x, Edge.y) / kEdge) * saturate((kReach - Far) / (kReach * kFade))
+                               * step(dot(Faced, Ray), 0.0);
+
+            return float4(t_Glow.SampleLevel(s_Glow, Last, 0).rgb * Share, Share);
+        }
+
+        Reached = Far;
+        Before  = Gap;
+    }
+    return 0.0;
+}
+
+#endif // FRAGMENT_SHADER
