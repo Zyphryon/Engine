@@ -44,13 +44,13 @@ namespace ZyAudio
         ///
         /// \param Handle   The pre-allocated playback handle.
         /// \param Category The submix category the voice is routed through.
-        /// \param Decoder  The decoder whose ownership transfers to the mixer.
-        /// \param Stride   The decoder's interleaved sample count per frame.
+        /// \param Decoder  The decoder whose ownership transfers to the mixer on success.
+        /// \param Stride   The number of samples per frame, from one to the capacity of \ref mDecode.
         /// \param Volume   The playback volume (0.0 = silent, 1.0 = full volume).
         /// \param Emitter  The spatial configuration of the source, or `nullptr` for a non-spatial playback.
         /// \param Position The source's world-space position, read by a spatial playback alone.
         /// \param Forward  The source's normalized forward axis, read by a spatial playback alone.
-        /// \return `true` if the command was enqueued, `false` if the queue was full.
+        /// \return `true` if enqueued, `false` if the stride is invalid or the queue is full.
         Bool Play(
             Object            Handle,
             Category          Category,
@@ -280,21 +280,27 @@ namespace ZyAudio
         /// \param Frames The number of frames to mix.
         void Mix(Ref<Voice> Voice, UInt32 Frames);
 
-        /// \brief Reads a voice's decoded PCM into planar scratch, handling looping (audio thread).
+        /// \brief Reads one block into the mixer's planar scratch buffers (audio thread).
         ///
         /// \param Voice  The voice to read from.
-        /// \param Left   Receives the left channel, or the whole image of a spatial or a mono voice.
-        /// \param Right  Receives the right channel, left untouched by a spatial or a mono voice.
-        /// \param Frames The number of frames to read.
-        /// \return The number of frames actually read, fewer than \p Frames once the stream ended.
-        UInt32 Read(Ref<Voice> Voice, Ptr<Real32> Left, Ptr<Real32> Right, UInt32 Frames);
+        /// \param Frames The number of frames to read, at most \ref kMixerBlock.
+        /// \return The number of frames read, fewer than \p Frames once the stream ended.
+        UInt32 Read(Ref<Voice> Voice, UInt32 Frames);
 
-        /// \brief Advances a voice past a block it contributes nothing to, so a silent voice still ends on time.
+        /// \brief Splits stereo frames in groups of four, folding spatial voices to mono.
+        ///
+        /// \param Frames  The number of stereo frames in \ref mDecode.
+        /// \param Spatial `true` to average the pair into the left buffer, `false` to keep both channels.
+        /// \return The number of frames processed, leaving up to three for \ref Read.
+        UInt32 Split(UInt32 Frames, Bool Spatial);
+
+        /// \brief Reads or skips frames across loop boundaries (audio thread).
         ///
         /// \param Voice  The voice to advance.
-        /// \param Frames The number of frames to advance past.
-        /// \return The number of frames actually advanced, fewer than \p Frames once the stream ended.
-        UInt32 Silence(Ref<Voice> Voice, UInt32 Frames);
+        /// \param Frames The number of frames to advance.
+        /// \param Output Receives interleaved samples, or \c nullptr to skip the frames of a silent voice.
+        /// \return The number of frames read or skipped.
+        UInt32 Advance(Ref<Voice> Voice, UInt32 Frames, Ptr<Real32> Output = nullptr);
 
         /// \brief Takes a looping voice back to the start of its stream once it ran out (audio thread).
         ///
@@ -334,10 +340,10 @@ namespace ZyAudio
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        ZY_ALIGN(16) Array<Real32, kMixerBlock>          mMasterLeft;
-        ZY_ALIGN(16) Array<Real32, kMixerBlock>          mMasterRight;
-        ZY_ALIGN(16) Array<Real32, kMixerBlock>          mScratchLeft;
-        ZY_ALIGN(16) Array<Real32, kMixerBlock>          mScratchRight;
-        Array<Real32, kMixerBlock * kMixerStride>        mDecode;
+        ZY_ALIGN(16) Array<Real32, kMixerBlock>                mMasterLeft;
+        ZY_ALIGN(16) Array<Real32, kMixerBlock>                mMasterRight;
+        ZY_ALIGN(16) Array<Real32, kMixerBlock>                mScratchLeft;
+        ZY_ALIGN(16) Array<Real32, kMixerBlock>                mScratchRight;
+        ZY_ALIGN(16) Array<Real32, kMixerBlock * kMixerStride> mDecode;
     };
 }

@@ -37,6 +37,18 @@ namespace ZyAudio
             return;
         }
 
+        if (Count == kMixerBlock && Start == End)
+        {
+            const Vector4 Gain(Start);
+
+            for (UInt32 Index = 0; Index < kMixerBlock; Index += 4)
+            {
+                const Vector4 Mixed = Vector4(Destination + Index) + Vector4(Source + Index) * Gain;
+                Mixed.Store(Destination + Index);
+            }
+            return;
+        }
+
         const Real32 Step       = (End - Start) / static_cast<Real32>(Count);
         const UInt32 Vectorized = Count & ~3u;
 
@@ -129,6 +141,11 @@ namespace ZyAudio
         Vector3           Position,
         Vector3           Forward)
     {
+        if (Stride == 0 || Stride > mDecode.GetSize())
+        {
+            return false;
+        }
+
         Command Command  = Make(Op::Play, Handle);
         Command.Category = Category;
         Command.Spatial  = (Emitter != nullptr);
@@ -383,7 +400,7 @@ namespace ZyAudio
 
         if (Max(TargetLeft, TargetRight) <= kSilent && Max(Voice.Gain.GetX(), Voice.Gain.GetY()) <= kSilent)
         {
-            const UInt32 Skipped = Silence(Voice, Frames);
+            const UInt32 Skipped = Advance(Voice, Frames);
 
             Voice.Gain = Vector2(TargetLeft, TargetRight);
 
@@ -395,7 +412,7 @@ namespace ZyAudio
             return;
         }
 
-        const UInt32 Produced = Read(Voice, mScratchLeft.GetData(), mScratchRight.GetData(), Frames);
+        const UInt32 Produced = Read(Voice, Frames);
 
         if (Produced > 0)
         {
@@ -435,61 +452,47 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 Mixer::Read(Ref<Voice> Voice, Ptr<Real32> Left, Ptr<Real32> Right, UInt32 Frames)
+    UInt32 Mixer::Read(Ref<Voice> Voice, UInt32 Frames)
     {
-        const UInt32 Capacity = (kMixerBlock * kMixerStride) / Voice.Stride;
+        const UInt32 Stride = Voice.Stride;
+
+        if (Stride == 1)
+        {
+            return Advance(Voice, Frames, mScratchLeft.GetData());
+        }
+
+        // Stereo fits in one block. Wider sources can take several passes through the decode buffer.
+        const UInt32 Capacity = static_cast<UInt32>(mDecode.GetSize()) / Stride;
 
         UInt32 Done = 0;
 
         while (Done < Frames)
         {
-            const UInt32 Request = Min(Frames - Done, Capacity) * Voice.Stride;
+            const UInt32 Request = Min(Frames - Done, Capacity);
+            const UInt32 Count   = Advance(Voice, Request, mDecode.GetData());
 
-            // A mono voice decodes straight into the left scratch, which is the one image both sides read.
-            const Ptr<Real32> Landing = (Voice.Stride == 1 ? Left + Done : mDecode.GetData());
+            UInt32 Frame = (Stride == 2 ? Split(Count, Voice.Spatial) : 0);
 
-            UInt32 Decoded = static_cast<UInt32>(Voice.Decoder->Read(Span(Landing, Request)));
-
-            // A stream that ran out is read again from its start when the voice loops, and ends the read otherwise.
-            if (Decoded == 0)
+            for (; Frame < Count; ++Frame)
             {
-                if (!Rewind(Voice))
-                {
-                    break;
-                }
+                const UInt32 Base = Frame * Stride;
 
-                Decoded = static_cast<UInt32>(Voice.Decoder->Read(Span(Landing, Request)));
-
-                if (Decoded == 0)
-                {
-                    break;
-                }
-            }
-
-            // Deinterleave a stereo source, folding a spatial voice to the one image its pan reads.
-            if (Voice.Stride != 1)
-            {
                 if (Voice.Spatial)
                 {
-                    for (UInt32 Frame = 0; Frame < Decoded; ++Frame)
-                    {
-                        const UInt32 Base = Frame * Voice.Stride;
-
-                        Left[Done + Frame] = 0.5f * (mDecode[Base] + mDecode[Base + 1]);
-                    }
+                    mScratchLeft[Done + Frame] = 0.5f * (mDecode[Base] + mDecode[Base + 1]);
                 }
                 else
                 {
-                    for (UInt32 Frame = 0; Frame < Decoded; ++Frame)
-                    {
-                        const UInt32 Base = Frame * Voice.Stride;
-
-                        Left[Done + Frame]  = mDecode[Base];
-                        Right[Done + Frame] = mDecode[Base + 1];
-                    }
+                    mScratchLeft[Done + Frame]  = mDecode[Base];
+                    mScratchRight[Done + Frame] = mDecode[Base + 1];
                 }
             }
-            Done += Decoded;
+            Done += Count;
+
+            if (Count < Request)
+            {
+                break;
+            }
         }
         return Done;
     }
@@ -497,29 +500,58 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 Mixer::Silence(Ref<Voice> Voice, UInt32 Frames)
+    UInt32 Mixer::Split(UInt32 Frames, Bool Spatial)
     {
-        UInt32 Done = 0;
+        const UInt32 Count = Frames & ~3u;
+
+        for (UInt32 Frame = 0; Frame < Count; Frame += 4)
+        {
+            const Vector4 First(mDecode.GetData() + Frame * 2);
+            const Vector4 Second(mDecode.GetData() + Frame * 2 + 4);
+            const Vector4 Left  = Vector4::Shuffle<0, 2, 0, 2>(First, Second);
+            const Vector4 Right = Vector4::Shuffle<1, 3, 1, 3>(First, Second);
+
+            if (Spatial)
+            {
+                ((Left + Right) * Vector4(0.5f)).Store(mScratchLeft.GetData() + Frame);
+            }
+            else
+            {
+                Left.Store(mScratchLeft.GetData() + Frame);
+                Right.Store(mScratchRight.GetData() + Frame);
+            }
+        }
+        return Count;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    UInt32 Mixer::Advance(Ref<Voice> Voice, UInt32 Frames, Ptr<Real32> Output)
+    {
+        const UInt32 Stride  = Voice.Stride;
+        UInt32       Done    = 0;
+        Bool         Rewound = false;
 
         while (Done < Frames)
         {
-            UInt32 Skipped = static_cast<UInt32>(Voice.Decoder->Skip(Frames - Done));
+            const UInt32 Left  = Frames - Done;
+            const UInt64 Count = Output
+                ? Voice.Decoder->Read(Span(Output + Done * Stride, Left * Stride))
+                : Voice.Decoder->Skip(Left);
 
-            if (Skipped == 0)
+            if (Count == 0)
             {
-                if (!Rewind(Voice))
+                // An empty stream can seek to its start without yielding a frame.
+                if (Rewound || !Rewind(Voice))
                 {
                     break;
                 }
-
-                Skipped = static_cast<UInt32>(Voice.Decoder->Skip(Frames - Done));
-
-                if (Skipped == 0)
-                {
-                    break;
-                }
+                Rewound = true;
+                continue;
             }
-            Done += Skipped;
+            Done   += static_cast<UInt32>(Count);
+            Rewound = false;
         }
         return Done;
     }
