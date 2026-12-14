@@ -74,7 +74,7 @@ vec3 Fetch(vec2 Pixel)
 
 vec3 Shine(vec2 Pixel)
 {
-    return textureLod(t_Glow, Pixel / vec2(textureSize(t_Reach, 0)), 0.0).rgb * u_Eye.w;
+    return textureLod(t_Glow, Pixel / vec2(textureSize(t_Reach, 0)), 0.0).rgb;
 }
 
 #define ZY_OCCLUSION_READ(Pixel) Fetch(Pixel)
@@ -116,7 +116,7 @@ void main()
         Center, Normal, Viewer, Pixel, Across, Down, u_Toward.w, ZyOcclusionNoise(gl_FragCoord.xy), Bent, Bounce);
 
     out_Occlusion = vec4(Bent * 0.5 + 0.5, Visible);
-    out_Bounce    = vec4(Bounce, u_Eye.w);
+    out_Bounce    = vec4(Bounce * u_Eye.w, u_Eye.w);
 }
 
 #endif // FRAGMENT_SHADER

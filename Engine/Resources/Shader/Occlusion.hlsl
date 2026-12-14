@@ -94,39 +94,40 @@ float ZyHorizonOcclusion(
         const float  Length    = length(Projected);
         const float  Facing    = saturate(dot(Projected, Viewer) / max(Length, 1e-6));
         const float  Lean      = sign(dot(Side, Projected)) * acos(Facing);
+        const float2 Limit     = float2(cos(Lean + ZY_HALF_PI), cos(Lean - ZY_HALF_PI));
 
-        float Highest0 = cos(Lean + ZY_HALF_PI);
-        float Highest1 = cos(Lean - ZY_HALF_PI);
+        float2 Highest = Limit;
 
         [unroll]
         for (int Step = 0; Step < ZY_OCCLUSION_STEPS; ++Step)
         {
-            const float  Along = ZySquare((float(Step) + Noise.y) / float(ZY_OCCLUSION_STEPS));
-            const float3 Near  = ZY_OCCLUSION_READ(Pixel + Reach * Along) - Center;
-            const float3 Far   = ZY_OCCLUSION_READ(Pixel - Reach * Along) - Center;
-            const float  Gap0  = length(Near);
-            const float  Gap1  = length(Far);
-
-            const float Weight0 = saturate((Radius - Gap0) / (Radius * ZY_OCCLUSION_FADE)) * step(ZY_OCCLUSION_NEAR, Gap0);
-            const float Weight1 = saturate((Radius - Gap1) / (Radius * ZY_OCCLUSION_FADE)) * step(ZY_OCCLUSION_NEAR, Gap1);
-
-            const float Lifted0 = lerp(cos(Lean + ZY_HALF_PI), dot(Near, Viewer) / max(Gap0, 1e-6), Weight0);
-            const float Lifted1 = lerp(cos(Lean - ZY_HALF_PI), dot(Far,  Viewer) / max(Gap1, 1e-6), Weight1);
+            const float  Along  = ZySquare((float(Step) + Noise.y) / float(ZY_OCCLUSION_STEPS));
+            const float2 First  = Pixel + Reach * Along;
+            const float2 Last   = Pixel - Reach * Along;
+            const float3 Near   = ZY_OCCLUSION_READ(First) - Center;
+            const float3 Far    = ZY_OCCLUSION_READ(Last) - Center;
+            const float2 Gap    = float2(length(Near), length(Far));
+            const float2 Weight = saturate((Radius - Gap) / (Radius * ZY_OCCLUSION_FADE))
+                                * step(ZY_OCCLUSION_NEAR, Gap);
+            const float2 Height = float2(dot(Near, Viewer), dot(Far, Viewer)) / max(Gap, 1e-6);
+            const float2 Lifted = lerp(Limit, Height, Weight);
 
 #ifdef ZY_OCCLUSION_GLOW
-            const float Rise0 = max(Lifted0 - Highest0, 0.0);
-            const float Rise1 = max(Lifted1 - Highest1, 0.0);
+            const float2 Rise = max(Lifted - Highest, 0.0);
 
-            Glow   += ZY_OCCLUSION_GLOW(Pixel + Reach * Along) * Rise0 + ZY_OCCLUSION_GLOW(Pixel - Reach * Along) * Rise1;
-            Closed += Rise0 + Rise1;
+            [branch]
+            if (Rise.x + Rise.y > 0.0)
+            {
+                Glow   += ZY_OCCLUSION_GLOW(First) * Rise.x + ZY_OCCLUSION_GLOW(Last) * Rise.y;
+                Closed += Rise.x + Rise.y;
+            }
 #endif
 
-            Highest0 = max(Highest0, Lifted0);
-            Highest1 = max(Highest1, Lifted1);
+            Highest = max(Highest, Lifted);
         }
 
-        const float Horizon0 = Lean + max(-acos(clamp(Highest1, -1.0, 1.0)) - Lean, -ZY_HALF_PI);
-        const float Horizon1 = Lean + min( acos(clamp(Highest0, -1.0, 1.0)) - Lean,  ZY_HALF_PI);
+        const float Horizon0 = Lean + max(-acos(clamp(Highest.y, -1.0, 1.0)) - Lean, -ZY_HALF_PI);
+        const float Horizon1 = Lean + min( acos(clamp(Highest.x, -1.0, 1.0)) - Lean,  ZY_HALF_PI);
         const float Arc0     = (Facing + 2.0 * Horizon0 * sin(Lean) - cos(2.0 * Horizon0 - Lean)) * 0.25;
         const float Arc1     = (Facing + 2.0 * Horizon1 * sin(Lean) - cos(2.0 * Horizon1 - Lean)) * 0.25;
 

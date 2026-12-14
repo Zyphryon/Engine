@@ -92,7 +92,7 @@ float3 Shine(float2 Pixel)
     float2 Size;
     t_Reach.GetDimensions(Size.x, Size.y);
 
-    return t_Glow.SampleLevel(s_Glow, Pixel / Size, 0).rgb * u_Eye.w;
+    return t_Glow.SampleLevel(s_Glow, Pixel / Size, 0).rgb;
 }
 
 #define ZY_OCCLUSION_READ(Pixel) Fetch(Pixel)
@@ -138,7 +138,7 @@ fs_Output main(fs_Input Input)
         ZyOcclusionNoise(Input.Position.xy), Bent, Bounce);
 
     Result.Occlusion = float4(Bent * 0.5 + 0.5, Visible);
-    Result.Bounce    = float4(Bounce, u_Eye.w);
+    Result.Bounce    = float4(Bounce * u_Eye.w, u_Eye.w);
     return Result;
 }
 

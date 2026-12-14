@@ -82,49 +82,49 @@ float ZyHorizonOcclusion(
 
     for (int Slice = 0; Slice < ZY_OCCLUSION_SLICES; ++Slice)
     {
-        float  Turn   = (float(Slice) + Noise.x) * (ZY_PI / float(ZY_OCCLUSION_SLICES));
-        vec2 Way    = vec2(cos(Turn), sin(Turn));
-        vec3 Ground = Across * Way.x + Down * Way.y;
-        vec2 Reach  = Way * (Radius / max(length(Ground), 1e-6));
+        float Turn   = (float(Slice) + Noise.x) * (ZY_PI / float(ZY_OCCLUSION_SLICES));
+        vec2  Way    = vec2(cos(Turn), sin(Turn));
+        vec3  Ground = Across * Way.x + Down * Way.y;
+        vec2  Reach  = Way * (Radius / max(length(Ground), 1e-6));
 
-        vec3 Side      = normalize(Ground - Viewer * dot(Ground, Viewer));
-        vec3 Axis      = normalize(cross(Side, Viewer));
-        vec3 Projected = Normal - Axis * dot(Normal, Axis);
-        float  Length    = length(Projected);
-        float  Facing    = ZySaturate(dot(Projected, Viewer) / max(Length, 1e-6));
-        float  Lean      = sign(dot(Side, Projected)) * acos(Facing);
+        vec3  Side      = normalize(Ground - Viewer * dot(Ground, Viewer));
+        vec3  Axis      = normalize(cross(Side, Viewer));
+        vec3  Projected = Normal - Axis * dot(Normal, Axis);
+        float Length    = length(Projected);
+        float Facing    = ZySaturate(dot(Projected, Viewer) / max(Length, 1e-6));
+        float Lean      = sign(dot(Side, Projected)) * acos(Facing);
+        vec2  Limit     = vec2(cos(Lean + ZY_HALF_PI), cos(Lean - ZY_HALF_PI));
 
-        float Highest0 = cos(Lean + ZY_HALF_PI);
-        float Highest1 = cos(Lean - ZY_HALF_PI);
+        vec2 Highest = Limit;
 
-            for (int Step = 0; Step < ZY_OCCLUSION_STEPS; ++Step)
+        for (int Step = 0; Step < ZY_OCCLUSION_STEPS; ++Step)
         {
-            float  Along = ZySquare((float(Step) + Noise.y) / float(ZY_OCCLUSION_STEPS));
-            vec3 Near  = ZY_OCCLUSION_READ(Pixel + Reach * Along) - Center;
-            vec3 Far   = ZY_OCCLUSION_READ(Pixel - Reach * Along) - Center;
-            float  Gap0  = length(Near);
-            float  Gap1  = length(Far);
-
-            float Weight0 = ZySaturate((Radius - Gap0) / (Radius * ZY_OCCLUSION_FADE)) * step(ZY_OCCLUSION_NEAR, Gap0);
-            float Weight1 = ZySaturate((Radius - Gap1) / (Radius * ZY_OCCLUSION_FADE)) * step(ZY_OCCLUSION_NEAR, Gap1);
-
-            float Lifted0 = mix(cos(Lean + ZY_HALF_PI), dot(Near, Viewer) / max(Gap0, 1e-6), Weight0);
-            float Lifted1 = mix(cos(Lean - ZY_HALF_PI), dot(Far,  Viewer) / max(Gap1, 1e-6), Weight1);
+            float Along  = ZySquare((float(Step) + Noise.y) / float(ZY_OCCLUSION_STEPS));
+            vec2  First  = Pixel + Reach * Along;
+            vec2  Last   = Pixel - Reach * Along;
+            vec3  Near   = ZY_OCCLUSION_READ(First) - Center;
+            vec3  Far    = ZY_OCCLUSION_READ(Last) - Center;
+            vec2  Gap    = vec2(length(Near), length(Far));
+            vec2  Weight = clamp((Radius - Gap) / (Radius * ZY_OCCLUSION_FADE), 0.0, 1.0)
+                         * step(ZY_OCCLUSION_NEAR, Gap);
+            vec2  Height = vec2(dot(Near, Viewer), dot(Far, Viewer)) / max(Gap, 1e-6);
+            vec2  Lifted = mix(Limit, Height, Weight);
 
 #ifdef ZY_OCCLUSION_GLOW
-            float Rise0 = max(Lifted0 - Highest0, 0.0);
-            float Rise1 = max(Lifted1 - Highest1, 0.0);
+            vec2 Rise = max(Lifted - Highest, 0.0);
 
-            Glow   += ZY_OCCLUSION_GLOW(Pixel + Reach * Along) * Rise0 + ZY_OCCLUSION_GLOW(Pixel - Reach * Along) * Rise1;
-            Closed += Rise0 + Rise1;
+            if (Rise.x + Rise.y > 0.0)
+            {
+                Glow   += ZY_OCCLUSION_GLOW(First) * Rise.x + ZY_OCCLUSION_GLOW(Last) * Rise.y;
+                Closed += Rise.x + Rise.y;
+            }
 #endif
 
-            Highest0 = max(Highest0, Lifted0);
-            Highest1 = max(Highest1, Lifted1);
+            Highest = max(Highest, Lifted);
         }
 
-        float Horizon0 = Lean + max(-acos(clamp(Highest1, -1.0, 1.0)) - Lean, -ZY_HALF_PI);
-        float Horizon1 = Lean + min( acos(clamp(Highest0, -1.0, 1.0)) - Lean,  ZY_HALF_PI);
+        float Horizon0 = Lean + max(-acos(clamp(Highest.y, -1.0, 1.0)) - Lean, -ZY_HALF_PI);
+        float Horizon1 = Lean + min( acos(clamp(Highest.x, -1.0, 1.0)) - Lean,  ZY_HALF_PI);
         float Arc0     = (Facing + 2.0 * Horizon0 * sin(Lean) - cos(2.0 * Horizon0 - Lean)) * 0.25;
         float Arc1     = (Facing + 2.0 * Horizon1 * sin(Lean) - cos(2.0 * Horizon1 - Lean)) * 0.25;
 
