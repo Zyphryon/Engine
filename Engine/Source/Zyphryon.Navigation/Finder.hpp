@@ -40,7 +40,9 @@ namespace ZyNavigation
 
         /// \brief Constructs a finder that has run no search yet.
         ZY_INLINE Finder()
-            : mEpoch { 0 }
+            : mEpoch     { 0 },
+              mRoot      { Chart::kNowhere },
+              mRemaining { 0 }
         {
         }
 
@@ -61,6 +63,32 @@ namespace ZyNavigation
             Vector3         Into,
             Real32          Reach,
             UInt32          Limit,
+            Ref<Way>        Way);
+
+        /// \brief Starts a cost field for ways ending in the same polygon.
+        ///
+        /// \param Map    The chart whose polygon links and terrain costs determine the routes to the goal.
+        /// \param Anchor The tile whose corner is cell zero for the goal and every start traced to it.
+        /// \param Goal   The polygon containing \p Into after \ref Chart::Snap, or \ref Chart::kNowhere to clear the field.
+        /// \param Into   The point from which crossing costs are measured, in cells from the anchor after snapping.
+        /// \param Limit  The number of polygons the traces may expand in total, or zero to leave the field empty.
+        void Spread(ConstRef<Chart> Map, IntVector2 Anchor, UInt32 Goal, Vector2 Into, UInt32 Limit);
+
+        /// \brief Finds a way through the field started by \ref Spread, keeping the walker's own endpoint.
+        ///
+        /// \param Map    The chart passed to \ref Spread, with the same polygons, links and terrain costs.
+        /// \param Anchor The tile passed to \ref Spread, whose corner is cell zero for both points and the way.
+        /// \param From   The point to start from, in cells from the anchor with its height in height steps.
+        /// \param Into   The point to reach in the goal polygon, in cells from the anchor at the snapped height.
+        /// \param Reach  The farthest the start may lie off the floor and still be snapped onto it, in cells.
+        /// \param Way    The buffer to fill with the start, turns and endpoint in walking order, cleared on failure.
+        /// \return `true` when the field reaches the start, `false` when the start is off the floor or out of reach.
+        Bool Trace(
+            ConstRef<Chart> Map,
+            IntVector2      Anchor,
+            Vector3         From,
+            Vector3         Into,
+            Real32          Reach,
             Ref<Way>        Way);
 
         /// \brief Moves a point toward another across the floor, sliding along any wall in the way.
@@ -150,13 +178,22 @@ namespace ZyNavigation
         /// \param Map The chart to search.
         void Begin(ConstRef<Chart> Map);
 
+        /// \brief Opens the first polygon of a search at no cost.
+        ///
+        /// \param Map     The chart whose polygon indices are used to look up the search nodes.
+        /// \param Polygon The polygon to expand first, or \ref Chart::kNowhere for an empty search.
+        /// \param Entry   The point in the first polygon at which the cost is zero, in cells from the anchor.
+        void Begin(ConstRef<Chart> Map, UInt32 Polygon, Vector2 Entry);
+
         /// \brief Pulls the way taut through the sides it crosses, keeping only the corners it turns at.
         ///
+        /// \tparam Reverse The order of the sides, true when gathered from the goal back to the start.
         /// \param Map    The chart the way was found over.
         /// \param Anchor The tile the way is counted from, whose corner is cell zero.
         /// \param From   The start of the way, in cells with its height in height steps.
         /// \param Into   The end of the way, in cells with its height in height steps.
         /// \param Way    Receives the corners of the way.
+        template<Bool Reverse>
         void Pull(ConstRef<Chart> Map, IntVector2 Anchor, Vector3 From, Vector3 Into, Ref<Way> Way);
 
     private:
@@ -165,6 +202,8 @@ namespace ZyNavigation
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         UInt32           mEpoch;
+        UInt32           mRoot;
+        UInt32           mRemaining;
         Sequence<Node>   mNodes;
         Heap<Candidate>  mFrontier;
         Sequence<Side>   mSides;

@@ -141,8 +141,6 @@ namespace ZyNavigation
             UInt32           Limit,
             Ref<Finder::Way> Way) const;
 
-    private:
-
         /// \brief Takes a spot from world units to the cells and height steps the chart works in.
         ///
         /// \param Spot The spot in world units, whose height may be \ref Chart::kTopmost and is then kept.
@@ -154,6 +152,8 @@ namespace ZyNavigation
 
             return Vector3(Spot.GetX() / mScale.Cell, Height, Spot.GetZ() / mScale.Cell);
         }
+
+    private:
 
         /// \brief Takes a spot from the cells and height steps the chart works in to world units.
         ///

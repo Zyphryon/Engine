@@ -48,9 +48,7 @@ namespace ZyNavigation
             return Outcome::Reached;
         }
 
-        Begin(Map);
-
-        mFrontier.Clear();
+        Begin(Map, Start, From.GetXZ());
 
         // The search runs on the ground, and the way gets its heights once it is pulled taut.
         const Vector2 Aim = Into.GetXZ();
@@ -58,15 +56,6 @@ namespace ZyNavigation
         // The estimate assumes the cheapest ground, so it never tops the real cost.
         const Real32 Guess = Map.GetCheapest() * kGuess;
         const Real32 Final = Map.GetCost(Goal);
-
-        Ref<Node> First = mNodes[Map.GetIndex(Start)];
-        First.Cost   = 0.0f;
-        First.Entry  = From.GetXZ();
-        First.Closed = false;
-        First.Epoch  = mEpoch;
-
-        // The start is alone in the frontier, so its rank does not matter.
-        mFrontier.Push(0.0f, Start);
 
         // Keep the expanded polygon nearest the goal, to walk toward a goal that is cut off or past the limit.
         UInt32 Nearest = Start;
@@ -173,8 +162,116 @@ namespace ZyNavigation
             mSides.Append(Each.Left, Each.Right, At);
         }
 
-        Pull(Map, Anchor, From, Into, Way);
+        Pull<true>(Map, Anchor, From, Into, Way);
         return Arrived ? Outcome::Reached : Outcome::Partial;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Finder::Spread(ConstRef<Chart> Map, IntVector2 Anchor, UInt32 Goal, Vector2 Into, UInt32 Limit)
+    {
+        Begin(Map, Goal, Into);
+
+        mRoot      = Goal;
+        mRemaining = Limit;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Finder::Trace(
+        ConstRef<Chart> Map,
+        IntVector2      Anchor,
+        Vector3         From,
+        Vector3         Into,
+        Real32          Reach,
+        Ref<Way>        Way)
+    {
+        Way.Clear();
+
+        if (mRoot == Chart::kNowhere)
+        {
+            return false;
+        }
+
+        const UInt32 Start = Map.Snap(Anchor, From, Reach);
+
+        if (Start == Chart::kNowhere)
+        {
+            return false;
+        }
+
+        ConstRef<Node> First = mNodes[Map.GetIndex(Start)];
+
+        // Leave the frontier ready for the next walker. Even the last polygon must offer its neighbours a way in.
+        while ((First.Epoch != mEpoch || !First.Closed) && mRemaining && !mFrontier.IsEmpty())
+        {
+            const UInt32 At   = mFrontier.Pop().Polygon;
+            Ref<Node>    Here = mNodes[Map.GetIndex(At)];
+
+            if (Here.Closed)
+            {
+                continue;
+            }
+            Here.Closed = true;
+            --mRemaining;
+
+            const Real32 Toll = Map.GetCost(At);
+
+            Map.Visit(Anchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
+            {
+                if (Next == Chart::kNowhere)
+                {
+                    return;
+                }
+
+                Ref<Node> There = mNodes[Map.GetIndex(Next)];
+
+                if (There.Epoch == mEpoch && There.Closed)
+                {
+                    return;
+                }
+
+                // The midpoint gives the field a crossing independent of any one walker's starting point.
+                const Vector2 Entry = (Left + Right) * 0.5f;
+                const Real32  Cost  = Here.Cost + Entry.GetDistance(Here.Entry) * Toll;
+
+                if (There.Epoch == mEpoch && There.Cost <= Cost)
+                {
+                    return;
+                }
+
+                There.Cost   = Cost;
+                There.Entry  = Entry;
+                There.Left   = Left;
+                There.Right  = Right;
+                There.Parent = At;
+                There.Closed = false;
+                There.Epoch  = mEpoch;
+
+                mFrontier.Push(Cost, Next);
+            });
+        }
+
+        if (First.Epoch != mEpoch || !First.Closed)
+        {
+            return false;
+        }
+
+        // Following the field already gives the walking order. Only the left and right ends change places.
+        mSides.Clear();
+
+        for (UInt32 At = Start; At != mRoot; At = mNodes[Map.GetIndex(At)].Parent)
+        {
+            ConstRef<Node> Each = mNodes[Map.GetIndex(At)];
+
+            mSides.Append(Each.Right, Each.Left, Each.Parent);
+        }
+        mSides.Append(Into.GetXZ(), Into.GetXZ());
+
+        Pull<false>(Map, Anchor, From, Into, Way);
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -288,6 +385,7 @@ namespace ZyNavigation
     void Finder::Begin(ConstRef<Chart> Map)
     {
         // A node is live only when it carries this search's stamp, so nothing is cleared between searches.
+        mRoot = Chart::kNowhere;
         mNodes.Expand(Map.GetCount());
 
         if (++mEpoch == 0)
@@ -303,9 +401,32 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Finder::Begin(ConstRef<Chart> Map, UInt32 Polygon, Vector2 Entry)
+    {
+        Begin(Map);
+        mFrontier.Clear();
+
+        if (Polygon == Chart::kNowhere)
+        {
+            return;
+        }
+
+        Ref<Node> Root = mNodes[Map.GetIndex(Polygon)];
+        Root.Cost   = 0.0f;
+        Root.Entry  = Entry;
+        Root.Parent = Chart::kNowhere;
+        Root.Closed = false;
+        Root.Epoch  = mEpoch;
+
+        mFrontier.Push(0.0f, Polygon);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    template<Bool Reverse>
     void Finder::Pull(ConstRef<Chart> Map, IntVector2 Anchor, Vector3 From, Vector3 Into, Ref<Way> Way)
     {
-        // The sides were gathered from the goal back, so they are read in reverse.
         const SInt32 Last = static_cast<SInt32>(mSides.GetSize()) - 1;
 
         Vector2 Apex    = From.GetXZ();
@@ -319,7 +440,7 @@ namespace ZyNavigation
 
         for (SInt32 Index = 0; Index <= Last; ++Index)
         {
-            ConstRef<Side> Each   = mSides[Last - Index];
+            ConstRef<Side> Each   = mSides[Reverse ? Last - Index : Index];
             Bool           Turned = false;
 
             // The right edge narrows while the new end stays inside the funnel, and turns a corner once past the left.
@@ -361,7 +482,9 @@ namespace ZyNavigation
             // A corner takes the height of the floor past its side, and the end is appended once after the loop.
             if (ApexAt < Last)
             {
-                Way.Append(Vector3::FromXZ(Apex, Map.GetHeight(Anchor, mSides[Last - ApexAt].Into, Apex)));
+                const UInt32 Polygon = mSides[Reverse ? Last - ApexAt : ApexAt].Into;
+
+                Way.Append(Vector3::FromXZ(Apex, Map.GetHeight(Anchor, Polygon, Apex)));
             }
 
             // Restart the funnel at the corner, from the side it lies on.
