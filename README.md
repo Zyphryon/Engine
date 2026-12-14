@@ -100,7 +100,7 @@ No graphics loader ships either: the OpenGL driver loads its own entry points at
     - Linux: `libasound2-dev`, `libx11-dev`, `libxrandr-dev` *(no GL development package needed)*
     - Web: Emscripten SDK
 - **Target platforms**
-    - Windows 10 version 1607 or later, Direct3D 11 or OpenGL
+    - Windows 10 version 1607 (build 14393) or later on x64, Direct3D 11 or OpenGL
     - Linux on X11, OpenGL
     - Web, WebGL 2
     - Headless, for dedicated servers
