@@ -60,6 +60,8 @@ vec3 Decode(vec3 Tone)
     return vec3(Tone.x + Tone.y - Tone.z, Tone.x + Tone.z, Tone.x - Tone.y - Tone.z);
 }
 
+#if !defined(TEMPORAL_STILL)
+
 // What was kept is read through a Catmull-Rom filter in five taps, so sliding it by part of a texel never softens it.
 vec3 ReadKept(vec2 Uv)
 {
@@ -88,6 +90,8 @@ vec3 ReadKept(vec2 Uv)
     return max(Sum.rgb / Sum.a, vec3(0.0));
 }
 
+#endif
+
 void main()
 {
     vec3 Now = Encode(textureLod(t_Scene, v_Texture, 0.0).rgb);
@@ -110,10 +114,16 @@ void main()
     vec3 Mean   = Sum / 9.0;
     vec3 Spread = sqrt(max(Square / 9.0 - Mean * Mean, vec3(0.0))) * kSpread;
 
+#if defined(TEMPORAL_STILL)
+    vec3 Last   = textureLod(t_Level, v_Texture, 0.0).rgb;
+    bool Inside = true;
+#else
     vec2 Uv     = (v_Texture - 0.5) * u_Texel.zw + 0.5 + u_Shift.xy * 0.5;
     bool Inside = all(greaterThanEqual(Uv, vec2(0.0))) && all(lessThanEqual(Uv, vec2(1.0)));
+    vec3 Last   = ReadKept(Uv);
+#endif
 
-    vec3 Away   = Encode(ReadKept(Uv)) - Mean;
+    vec3 Away   = Encode(Last) - Mean;
     vec3 Reach  = abs(Away) / max(Spread, vec3(1e-5));
     vec3 Kept   = Mean + Away / max(max(Reach.x, max(Reach.y, Reach.z)), 1.0);
 

@@ -74,7 +74,7 @@ vec3 ZyAntialiasFXAA(sampler2D Image, vec2 Uv, vec3 Middle, vec2 Texel, float Sh
 
         // A pixel unlike all its neighbours is a sliver thinner than itself, softened by how far it stands out.
         float Around   = (2.0 * (N + S + W + E) + NW + NE + SW + SE) / 12.0;
-        float Stands   = smoothstep(0.0, 1.0, clamp(abs(Around - M) / Range, 0.0, 1.0));
+        float Stands   = smoothstep(0.0, 1.0, abs(Around - M) / Range);
         float Subpixel = Stands * Stands * ZY_FXAA_SUBPIXEL;
 
         // The edge runs the way the image changes least.
@@ -101,7 +101,7 @@ vec3 ZyAntialiasFXAA(sampler2D Image, vec2 Uv, vec3 Middle, vec2 Texel, float Sh
         bool  DoneBack  = false;
         bool  DoneAhead = false;
 
-        for (int Index = 0; Index < ZY_FXAA_STEPS; ++Index)
+        for (int Index = 0; Index < ZY_FXAA_STEPS && !(DoneBack && DoneAhead); ++Index)
         {
             if (!DoneBack)
             {

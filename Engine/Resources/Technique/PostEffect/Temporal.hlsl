@@ -67,6 +67,8 @@ float3 Decode(float3 Tone)
     return float3(Tone.x + Tone.y - Tone.z, Tone.x + Tone.z, Tone.x - Tone.y - Tone.z);
 }
 
+#if !defined(TEMPORAL_STILL)
+
 // What was kept is read through a Catmull-Rom filter in five taps, so sliding it by part of a texel never softens it.
 float3 ReadKept(float2 Uv)
 {
@@ -95,6 +97,8 @@ float3 ReadKept(float2 Uv)
     return max(Sum.rgb / Sum.a, 0.0);
 }
 
+#endif
+
 float4 main(fs_Input Input) : SV_Target0
 {
     const float3 Now = Encode(t_Scene.SampleLevel(s_Scene, Input.Texture, 0).rgb);
@@ -118,10 +122,16 @@ float4 main(fs_Input Input) : SV_Target0
     const float3 Mean   = Sum / 9.0;
     const float3 Spread = sqrt(max(Square / 9.0 - Mean * Mean, 0.0)) * kSpread;
 
+#if defined(TEMPORAL_STILL)
+    const float3 Last   = t_Level.SampleLevel(s_Scene, Input.Texture, 0).rgb;
+    const bool   Inside = true;
+#else
     const float2 Uv     = (Input.Texture - 0.5) * u_Texel.zw + 0.5 + u_Shift.xy * float2(0.5, -0.5);
     const bool   Inside = all(Uv >= 0.0) && all(Uv <= 1.0);
+    const float3 Last   = ReadKept(Uv);
+#endif
 
-    const float3 Away   = Encode(ReadKept(Uv)) - Mean;
+    const float3 Away   = Encode(Last) - Mean;
     const float3 Reach  = abs(Away) / max(Spread, 1e-5);
     const float3 Kept   = Mean + Away / max(max(Reach.x, max(Reach.y, Reach.z)), 1.0);
 

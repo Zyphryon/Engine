@@ -74,7 +74,7 @@ float3 ZyAntialiasFXAA(Texture2D Image, SamplerState Linear, float2 Uv, float3 M
 
         // A pixel unlike all its neighbours is a sliver thinner than itself, softened by how far it stands out.
         const float Around   = (2.0 * (N + S + W + E) + NW + NE + SW + SE) / 12.0;
-        const float Stands   = smoothstep(0.0, 1.0, saturate(abs(Around - M) / Range));
+        const float Stands   = smoothstep(0.0, 1.0, abs(Around - M) / Range);
         const float Subpixel = Stands * Stands * ZY_FXAA_SUBPIXEL;
 
         // The edge runs the way the image changes least.
@@ -101,8 +101,8 @@ float3 ZyAntialiasFXAA(Texture2D Image, SamplerState Linear, float2 Uv, float3 M
         bool   DoneBack  = false;
         bool   DoneAhead = false;
 
-        [unroll]
-        for (int Index = 0; Index < ZY_FXAA_STEPS; ++Index)
+        [loop]
+        for (int Index = 0; Index < ZY_FXAA_STEPS && !(DoneBack && DoneAhead); ++Index)
         {
             if (!DoneBack)
             {

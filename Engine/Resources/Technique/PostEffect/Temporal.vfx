@@ -22,6 +22,12 @@
       { "Name": "Level", "Filter": "Linear" }
     ]
   },
+  "Features": [
+    { "Name": "Still", "Program": { "Defines": ["TEMPORAL_STILL"] } }
+  ],
+  "Preload": [
+    ["Still"]
+  ],
   "Program": {
     "Shaders": {
       "HLSL": [

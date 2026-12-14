@@ -110,6 +110,12 @@ namespace ZyRender
             .Texel = Vector4(1.0f / Wide, 1.0f / High, mScale.GetX(), mScale.GetY())
         });
 
-        Encoder.Begin(* mTechnique).DrawFullscreen();
+        Encoder::Binder Binder = Encoder.Begin(* mTechnique);
+
+        if (Drift < 1.0f / 512.0f)
+        {
+            Binder.SetVariant("Still");
+        }
+        Binder.DrawFullscreen();
     }
 }
