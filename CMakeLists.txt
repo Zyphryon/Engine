@@ -16,6 +16,12 @@ PROJECT(Zyphryon VERSION 1.0.0)
 
 IF    (PROJECT_IS_TOP_LEVEL)
 
+    IF    (MSVC)
+
+        SET(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime library")
+
+    ENDIF ()
+
     IF    (NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
 
         SET(CMAKE_BUILD_TYPE Debug CACHE STRING "Build configuration" FORCE)

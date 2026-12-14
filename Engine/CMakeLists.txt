@@ -115,6 +115,21 @@ IF    (NOT ZY_MODE_HEADLESS)
     SET(OPUS_INSTALL_PKG_CONFIG_MODULE   OFF CACHE BOOL "" FORCE)
     SET(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 
+    ## Opus selects its own runtime even when the application has already chosen one.
+    IF    (MSVC AND DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+
+        IF    (CMAKE_MSVC_RUNTIME_LIBRARY MATCHES "DLL")
+
+            SET(OPUS_STATIC_RUNTIME OFF CACHE BOOL "" FORCE)
+
+        ELSE  ()
+
+            SET(OPUS_STATIC_RUNTIME ON CACHE BOOL "" FORCE)
+
+        ENDIF ()
+
+    ENDIF ()
+
     FetchContent_Declare(External_Opus
             GIT_REPOSITORY https://github.com/xiph/opus
             GIT_SHALLOW    TRUE
