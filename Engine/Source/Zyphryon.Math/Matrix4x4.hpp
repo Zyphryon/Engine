@@ -108,6 +108,17 @@ inline namespace ZyMath
                 && mColumns[3].IsAlmostEqual(Other.mColumns[3]);
         }
 
+        /// \brief Compares the first three columns of two matrices exactly.
+        ///
+        /// \param Other The matrix to compare to.
+        /// \return `true` if all four components of each basis column match, `false` otherwise.
+        ZY_INLINE Bool IsBasisEqual(ConstRef<Matrix4x4> Other) const
+        {
+            return (mColumns[0] == Other.mColumns[0]).IsAllTrue()
+                && (mColumns[1] == Other.mColumns[1]).IsAllTrue()
+                && (mColumns[2] == Other.mColumns[2]).IsAllTrue();
+        }
+
         /// \brief Checks if the upper-left 3x3 sub-matrix is orthogonal.
         ///
         /// \return `true` if the basis vectors are mutually orthogonal and normalized, `false` otherwise.
