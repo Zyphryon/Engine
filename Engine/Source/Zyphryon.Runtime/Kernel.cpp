@@ -170,6 +170,7 @@ namespace ZyRuntime
             Input->OnWindowExit.AddMethod<& Kernel::OnWindowExit>(this);
             Input->OnWindowFocus.AddMethod<& Kernel::OnWindowFocus>(this);
             Input->OnWindowResize.AddMethod<& Kernel::OnWindowResize>(this);
+            Input->OnWindowDisplay.AddMethod<& Kernel::OnWindowDisplay>(this);
         }
 
 #endif
@@ -237,13 +238,10 @@ namespace ZyRuntime
             Config.ColorFormat = mStartup.GetGraphic().ColorFormat;
             Config.DepthFormat = mStartup.GetGraphic().DepthFormat;
 
+            // A surface the kernel picks starts without HDR, which the display check after startup turns on when the display has it.
             if (Config.ColorFormat == ZyGraphic::TextureFormat::Unspecified)
             {
-                const ConstPtr<ZyPlatform::Monitor> Monitor = Platform->GetDisplay().GetMonitor(Window);
-
-                Config.ColorFormat = (Monitor && Monitor->IsHDR())
-                    ? ZyGraphic::TextureFormat::RGBA16Float
-                    : ZyGraphic::TextureFormat::RGBA8UIntNorm_sRGB;
+                Config.ColorFormat = ZyGraphic::TextureFormat::RGBA8UIntNorm_sRGB;
             }
 
             if (!Graphic->Initialize(mStartup.GetGraphic().Driver, Window.GetHandle(), Config))
@@ -271,6 +269,9 @@ namespace ZyRuntime
         if (Shown)
         {
             Platform->GetWindow().SetVisible(mAlive && mStartup.GetWindow().Visible);
+
+            // The display the window starts on is followed as any later one is.
+            OnWindowDisplay();
         }
 
 #endif
@@ -382,7 +383,7 @@ namespace ZyRuntime
     {
         if (ConstRetainer<ZyGraphic::Service> Graphic = GetService<ZyGraphic::Service>())
         {
-            Graphic->Reset(Width, Height, Graphic->IsTearless());
+            Graphic->Resize(Width, Height);
         }
         return false;
     }
@@ -405,6 +406,37 @@ namespace ZyRuntime
                 Audio->Suspend();
             }
         }
+        return false;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Kernel::OnWindowDisplay()
+    {
+        ConstRetainer<ZyPlatform::Service> Platform = GetService<ZyPlatform::Service>();
+        ConstRetainer<ZyGraphic::Service>  Graphic  = GetService<ZyGraphic::Service>();
+
+        // A format the application chose is its own, so the kernel follows the display only with one it picks.
+        if (!Platform || !Graphic || mStartup.GetGraphic().ColorFormat != ZyGraphic::TextureFormat::Unspecified)
+        {
+            return false;
+        }
+
+        ConstRef<ZyPlatform::Window>        Window  = Platform->GetWindow();
+        const ConstPtr<ZyPlatform::Monitor> Monitor = Platform->GetDisplay().GetMonitor(Window);
+
+        // A driver that cannot show HDR shows every display as one without it.
+        const Bool   Capable = Graphic->GetDescription().Capabilities.SupportsDisplayHDR;
+        const Real32 White   = (Monitor && Capable) ? Monitor->GetWhite() : 0.0f;
+
+        const ZyGraphic::TextureFormat Format = (White > 0.0f)
+            ? ZyGraphic::TextureFormat::RGBA16Float
+            : ZyGraphic::TextureFormat::RGBA8UIntNorm_sRGB;
+
+        Graphic->SetFormat(Format);
+
+        OnDisplay(White);
         return false;
     }
 

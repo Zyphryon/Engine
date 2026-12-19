@@ -46,11 +46,16 @@ namespace ZyRender
         const Real32 TexelY = 1.0f / Graph.GetHeight(mSource);
         const Real32 Steps  = Max(mGrade.Posterize - 1.0f, 0.0f);
 
+        // On an HDR display the curve reaches the peak instead of white, so the exposure shrinks by the headroom.
+        const Bool   Bright = (GetColor().Target == kNone && mRange.White > 0.0f);
+        const Real32 Room   = Bright ? mRange.Peak / mRange.White : 1.0f;
+        const Real32 Scale  = Bright ? mRange.Peak / static_cast<Real32>(ZyGraphic::kNits) : 1.0f;
+
         Encoder.SetPass(GpuFinalLayout {
-            .Grading = Vector4(mExposure.Level, mGrade.Saturation, 2.0f * mLens.Vignette, mLens.Grain),
+            .Grading = Vector4(mExposure.Level / Room, mGrade.Saturation, 2.0f * mLens.Vignette, mLens.Grain),
             .Finish  = Vector4(Plain ? -1.0f : static_cast<Real32>(mFrame), mHalo, Steps, 0.0f),
             .Lens    = Vector4(TexelX, TexelY, 2.0f * mLens.Aberration * TexelX, 2.0f * mLens.Aberration * TexelY),
-            .Output  = Vector4(GetColor().Target == kNone ? 1.0f : 0.0f, mGrade.Blend, 0.0f, 0.0f)
+            .Output  = Vector4(GetColor().Target == kNone ? 1.0f : 0.0f, mGrade.Blend, Scale, 0.0f)
         });
 
         Encoder::Binder Binder = Encoder.Begin(* mTechnique);

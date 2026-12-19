@@ -111,6 +111,16 @@ namespace ZyRender
             Real32            Blend      = 1.0f;
         };
 
+        /// \brief Represents the brightness an HDR display shows the image at.
+        struct Range final
+        {
+            /// The brightness white is shown at in nits, or zero when the display is not in HDR.
+            Real32 White = 0.0f;
+
+            /// The brightness the curve rolls highlights off toward in nits, at least the white.
+            Real32 Peak  = 1000.0f;
+        };
+
         /// \brief Represents what the glass the image is seen through leaves on it.
         struct Lens final
         {
@@ -190,7 +200,7 @@ namespace ZyRender
             /// The texel of the source across and up, then the aberration across the image in texels.
             Vector4 Lens;
 
-            /// Above zero in `X` when the pass writes to the display the web encodes for, the graded share in `Y`.
+            /// Above zero in `X` when the pass writes to the display the web encodes for, the graded share in `Y`, the peak in `Z`.
             Vector4 Output;
         };
 
@@ -208,6 +218,16 @@ namespace ZyRender
         ZY_INLINE void SetGrade(ConstRef<Grade> Grade)
         {
             mGrade = Grade;
+        }
+
+        /// \brief Sets the brightness an HDR display shows the image at.
+        ///
+        /// \param Range The range to show the image in, whose zero white leaves the image as for any other display.
+        ZY_INLINE void SetRange(ConstRef<Range> Range)
+        {
+            ZY_ASSERT(Range.Peak >= Range.White, "The peak is at least the white");
+
+            mRange = Range;
         }
 
         /// \brief Sets what the glass the image is seen through leaves on it.
@@ -253,6 +273,7 @@ namespace ZyRender
         Antialias                      mAntialias;
         Exposure                       mExposure;
         Grade                          mGrade;
+        Range                          mRange;
         Lens                           mLens;
         Real32                         mHalo;
         UInt32                         mFrame;

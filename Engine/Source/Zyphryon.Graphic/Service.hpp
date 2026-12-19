@@ -50,19 +50,36 @@ namespace ZyGraphic
         /// \return `true` if initialization succeeded, `false` otherwise.
         Bool Initialize(Text Name, Ptr<void> Output, ConstRef<Configuration> Config);
 
-        /// \brief Resets the rendering surface to the specified resolution.
+        /// \brief Resizes the rendering surface.
         ///
-        /// \param Width    The new width of the rendering surface in pixels.
-        /// \param Height   The new height of the rendering surface in pixels.
+        /// \param Width  The width of the rendering surface in pixels.
+        /// \param Height The height of the rendering surface in pixels.
+        void Resize(UInt32 Width, UInt32 Height);
+
+        /// \brief Sets whether presentation waits for the vertical blank.
+        ///
         /// \param Tearless `true` to wait for the vertical blank, `false` to present as soon as a frame is ready.
-        void Reset(UInt16 Width, UInt16 Height, Bool Tearless);
+        void SetTearless(Bool Tearless);
 
         /// \brief Checks whether presentation waits for the vertical blank.
         ///
         /// \return `true` if a finished frame waits for the vertical blank, `false` otherwise.
         ZY_INLINE Bool IsTearless() const
         {
-            return mSnapshot.Tearless;
+            return mConfiguration.Tearless;
+        }
+
+        /// \brief Sets the color format the display pass renders into.
+        ///
+        /// \param Format The color format to set.
+        void SetFormat(TextureFormat Format);
+
+        /// \brief Gets the color format the display pass renders into.
+        ///
+        /// \return The color format of the rendering surface.
+        ZY_INLINE TextureFormat GetFormat() const
+        {
+            return mConfiguration.ColorFormat;
         }
 
         /// \brief Gets the current description of the graphics service, including backend, adapter, and capabilities.
@@ -354,9 +371,6 @@ namespace ZyGraphic
         /// \brief Holds a mirror of the driver state the producer side must answer for without reaching the GPU thread.
         struct Snapshot final
         {
-            /// `true` when presentation waits for the vertical blank.
-            Bool                  Tearless = false;
-
             /// The sampler resource interned for each distinct descriptor, keyed by its hash.
             Table<UInt64, Object> Samplers;
         };
@@ -548,6 +562,7 @@ namespace ZyGraphic
         UInt8                            mProducer;
         UInt8                            mConsumer;
         Array<InFlightFrame, kMaxFrames> mFrames;
+        Configuration                    mConfiguration;
         Snapshot                         mSnapshot;
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

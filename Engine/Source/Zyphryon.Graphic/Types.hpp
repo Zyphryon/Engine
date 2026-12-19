@@ -27,6 +27,9 @@ namespace ZyGraphic
         /// \brief The identifier of the default display used for rendering.
         kDisplay        = 0x0000,
 
+        /// \brief The brightness in nits an HDR display shows a value of one at, the white of scRGB.
+        kNits           = 0x0050,
+
         /// \brief The maximum number of color attachments in a render pass.
         kMaxAttachments = 0x0008,
 
@@ -471,6 +474,9 @@ namespace ZyGraphic
 
         /// `true` when the graphics device supports a base vertex offset.
         Bool   SupportsBaseVertex    = false;
+
+        /// `true` when the graphics device can show HDR on a display that is in HDR.
+        Bool   SupportsDisplayHDR    = false;
 
         /// The maximum supported texture dimension (width and height) in pixels.
         UInt32 MaxTextureDimension   = 0;

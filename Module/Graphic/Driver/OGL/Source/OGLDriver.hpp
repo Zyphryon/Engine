@@ -37,8 +37,8 @@ namespace ZyGraphic::OGL
         /// \see ZyGraphic::Driver::Initialize(Ptr<void>, ConstRef<Configuration>)
         Bool Initialize(Ptr<void> Output, ConstRef<Configuration> Config) override;
 
-        /// \see ZyGraphic::Driver::Reset(UInt16, UInt16, Bool)
-        void Reset(UInt16 Width, UInt16 Height, Bool Tearless) override;
+        /// \see ZyGraphic::Driver::Reset(ConstRef<Configuration>)
+        void Reset(ConstRef<Configuration> Config) override;
 
         /// \see ZyGraphic::Driver::Probe(Ref<Description>)
         void Probe(Ref<Description> Output) const override;

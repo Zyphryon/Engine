@@ -38,12 +38,10 @@ namespace ZyGraphic
             return true;
         }
 
-        /// \brief Resets the rendering surface to the specified resolution.
+        /// \brief Resets the rendering surface to a new size, color format or presentation mode.
         ///
-        /// \param Width    The new width of the rendering surface in pixels.
-        /// \param Height   The new height of the rendering surface in pixels.
-        /// \param Tearless `true` to wait for the vertical blank, `false` to present as soon as a frame is ready.
-        virtual void Reset(UInt16 Width, UInt16 Height, Bool Tearless)
+        /// \param Config The surface size, color format and presentation mode to change to.
+        virtual void Reset(ConstRef<Configuration> Config)
         {
 
         }

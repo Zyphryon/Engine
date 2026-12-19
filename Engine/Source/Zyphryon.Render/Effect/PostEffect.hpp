@@ -39,6 +39,9 @@ namespace ZyRender
         /// \brief The marks the glass the image is seen through leaves on it.
         using Lens      = PostEffectFinal::Lens;
 
+        /// \brief Represents the brightness an HDR display shows the image at.
+        using Range     = PostEffectFinal::Range;
+
         /// \brief The curve the image is compressed into the display range with.
         using Tonemap   = PostEffectFinal::Tonemap;
 
@@ -127,6 +130,14 @@ namespace ZyRender
         ZY_INLINE void SetLens(ConstRef<Lens> Lens)
         {
             mFinal->SetLens(Lens);
+        }
+
+        /// \brief Sets the brightness an HDR display shows the image at.
+        ///
+        /// \param Range The range to show the image in, whose zero white leaves the image as for any other display.
+        ZY_INLINE void SetRange(ConstRef<Range> Range)
+        {
+            mFinal->SetRange(Range);
         }
 
         /// \brief Sets the way the edges of the image are smoothed as it is read.

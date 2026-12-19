@@ -134,6 +134,8 @@ namespace ZyGraphic::D3D11
         Check(mHandle->SetMaximumFrameLatency(kMaxFrames));
         mWaitable = mHandle->GetFrameLatencyWaitableObject();
 
+        ApplyColorSpace(Description.Format);
+
         mConfig = Config;
         mFormat = GetViewFormat(Config.ColorFormat);
         return true;
@@ -142,13 +144,19 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Swapchain::Resize(UInt16 Width, UInt16 Height)
+    void Swapchain::Resize(UInt16 Width, UInt16 Height, TextureFormat Format)
     {
-        // A zero count and an unknown format keep the buffers' own.
-        if (Check(mHandle->ResizeBuffers(0, Width, Height, DXGI_FORMAT_UNKNOWN, GetFlags(mTearing))))
+        const DXGI_FORMAT Buffer = GetBufferFormat(Format);
+
+        // A zero count keeps the buffers' own.
+        if (Check(mHandle->ResizeBuffers(0, Width, Height, Buffer, GetFlags(mTearing))))
         {
-            mConfig.Width  = Width;
-            mConfig.Height = Height;
+            ApplyColorSpace(Buffer);
+
+            mConfig.Width       = Width;
+            mConfig.Height      = Height;
+            mConfig.ColorFormat = Format;
+            mFormat             = GetViewFormat(Format);
         }
     }
 
@@ -165,6 +173,28 @@ namespace ZyGraphic::D3D11
 
         // Waiting here, between frames, keeps the stall for a free buffer out of the next frame's draws.
         ::WaitForSingleObjectEx(mWaitable, 1000, TRUE);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Swapchain::ApplyColorSpace(DXGI_FORMAT Format)
+    {
+        // A half float buffer holds linear light past white, which the display is told to read as scRGB.
+        const DXGI_COLOR_SPACE_TYPE Space = (Format == DXGI_FORMAT_R16G16B16A16_FLOAT)
+            ? DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+            : DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+
+        ComPtr<IDXGISwapChain3> Latest;
+        UINT                    Support = 0;
+
+        if (Check(mHandle.As<IDXGISwapChain3>(AddressOf(Latest))) && Check(Latest->CheckColorSpaceSupport(Space, AddressOf(Support))))
+        {
+            if (Support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)
+            {
+                Check(Latest->SetColorSpace1(Space));
+            }
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

@@ -98,7 +98,7 @@ namespace ZyGraphic
 
         mDriver->Probe(mDescription);
 
-        mSnapshot.Tearless = Config.Tearless;
+        mConfiguration = Config;
 
         LOG_I("Graphics: Using {0}", mDescription.Backend);
         LOG_I("Graphics: Detected Tier ({0})", ZyEnum::GetName(mDescription.Tier));
@@ -116,11 +116,41 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::Reset(UInt16 Width, UInt16 Height, Bool Tearless)
+    void Service::Resize(UInt32 Width, UInt32 Height)
     {
-        mSnapshot.Tearless = Tearless;
+        if (mConfiguration.Width != Width || mConfiguration.Height != Height)
+        {
+            mConfiguration.Width  = Width;
+            mConfiguration.Height = Height;
 
-        Enqueue<& Driver::Reset>(Width, Height, Tearless);
+            Enqueue<& Driver::Reset>(mConfiguration);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::SetTearless(Bool Tearless)
+    {
+        if (mConfiguration.Tearless != Tearless)
+        {
+            mConfiguration.Tearless = Tearless;
+
+            Enqueue<& Driver::Reset>(mConfiguration);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::SetFormat(TextureFormat Format)
+    {
+        if (mConfiguration.ColorFormat != Format)
+        {
+            mConfiguration.ColorFormat = Format;
+
+            Enqueue<& Driver::Reset>(mConfiguration);
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

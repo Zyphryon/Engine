@@ -40,11 +40,12 @@ namespace ZyGraphic::D3D11
         /// \return `true` if the swapchain was created, `false` otherwise.
         Bool Create(ConstRef<Device> Device, HWND Window, ConstRef<Configuration> Config);
 
-        /// \brief Resizes the back buffers, which no view may still hold, keeping their old size when that fails.
+        /// \brief Resizes the back buffers, which no view may still hold, keeping their old size and format when that fails.
         ///
         /// \param Width  The new width of the back buffers in pixels.
         /// \param Height The new height of the back buffers in pixels.
-        void Resize(UInt16 Width, UInt16 Height);
+        /// \param Format The color format the display pass renders into from here on.
+        void Resize(UInt16 Width, UInt16 Height, TextureFormat Format);
 
         /// \brief Presents the back buffer, on the vertical blank when tearless, then waits until another frame fits.
         void Present();
@@ -62,14 +63,15 @@ namespace ZyGraphic::D3D11
             mConfig.Tearless = Tearless;
         }
 
-        /// \brief Checks whether the back buffers already have the given size.
+        /// \brief Checks whether the back buffers already have the given size and format.
         ///
         /// \param Width  The width to compare against, in pixels.
         /// \param Height The height to compare against, in pixels.
-        /// \return `true` if both match, `false` otherwise.
-        ZY_INLINE Bool Matches(UInt16 Width, UInt16 Height) const
+        /// \param Format The color format to compare against.
+        /// \return `true` if all three match, `false` otherwise.
+        ZY_INLINE Bool Matches(UInt16 Width, UInt16 Height, TextureFormat Format) const
         {
-            return mConfig.Width == Width && mConfig.Height == Height;
+            return mConfig.Width == Width && mConfig.Height == Height && mConfig.ColorFormat == Format;
         }
 
         /// \brief Gets the size, formats and presentation mode the window was granted.
@@ -87,6 +89,13 @@ namespace ZyGraphic::D3D11
         {
             return mFormat;
         }
+
+    private:
+
+        /// \brief Tells the display how to read the back buffers, when it can.
+        ///
+        /// \param Format The format of the back buffers, whose half floats are read as scRGB and the rest as sRGB.
+        void ApplyColorSpace(DXGI_FORMAT Format);
 
     private:
 

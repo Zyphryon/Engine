@@ -97,6 +97,13 @@ namespace ZyRuntime
         {
         }
 
+        /// \brief Called when the window starts on another display or its display changes mode, while the kernel picks the format.
+        ///
+        /// \param White The brightness the display shows white at in nits, or zero when the image is not shown in HDR.
+        virtual void OnDisplay(Real32 White)
+        {
+        }
+
         /// \brief Called during shutdown to allow applications to release resources.
         virtual void OnTerminate()
         {
@@ -151,6 +158,11 @@ namespace ZyRuntime
         /// \param Focused `true` if the window gained focus, `false` if it lost focus.
         /// \return `true` to keep the event from later listeners, `false` to pass it on.
         Bool OnWindowFocus(Bool Focused);
+
+        /// \brief Invoked when the window moves onto another monitor or its monitor changes its mode.
+        ///
+        /// \return `true` to keep the event from later listeners, `false` to pass it on.
+        Bool OnWindowDisplay();
 
 #endif
 

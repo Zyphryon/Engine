@@ -108,6 +108,7 @@ namespace ZyGraphic::D3D11
 
         // Every feature level the device is created at has these.
         Output.Capabilities.SupportsBaseVertex    = true;
+        Output.Capabilities.SupportsDisplayHDR    = true;
         Output.Capabilities.SupportsFormatS3TC    = true;
         Output.Capabilities.UniformBlockAlignment = 256;
 

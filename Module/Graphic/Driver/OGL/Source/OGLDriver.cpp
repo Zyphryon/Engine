@@ -124,9 +124,13 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::Reset(UInt16 Width, UInt16 Height, Bool Tearless)
+    void Driver::Reset(ConstRef<Configuration> Config)
     {
-        mContext.SetTearless(Tearless);
+        const UInt16 Width  = static_cast<UInt16>(Config.Width);
+        const UInt16 Height = static_cast<UInt16>(Config.Height);
+
+        // The context keeps the format the window was made with, and shows every display as one without HDR.
+        mContext.SetTearless(Config.Tearless);
 
         if (!mContext.Matches(Width, Height))
         {

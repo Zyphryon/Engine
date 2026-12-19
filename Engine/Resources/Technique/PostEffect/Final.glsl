@@ -17,7 +17,7 @@ layout(std140, binding = 1) uniform cb_Pass
     vec4 u_Grading;   // X = Exposure, Y = Saturation, Z = Twice the vignette, W = Grain
     vec4 u_Finish;    // X = The grain's frame, or below zero when ungraded, Y = Halo, Z = Steps between levels
     vec4 u_Lens;      // XY = A texel of the scene, ZW = The aberration across the image, in texels
-    vec4 u_Output;    // X = Above zero when the target is the display, Y = The share of the graded image
+    vec4 u_Output;    // X = Above zero when the target is the display, Y = The share of the graded image, Z = The peak in output units
 };
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -147,7 +147,7 @@ void main()
 #if defined(ZY_DISPLAY_RAW)
         out_Color = vec4(u_Output.x > 0.0 ? ZyToGamma(clamp(Color, 0.0, 1.0)) : clamp(Color, 0.0, 1.0), 1.0);
 #else
-        out_Color = vec4(clamp(Color, 0.0, 1.0), 1.0);
+        out_Color = vec4(clamp(Color, 0.0, 1.0) * u_Output.z, 1.0);
 #endif // ZY_DISPLAY_RAW
         return;
     }
@@ -176,7 +176,7 @@ void main()
 #if defined(ZY_DISPLAY_RAW)
     out_Color = vec4(u_Output.x > 0.0 ? Shown : ZyToLinear(Shown), 1.0);
 #else
-    out_Color = vec4(ZyToLinear(Shown), 1.0);
+    out_Color = vec4(ZyToLinear(Shown) * u_Output.z, 1.0);
 #endif // ZY_DISPLAY_RAW
 }
 

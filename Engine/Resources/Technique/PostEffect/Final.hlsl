@@ -17,7 +17,7 @@ cbuffer cb_Pass : register(b1)
     float4 u_Grading;   // X = Exposure, Y = Saturation, Z = Twice the vignette, W = Grain
     float4 u_Finish;    // X = The grain's frame, or below zero when ungraded, Y = Halo, Z = Steps between levels
     float4 u_Lens;      // XY = A texel of the scene, ZW = The aberration across the image, in texels
-    float4 u_Output;    // X = Above zero when the target is the display, Y = The share of the graded image
+    float4 u_Output;    // X = Above zero when the target is the display, Y = The share of the graded image, Z = The peak in output units
 };
 
 struct fs_Input
@@ -155,7 +155,7 @@ float4 main(fs_Input Input) : SV_Target
 #if defined(ZY_DISPLAY_RAW)
         return float4(u_Output.x > 0.0 ? ZyToGamma(saturate(Color)) : saturate(Color), 1.0);
 #else
-        return float4(saturate(Color), 1.0);
+        return float4(saturate(Color) * u_Output.z, 1.0);
 #endif // ZY_DISPLAY_RAW
     }
 
@@ -183,7 +183,7 @@ float4 main(fs_Input Input) : SV_Target
 #if defined(ZY_DISPLAY_RAW)
     return float4(u_Output.x > 0.0 ? Shown : ZyToLinear(Shown), 1.0);
 #else
-    return float4(ZyToLinear(Shown), 1.0);
+    return float4(ZyToLinear(Shown) * u_Output.z, 1.0);
 #endif // ZY_DISPLAY_RAW
 }
 

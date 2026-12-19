@@ -50,18 +50,21 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::Reset(UInt16 Width, UInt16 Height, Bool Tearless)
+    void Driver::Reset(ConstRef<Configuration> Config)
     {
-        mSwapchain.SetTearless(Tearless);
+        const UInt16 Width  = static_cast<UInt16>(Config.Width);
+        const UInt16 Height = static_cast<UInt16>(Config.Height);
 
-        if (!mSwapchain.Matches(Width, Height))
+        mSwapchain.SetTearless(Config.Tearless);
+
+        if (!mSwapchain.Matches(Width, Height, Config.ColorFormat))
         {
             // ResizeBuffers fails while any view of the back buffer is alive, bound or held.
             mDevice.GetContext()->ClearState();
             mPasses[kDisplay].Delete();
 
-            // On failure the buffers keep their old size, so the views are made again at that size.
-            mSwapchain.Resize(Width, Height);
+            // On failure the buffers keep their old size and format, so the views are made again for those.
+            mSwapchain.Resize(Width, Height, Config.ColorFormat);
             mPasses[kDisplay].Create(mDevice, mSwapchain);
         }
     }
