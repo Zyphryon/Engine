@@ -125,7 +125,8 @@ namespace ZyGraphic::OGL
         // WebGL maps nothing, so the service writes through its own memory and uploads that instead.
         return nullptr;
 #else
-        constexpr GLbitfield Access = GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT;
+        // Only the bytes flushed at unmap are uploaded, so a driver shadowing the mapping skips the rest.
+        constexpr GLbitfield Access = GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_FLUSH_EXPLICIT_BIT;
 
         glBindBuffer(GL_COPY_WRITE_BUFFER, mHandle);
         return static_cast<Ptr<Byte>>(glMapBufferRange(GL_COPY_WRITE_BUFFER, Offset, Size, Access));
@@ -153,6 +154,11 @@ namespace ZyGraphic::OGL
 
 #if !defined(ZY_PLATFORM_WEB)
         glBindBuffer(GL_COPY_WRITE_BUFFER, mHandle);
+
+        if (Size > 0)
+        {
+            glFlushMappedBufferRange(GL_COPY_WRITE_BUFFER, 0, Size);
+        }
         glUnmapBuffer(GL_COPY_WRITE_BUFFER);
 #endif
     }

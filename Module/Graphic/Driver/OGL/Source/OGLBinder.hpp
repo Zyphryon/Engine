@@ -16,6 +16,7 @@
 #include "OGLPass.hpp"
 #include "OGLPipeline.hpp"
 #include "OGLSampler.hpp"
+#include "Zyphryon.Math/Geometry/Rect.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -23,7 +24,7 @@
 
 namespace ZyGraphic::OGL
 {
-    /// \brief Represents what is bound to the context, so a draw only binds what differs from the last one.
+    /// \brief Mirrors what is bound to the context, so a draw only sends the calls that change it.
     class Binder final
     {
     public:
@@ -42,29 +43,49 @@ namespace ZyGraphic::OGL
             ConstSpan<Sampler>  Samplers,
             ConstSpan<Texture>  Textures);
 
-        /// \brief Begins a pass, which the scissor rectangles of its draws are set against.
+        /// \brief Begins a pass, opening the scissor test and write masks its clear honours.
         ///
-        /// \param Pass The pass being recorded, whose height the display's scissor is flipped against.
+        /// \param Pass The pass about to be cleared, whose height the display's scissor is flipped against.
         void Prepare(ConstRef<Pass> Pass);
 
-        /// \brief Puts the context in the state of an empty draw, which the next draw is then compared against.
+        /// \brief Puts the context in the state of an empty draw, after the driver bound objects itself or reused an id.
         void Invalidate();
 
-        /// \brief Binds what a draw needs and differs from the last draw bound.
+        /// \brief Binds what a draw needs and differs from what the context holds.
         ///
         /// \param Draw The draw being bound, whose pipeline is ready.
         void Apply(ConstRef<Command> Draw);
 
     private:
 
-        /// \brief Binds the program and the fixed-function state of a draw's pipeline, with its stencil reference.
+        /// \brief Sets the blend switch, write mask, factors and equations that differ from the mirror.
         ///
-        /// \param Draw The draw being bound.
-        void ApplyPipeline(ConstRef<Command> Draw);
+        /// \param Blend The blend state to bind.
+        /// \param Valid `true` when the mirror may be trusted, `false` to send everything.
+        void ApplyBlend(ConstRef<Blend> Blend, Bool Valid);
 
-        /// \brief Binds the scissor rectangle.
+        /// \brief Sets the depth test, write mask, comparison, clamping and bias that differ from the mirror.
         ///
-        /// \param Scissor The scissor rectangle to bind, with its origin at the top-left corner.
+        /// \param Depth The depth state to bind.
+        /// \param Valid `true` when the mirror may be trusted, `false` to send everything.
+        void ApplyDepth(ConstRef<Depth> Depth, Bool Valid);
+
+        /// \brief Sets the stencil test, write mask, functions and operations that differ from the mirror.
+        ///
+        /// \param Stencil   The stencil state to bind.
+        /// \param Reference The reference value both faces compare against.
+        /// \param Valid     `true` when the mirror may be trusted, `false` to send everything.
+        void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference, Bool Valid);
+
+        /// \brief Sets face culling, the scissor test and the polygon mode that differ from the mirror.
+        ///
+        /// \param Raster The rasterizer state to bind.
+        /// \param Valid  `true` when the mirror may be trusted, `false` to send everything.
+        void ApplyRaster(ConstRef<Raster> Raster, Bool Valid);
+
+        /// \brief Sets the scissor rectangle, flipped against the window's height in the display pass.
+        ///
+        /// \param Scissor The rectangle to bind, with its origin at the top-left corner.
         void ApplyScissor(ConstRef<Scissor> Scissor);
 
         /// \brief Binds the vertex streams and points the pipeline's attributes at them.
@@ -72,9 +93,9 @@ namespace ZyGraphic::OGL
         /// \param Draw The draw being bound, whose base vertex moves the offsets without \ref Feature::BaseVertex.
         void ApplyVertices(ConstRef<Command> Draw);
 
-        /// \brief Binds the index stream.
+        /// \brief Binds the index buffer.
         ///
-        /// \param Indices The index stream to bind.
+        /// \param Indices The index stream to bind, whose offset the draw applies.
         void ApplyIndices(ConstRef<Stream> Indices);
 
         /// \brief Binds the uniform buffer ranges.
@@ -92,38 +113,11 @@ namespace ZyGraphic::OGL
         /// \param Textures The texture of each texture unit.
         void ApplyTextures(ConstSpan<Object> Textures);
 
-        /// \brief Sets the scissor rectangle, flipped against the window's height in the display pass.
-        ///
-        /// \param Scissor The rectangle, with its origin at the top-left corner.
-        void Clip(ConstRef<Scissor> Scissor) const;
-
         /// \brief Gets the base vertex a draw folds into its per-vertex streams when the context cannot apply it.
         ///
         /// \param Draw The draw whose base is folded.
         /// \return The base vertex of an indexed draw without \ref Feature::BaseVertex, otherwise `0`.
         SInt32 Fold(ConstRef<Command> Draw) const;
-
-        /// \brief Sets the blend switch, write mask, factors and equations that differ from what is bound.
-        ///
-        /// \param Blend The blend state to bind.
-        /// \param Valid `true` when what is bound may be trusted, `false` to set everything.
-        void ApplyBlend(ConstRef<Blend> Blend, Bool Valid);
-
-        /// \brief Sets the depth test, writes, comparison, clamping and bias.
-        ///
-        /// \param Depth The depth state to bind.
-        void ApplyDepth(ConstRef<Depth> Depth) const;
-
-        /// \brief Sets the stencil test, its functions, operations and write mask.
-        ///
-        /// \param Stencil   The stencil state to bind.
-        /// \param Reference The reference value both faces compare against.
-        void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference) const;
-
-        /// \brief Sets face culling, the scissor test and the polygon mode.
-        ///
-        /// \param Raster The rasterizer state to bind.
-        void ApplyRaster(ConstRef<Raster> Raster) const;
 
     private:
 
@@ -131,7 +125,6 @@ namespace ZyGraphic::OGL
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         ConstRef<Device>    mDevice;
-        Command             mCommand;
         ConstSpan<Buffer>   mBuffers;
         ConstSpan<Pipeline> mPipelines;
         ConstSpan<Sampler>  mSamplers;
@@ -141,8 +134,17 @@ namespace ZyGraphic::OGL
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         ConstPtr<Pass>      mPass;
+        Command             mCommand;
+        GLenum              mOrigin;
+        GLuint              mProgram;
+        GLuint              mIndices;
+        Blend               mBlend;
+        Depth               mDepth;
+        Stencil             mStencil;
+        UInt8               mReference;
+        Raster              mRaster;
+        IntRect             mScissor;
         UInt32              mAttributes;
         UInt32              mUnit;
-        Blend               mBlend;
     };
 }

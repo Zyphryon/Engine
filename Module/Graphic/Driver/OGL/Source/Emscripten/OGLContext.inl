@@ -21,22 +21,6 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool HasAlpha(TextureFormat Format)
-    {
-        switch (Format)
-        {
-        case TextureFormat::RGB32SInt:
-        case TextureFormat::RGB32UInt:
-        case TextureFormat::RGB32Float:
-            return false;
-        default:
-            return true;
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     Context::Context()
         : mLoader { nullptr },
           mConfig { },
@@ -97,10 +81,10 @@ namespace ZyGraphic::OGL
 
         Attributes.majorVersion                 = 2;
         Attributes.minorVersion                 = 0;
-        Attributes.alpha                        = HasAlpha(mConfig.ColorFormat);
+        Attributes.alpha                        = false;
         Attributes.depth                        = (mConfig.DepthFormat != TextureFormat::Unspecified);
         Attributes.stencil                      = GetTextureMetadata(mConfig.DepthFormat).IsStencil;
-        Attributes.antialias                    = true;
+        Attributes.antialias                    = false;
         Attributes.premultipliedAlpha           = false;
         Attributes.preserveDrawingBuffer        = false;
         Attributes.powerPreference              = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;

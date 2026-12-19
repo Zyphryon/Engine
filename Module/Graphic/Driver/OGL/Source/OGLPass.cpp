@@ -126,9 +126,6 @@ namespace ZyGraphic::OGL
             }
         }
 
-        // A framebuffer keeps its rows top-down as D3D does, so only the window is drawn from the lower-left.
-        glClipControl(IsDisplay() ? GL_LOWER_LEFT : GL_UPPER_LEFT, GL_ZERO_TO_ONE);
-
         const Real32 Y = IsDisplay() ? mHeight - (Viewport.Y + Viewport.Height) : Viewport.Y;
 
         glViewport(
@@ -180,12 +177,6 @@ namespace ZyGraphic::OGL
 
     void Pass::Clear(ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil) const
     {
-        // A clear honours the scissor and the write masks, so it opens them all until the next draw sets its own.
-        glDisable(GL_SCISSOR_TEST);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glDepthMask(GL_TRUE);
-        glStencilMask(0xFF);
-
         for (UInt32 Slot = 0; Slot < mColors.GetSize(); ++Slot)
         {
             if (mColors[Slot].Load == Action::Clear && Slot < Colors.GetSize())

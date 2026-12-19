@@ -86,14 +86,74 @@ namespace ZyGraphic::OGL
             glVertexAttribPointer(
                 Attribute.Location, Description.Size, Description.Type, Description.Normalized, Stream.Stride, Cursor);
         }
-        glVertexAttribDivisor(Attribute.Location, Attribute.Divisor);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static void Format(ConstRef<Attribute> Attribute)
+    static void Write(UInt8 Mask)
     {
+        glColorMask(
+            (Mask & 0x01) ? GL_TRUE : GL_FALSE,
+            (Mask & 0x02) ? GL_TRUE : GL_FALSE,
+            (Mask & 0x04) ? GL_TRUE : GL_FALSE,
+            (Mask & 0x08) ? GL_TRUE : GL_FALSE);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    static void Switch(GLenum Capability, Bool Enable)
+    {
+        if (Enable)
+        {
+            glEnable(Capability);
+        }
+        else
+        {
+            glDisable(Capability);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    static Bool Match(ConstRef<Attributes> Old, ConstRef<Attributes> New)
+    {
+        if (Old.GetSize() != New.GetSize())
+        {
+            return false;
+        }
+
+        for (UInt32 Index = 0; Index < New.GetSize(); ++Index)
+        {
+            ConstRef<Attribute> Before = Old[Index];
+            ConstRef<Attribute> After  = New[Index];
+
+            const Bool Same = Before.Location == After.Location && Before.Format == After.Format
+                           && Before.Offset   == After.Offset   && Before.Stream == After.Stream
+                           && Before.Divisor  == After.Divisor;
+
+            if (!Same)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    static void Format(ConstRef<Attribute> Attribute, Bool Separate)
+    {
+        // Without separate formats each pointer carries its own format, so only the divisor is set apart.
+        if (!Separate)
+        {
+            glVertexAttribDivisor(Attribute.Location, Attribute.Divisor);
+            return;
+        }
+
         const AttributeFormat Description = Convert(Attribute.Format);
 
         if (Description.Integer)
@@ -102,7 +162,8 @@ namespace ZyGraphic::OGL
         }
         else
         {
-            glVertexAttribFormat(Attribute.Location, Description.Size, Description.Type, Description.Normalized, Attribute.Offset);
+            glVertexAttribFormat(
+                Attribute.Location, Description.Size, Description.Type, Description.Normalized, Attribute.Offset);
         }
         glVertexAttribBinding(Attribute.Location, Attribute.Stream);
         glVertexBindingDivisor(Attribute.Stream, Attribute.Divisor);
@@ -162,6 +223,10 @@ namespace ZyGraphic::OGL
           mSamplers   { Samplers },
           mTextures   { Textures },
           mPass       { nullptr },
+          mOrigin     { 0 },
+          mProgram    { 0 },
+          mIndices    { 0 },
+          mReference  { 0 },
           mAttributes { 0 },
           mUnit       { 0 }
     {
@@ -173,6 +238,38 @@ namespace ZyGraphic::OGL
     void Binder::Prepare(ConstRef<Pass> Pass)
     {
         mPass = AddressOf(Pass);
+
+        // A framebuffer keeps its rows top-down as D3D does, so only the window is drawn from the lower-left.
+        if (const GLenum Origin = Pass.IsDisplay() ? GL_LOWER_LEFT : GL_UPPER_LEFT; Origin != mOrigin)
+        {
+            glClipControl(Origin, GL_ZERO_TO_ONE);
+            mOrigin = Origin;
+        }
+
+        // A clear honours the scissor test and the write masks, so they are opened and the next draw narrows them.
+        if (mRaster.Scissor)
+        {
+            glDisable(GL_SCISSOR_TEST);
+            mRaster.Scissor = false;
+        }
+
+        if (mBlend.Mask != 0x0F)
+        {
+            Write(0x0F);
+            mBlend.Mask = 0x0F;
+        }
+
+        if (!mDepth.Write)
+        {
+            glDepthMask(GL_TRUE);
+            mDepth.Write = true;
+        }
+
+        if (mStencil.Write != 0xFF)
+        {
+            glStencilMask(0xFF);
+            mStencil.Write = 0xFF;
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -184,15 +281,18 @@ namespace ZyGraphic::OGL
 
         // The context is put in the state of an empty draw, which is what the next draw is compared against.
         mCommand = Command();
+        mProgram = 0;
+        mIndices = 0;
+        mScissor = IntRect();
 
         glUseProgram(0);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        glScissor(0, 0, 0, 0);
 
         ApplyBlend(Empty.GetBlend(), false);
-        ApplyDepth(Empty.GetDepth());
-        ApplyStencil(Empty.GetStencil(), mCommand.Stencil);
-        ApplyRaster(Empty.GetRaster());
-        Clip(mCommand.Scissor);
+        ApplyDepth(Empty.GetDepth(), false);
+        ApplyStencil(Empty.GetStencil(), 0, false);
+        ApplyRaster(Empty.GetRaster(), false);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -200,8 +300,25 @@ namespace ZyGraphic::OGL
 
     void Binder::Apply(ConstRef<Command> Draw)
     {
-        ApplyPipeline(Draw);
-        ApplyScissor(Draw.Scissor);
+        ConstRef<Pipeline> Pipeline = mPipelines[Draw.Pipeline];
+
+        if (const GLuint Program = Pipeline.GetHandle(); Program != mProgram)
+        {
+            glUseProgram(Program);
+            mProgram = Program;
+        }
+
+        ApplyBlend(Pipeline.GetBlend(), true);
+        ApplyDepth(Pipeline.GetDepth(), true);
+        ApplyStencil(Pipeline.GetStencil(), Draw.Stencil, true);
+        ApplyRaster(Pipeline.GetRaster(), true);
+
+        // A rectangle is only read with the scissor test on, so a draw without it leaves the last one bound.
+        if (Pipeline.GetRaster().Scissor)
+        {
+            ApplyScissor(Draw.Scissor);
+        }
+
         ApplyVertices(Draw);
         ApplyIndices(Draw.Indices);
         ApplyUniforms(Draw.Uniforms);
@@ -214,44 +331,182 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::ApplyPipeline(ConstRef<Command> Draw)
+    void Binder::ApplyBlend(ConstRef<Blend> Blend, Bool Valid)
     {
-        ConstRef<Pipeline> Old = mPipelines[mCommand.Pipeline];
-        ConstRef<Pipeline> New = mPipelines[Draw.Pipeline];
-
-        if (Old.GetHandle() != New.GetHandle())
+        if (Valid && mBlend == Blend)
         {
-            glUseProgram(New.GetHandle());
+            return;
         }
 
-        if (Old.GetBlend() != New.GetBlend())
+        if (!Valid || mBlend.Enable != Blend.Enable)
         {
-            ApplyBlend(New.GetBlend(), true);
+            Switch(GL_BLEND, Blend.Enable);
         }
 
-        if (Old.GetDepth() != New.GetDepth())
+        if (!Valid || mBlend.Mask != Blend.Mask)
         {
-            ApplyDepth(New.GetDepth());
+            Write(Blend.Mask);
         }
 
-        if (Old.GetStencil() != New.GetStencil() || mCommand.Stencil != Draw.Stencil)
+        mBlend.Enable = Blend.Enable;
+        mBlend.Mask   = Blend.Mask;
+
+        // A disabled blend never reads its factors or equations, so they keep what the last enabled one set.
+        if (Valid && !Blend.Enable)
         {
-            ApplyStencil(New.GetStencil(), Draw.Stencil);
+            return;
         }
 
-        if (Old.GetRaster() != New.GetRaster())
+        const Bool Factors = mBlend.SrcColor != Blend.SrcColor || mBlend.DstColor != Blend.DstColor
+                          || mBlend.SrcAlpha != Blend.SrcAlpha || mBlend.DstAlpha != Blend.DstAlpha;
+
+        if (!Valid || Factors)
         {
-            ApplyRaster(New.GetRaster());
+            glBlendFuncSeparate(Blend.SrcColor, Blend.DstColor, Blend.SrcAlpha, Blend.DstAlpha);
         }
 
-        // Formats are kept apart from the buffers they read, so they change with the pipeline alone.
-        if (mDevice.Has(Feature::VertexBinding) && mCommand.Pipeline != Draw.Pipeline)
+        if (!Valid || mBlend.EquationColor != Blend.EquationColor || mBlend.EquationAlpha != Blend.EquationAlpha)
         {
-            for (ConstRef<Attribute> Attribute : New.GetLayout())
+            glBlendEquationSeparate(Blend.EquationColor, Blend.EquationAlpha);
+        }
+        mBlend = Blend;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Binder::ApplyDepth(ConstRef<Depth> Depth, Bool Valid)
+    {
+        if (Valid && mDepth == Depth)
+        {
+            return;
+        }
+
+        if (!Valid || mDepth.Enable != Depth.Enable)
+        {
+            Switch(GL_DEPTH_TEST, Depth.Enable);
+        }
+
+        if (!Valid || mDepth.Write != Depth.Write)
+        {
+            glDepthMask(Depth.Write ? GL_TRUE : GL_FALSE);
+        }
+
+        if (!Valid || mDepth.Test != Depth.Test)
+        {
+            glDepthFunc(Depth.Test);
+        }
+
+        // Without depth clamping every primitive is clipped, which is what most pipelines ask for anyway.
+        if (mDevice.Has(Feature::DepthClamp) && (!Valid || mDepth.Clip != Depth.Clip))
+        {
+            Switch(GL_DEPTH_CLAMP, !Depth.Clip);
+        }
+
+        if (!Valid || mDepth.Bias != Depth.Bias || mDepth.Slope != Depth.Slope)
+        {
+            Switch(GL_POLYGON_OFFSET_FILL, Depth.Bias != 0.0f || Depth.Slope != 0.0f);
+            glPolygonOffset(Depth.Slope, Depth.Bias);
+        }
+        mDepth = Depth;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Binder::ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference, Bool Valid)
+    {
+        if (Valid && mStencil == Stencil && (!Stencil.Enable || mReference == Reference))
+        {
+            return;
+        }
+
+        if (!Valid || mStencil.Enable != Stencil.Enable)
+        {
+            Switch(GL_STENCIL_TEST, Stencil.Enable);
+        }
+
+        // A clear honours the write mask with the test off too, so the mask is kept apart from the test.
+        if (!Valid || mStencil.Write != Stencil.Write)
+        {
+            glStencilMask(Stencil.Write);
+        }
+
+        mStencil.Enable = Stencil.Enable;
+        mStencil.Write  = Stencil.Write;
+
+        // A disabled test never reads its functions or operations, so they keep what the last enabled one set.
+        if (Valid && !Stencil.Enable)
+        {
+            return;
+        }
+
+        const Bool Compare = mReference != Reference || mStencil.Read != Stencil.Read
+                          || mStencil.Front.Test != Stencil.Front.Test || mStencil.Back.Test != Stencil.Back.Test;
+
+        if (!Valid || Compare)
+        {
+            if (Stencil.Front.Test == Stencil.Back.Test)
             {
-                Format(Attribute);
+                glStencilFunc(Stencil.Front.Test, Reference, Stencil.Read);
+            }
+            else
+            {
+                glStencilFuncSeparate(GL_FRONT, Stencil.Front.Test, Reference, Stencil.Read);
+                glStencilFuncSeparate(GL_BACK,  Stencil.Back.Test,  Reference, Stencil.Read);
             }
         }
+
+        if (!Valid || mStencil.Front != Stencil.Front || mStencil.Back != Stencil.Back)
+        {
+            ConstRef<Stencil::Face> Front = Stencil.Front;
+            ConstRef<Stencil::Face> Back  = Stencil.Back;
+
+            if (Front.Fail == Back.Fail && Front.DepthFail == Back.DepthFail && Front.DepthPass == Back.DepthPass)
+            {
+                glStencilOp(Front.Fail, Front.DepthFail, Front.DepthPass);
+            }
+            else
+            {
+                glStencilOpSeparate(GL_FRONT, Front.Fail, Front.DepthFail, Front.DepthPass);
+                glStencilOpSeparate(GL_BACK,  Back.Fail,  Back.DepthFail,  Back.DepthPass);
+            }
+        }
+        mStencil   = Stencil;
+        mReference = Reference;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Binder::ApplyRaster(ConstRef<Raster> Raster, Bool Valid)
+    {
+        if (Valid && mRaster == Raster)
+        {
+            return;
+        }
+
+        if (!Valid || mRaster.Cull != Raster.Cull)
+        {
+            Switch(GL_CULL_FACE, Raster.Cull);
+        }
+
+        if (!Valid || mRaster.Face != Raster.Face)
+        {
+            glCullFace(Raster.Face);
+        }
+
+        if (!Valid || mRaster.Scissor != Raster.Scissor)
+        {
+            Switch(GL_SCISSOR_TEST, Raster.Scissor);
+        }
+
+        // The web has no polygon mode, and draws every polygon filled.
+        if (mDevice.Has(Feature::PolygonMode) && (!Valid || mRaster.Fill != Raster.Fill))
+        {
+            glPolygonMode(GL_FRONT_AND_BACK, Raster.Fill);
+        }
+        mRaster = Raster;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -259,14 +514,15 @@ namespace ZyGraphic::OGL
 
     void Binder::ApplyScissor(ConstRef<Scissor> Scissor)
     {
-        ConstRef<ZyGraphic::Scissor> Old = mCommand.Scissor;
+        // The window counts its rows from the bottom, so only the display flips the rectangle.
+        const SInt32  Y    = mPass->IsDisplay() ? mPass->GetHeight() - (Scissor.Y + Scissor.Height) : Scissor.Y;
+        const IntRect Rect = IntRect(Scissor.X, Y, Scissor.X + Scissor.Width, Y + Scissor.Height);
 
-        if (Old.X == Scissor.X && Old.Y == Scissor.Y && Old.Width == Scissor.Width && Old.Height == Scissor.Height)
+        if (Rect != mScissor)
         {
-            return;
+            glScissor(Rect.GetMinimumX(), Rect.GetMinimumY(), Rect.GetWidth(), Rect.GetHeight());
+            mScissor = Rect;
         }
-
-        Clip(Scissor);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -274,21 +530,32 @@ namespace ZyGraphic::OGL
 
     void Binder::ApplyVertices(ConstRef<Command> Draw)
     {
+        ConstRef<Attributes> Layout = mPipelines[Draw.Pipeline].GetLayout();
+
+        // A pipeline reading the last one's layout keeps its formats, divisors and the streams pointed at them.
+        const Bool Shaped = mCommand.Pipeline == Draw.Pipeline || Match(mPipelines[mCommand.Pipeline].GetLayout(), Layout);
+
+        if (!Shaped)
+        {
+            for (ConstRef<Attribute> Attribute : Layout)
+            {
+                Format(Attribute, mDevice.Has(Feature::VertexBinding));
+            }
+        }
+
         UInt32 First;
         UInt32 Count;
 
         const SInt32 Base  = Fold(Draw);
         const UInt32 Limit = static_cast<UInt32>(Max(mCommand.Vertices.GetSize(), Draw.Vertices.GetSize()));
 
-        // A new pipeline or folded base moves every stream, so only a draw keeping both binds just what differs.
-        const Bool Kept = mCommand.Pipeline == Draw.Pipeline && Fold(mCommand) == Base;
+        // A new layout or folded base moves every stream, so only a draw keeping both binds just what differs.
+        const Bool Kept = Shaped && Fold(mCommand) == Base;
 
         if (!Differ<Stream>(Kept, mCommand.Vertices, Draw.Vertices, Limit, First, Count))
         {
             return;
         }
-
-        ConstRef<Attributes> Layout = mPipelines[Draw.Pipeline].GetLayout();
 
         if (mDevice.Has(Feature::VertexBinding))
         {
@@ -306,7 +573,8 @@ namespace ZyGraphic::OGL
 
             for (ConstRef<Attribute> Attribute : Layout)
             {
-                if (Attribute.Stream >= Draw.Vertices.GetSize())
+                // An attribute whose stream the draw leaves out or did not change keeps what it points at.
+                if (Attribute.Stream >= Draw.Vertices.GetSize() || Attribute.Stream < First || Attribute.Stream >= First + Count)
                 {
                     continue;
                 }
@@ -335,13 +603,12 @@ namespace ZyGraphic::OGL
 
     void Binder::ApplyIndices(ConstRef<Stream> Indices)
     {
-        if (mCommand.Indices == Indices)
+        // The offset travels with the draw and a draw without indices reads none, so only a new buffer is bound.
+        if (const GLuint Handle = mBuffers[Indices.Buffer].GetHandle(); Indices.Buffer && Handle != mIndices)
         {
-            return;
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Handle);
+            mIndices = Handle;
         }
-
-        // The index buffer belongs to the vertex array, which an upload through GL_ELEMENT_ARRAY_BUFFER also changes.
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mBuffers[Indices.Buffer].GetHandle());
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -477,161 +744,9 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::Clip(ConstRef<Scissor> Scissor) const
-    {
-        // The window counts its rows from the bottom, so only the display flips the rectangle.
-        const GLint Y = mPass->IsDisplay() ? mPass->GetHeight() - (Scissor.Y + Scissor.Height) : Scissor.Y;
-
-        glScissor(Scissor.X, Y, Scissor.Width, Scissor.Height);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     SInt32 Binder::Fold(ConstRef<Command> Draw) const
     {
         // Without base vertex entry points an indexed draw's base moves its per-vertex streams instead.
         return (Draw.Indices.Buffer && !mDevice.Has(Feature::BaseVertex)) ? Draw.Parameters.Base : 0;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Binder::ApplyBlend(ConstRef<Blend> Blend, Bool Valid)
-    {
-        if (!Valid || mBlend.Enable != Blend.Enable)
-        {
-            if (Blend.Enable)
-            {
-                glEnable(GL_BLEND);
-            }
-            else
-            {
-                glDisable(GL_BLEND);
-            }
-        }
-
-        if (!Valid || mBlend.Mask != Blend.Mask)
-        {
-            glColorMask(
-                (Blend.Mask & 0x01) ? GL_TRUE : GL_FALSE,
-                (Blend.Mask & 0x02) ? GL_TRUE : GL_FALSE,
-                (Blend.Mask & 0x04) ? GL_TRUE : GL_FALSE,
-                (Blend.Mask & 0x08) ? GL_TRUE : GL_FALSE);
-        }
-
-        // A disabled blend never reads its factors or equations, so they keep what the last enabled one set.
-        if (Valid && !Blend.Enable)
-        {
-            mBlend.Enable = Blend.Enable;
-            mBlend.Mask   = Blend.Mask;
-            return;
-        }
-
-        const Bool Factors = mBlend.SrcColor != Blend.SrcColor || mBlend.DstColor != Blend.DstColor
-                          || mBlend.SrcAlpha != Blend.SrcAlpha || mBlend.DstAlpha != Blend.DstAlpha;
-
-        if (!Valid || Factors)
-        {
-            glBlendFuncSeparate(Blend.SrcColor, Blend.DstColor, Blend.SrcAlpha, Blend.DstAlpha);
-        }
-
-        if (!Valid || mBlend.EquationColor != Blend.EquationColor || mBlend.EquationAlpha != Blend.EquationAlpha)
-        {
-            glBlendEquationSeparate(Blend.EquationColor, Blend.EquationAlpha);
-        }
-        mBlend = Blend;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Binder::ApplyDepth(ConstRef<Depth> Depth) const
-    {
-        if (Depth.Enable)
-        {
-            glEnable(GL_DEPTH_TEST);
-        }
-        else
-        {
-            glDisable(GL_DEPTH_TEST);
-        }
-
-        glDepthMask(Depth.Write ? GL_TRUE : GL_FALSE);
-        glDepthFunc(Depth.Test);
-
-        // Without depth clamping every primitive is clipped, which is what most pipelines ask for anyway.
-        if (mDevice.Has(Feature::DepthClamp))
-        {
-            if (Depth.Clip)
-            {
-                glDisable(GL_DEPTH_CLAMP);
-            }
-            else
-            {
-                glEnable(GL_DEPTH_CLAMP);
-            }
-        }
-
-        if (Depth.Bias != 0.0f || Depth.Slope != 0.0f)
-        {
-            glEnable(GL_POLYGON_OFFSET_FILL);
-            glPolygonOffset(Depth.Slope, Depth.Bias);
-        }
-        else
-        {
-            glDisable(GL_POLYGON_OFFSET_FILL);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Binder::ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference) const
-    {
-        if (!Stencil.Enable)
-        {
-            glDisable(GL_STENCIL_TEST);
-            return;
-        }
-
-        glEnable(GL_STENCIL_TEST);
-        glStencilFuncSeparate(GL_FRONT, Stencil.Front.Test, Reference, Stencil.Read);
-        glStencilFuncSeparate(GL_BACK,  Stencil.Back.Test,  Reference, Stencil.Read);
-        glStencilOpSeparate(GL_FRONT, Stencil.Front.Fail, Stencil.Front.DepthFail, Stencil.Front.DepthPass);
-        glStencilOpSeparate(GL_BACK,  Stencil.Back.Fail,  Stencil.Back.DepthFail,  Stencil.Back.DepthPass);
-        glStencilMask(Stencil.Write);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Binder::ApplyRaster(ConstRef<Raster> Raster) const
-    {
-        if (Raster.Cull)
-        {
-            glEnable(GL_CULL_FACE);
-        }
-        else
-        {
-            glDisable(GL_CULL_FACE);
-        }
-
-        if (Raster.Scissor)
-        {
-            glEnable(GL_SCISSOR_TEST);
-        }
-        else
-        {
-            glDisable(GL_SCISSOR_TEST);
-        }
-
-        glCullFace(Raster.Face);
-
-        // The web has no polygon mode, and draws every polygon filled.
-        if (mDevice.Has(Feature::PolygonMode))
-        {
-            glPolygonMode(GL_FRONT_AND_BACK, Raster.Fill);
-        }
     }
 }

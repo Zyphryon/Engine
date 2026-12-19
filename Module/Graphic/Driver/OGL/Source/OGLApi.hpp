@@ -539,6 +539,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define glFenceSync                        zyglFenceSync
 #define glFinish                           zyglFinish
 #define glFlush                            zyglFlush
+#define glFlushMappedBufferRange           zyglFlushMappedBufferRange
 #define glFramebufferTexture2D             zyglFramebufferTexture2D
 #define glFramebufferTextureLayer          zyglFramebufferTextureLayer
 #define glFrontFace                        zyglFrontFace
@@ -572,8 +573,10 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define glSamplerParameteri                zyglSamplerParameteri
 #define glScissor                          zyglScissor
 #define glShaderSource                     zyglShaderSource
+#define glStencilFunc                      zyglStencilFunc
 #define glStencilFuncSeparate              zyglStencilFuncSeparate
 #define glStencilMask                      zyglStencilMask
+#define glStencilOp                        zyglStencilOp
 #define glStencilOpSeparate                zyglStencilOpSeparate
 #define glTexSubImage2D                    zyglTexSubImage2D
 #define glTexSubImage3D                    zyglTexSubImage3D

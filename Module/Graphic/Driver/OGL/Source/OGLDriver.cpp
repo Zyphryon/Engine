@@ -111,6 +111,9 @@ namespace ZyGraphic::OGL
 
         mCompiler.Initialize();
 
+        // The context starts with the defaults of OpenGL, which the binder replaces with those of an empty draw.
+        mBinder.Invalidate();
+
         // Made once the context is current and its functions are loaded, on the thread every command is run on.
         mProfiler.Initialize(mDevice);
 
@@ -148,6 +151,9 @@ namespace ZyGraphic::OGL
     void Driver::CreateBuffer(Object ID, Storage Storage, Usage Usage, UInt32 Capacity, ConstSpan<Byte> Data)
     {
         mBuffers[ID].Create(mDevice, Storage, Usage, Capacity, Data);
+
+        // A created object may reuse an id the binder still holds, and uploads bind what they write.
+        mBinder.Invalidate();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -156,6 +162,12 @@ namespace ZyGraphic::OGL
     void Driver::UpdateBuffer(Object ID, UInt32 Offset, ConstSpan<Byte> Data)
     {
         mBuffers[ID].Update(Offset, Data);
+
+        // Only an index upload binds where draws read, since it goes through the vertex array's index buffer.
+        if (mBuffers[ID].GetTarget() == GL_ELEMENT_ARRAY_BUFFER)
+        {
+            mBinder.Invalidate();
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -212,6 +224,7 @@ namespace ZyGraphic::OGL
 
             mPipelines[ID].Delete(mCompiler);
         }
+        mBinder.Invalidate();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -228,6 +241,7 @@ namespace ZyGraphic::OGL
     void Driver::CreateSampler(Object ID, ZyGraphic::Sampler Descriptor)
     {
         mSamplers[ID].Create(mDevice, Descriptor);
+        mBinder.Invalidate();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -244,6 +258,7 @@ namespace ZyGraphic::OGL
     void Driver::CreateTexture(Object ID, TextureLayout Layout, TextureFormat Format, Storage, Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
     {
         mTextures[ID].Create(mDevice, Layout, Format, Width, Height, Layers, Levels, Data);
+        mBinder.Invalidate();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -252,6 +267,7 @@ namespace ZyGraphic::OGL
     void Driver::UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
     {
         mTextures[ID].Update(Level, Layer, X, Y, Width, Height, Pitch, Data);
+        mBinder.Invalidate();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -269,8 +285,9 @@ namespace ZyGraphic::OGL
     {
         mProfiler.Open(Name);
 
-        mPasses[ID].Prepare(mDevice, Viewport, Colors, Depth, Stencil);
+        // The binder opens what the clear honours first, so the pass clears whatever its draws had narrowed.
         mBinder.Prepare(mPasses[ID]);
+        mPasses[ID].Prepare(mDevice, Viewport, Colors, Depth, Stencil);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -278,17 +295,20 @@ namespace ZyGraphic::OGL
 
     void Driver::Submit(ConstSpan<Command> Commands)
     {
-        // Whatever changed the context or reused an id came before the pass's draws, so they start from nothing.
-        mBinder.Invalidate();
-
         for (ConstRef<Command> Draw : Commands)
         {
             Ref<Pipeline> Pipeline = mPipelines[Draw.Pipeline];
 
             // A program still linking is skipped rather than waited for, so a load never stalls the frame.
-            if (!Pipeline.IsReady() && !Pipeline.Settle(mCompiler))
+            if (!Pipeline.IsReady())
             {
-                continue;
+                if (!Pipeline.Settle(mCompiler))
+                {
+                    continue;
+                }
+
+                // Settling may put the program in use to set its sampler units, behind the binder's back.
+                mBinder.Invalidate();
             }
 
             mBinder.Apply(Draw);
