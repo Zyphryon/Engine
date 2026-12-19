@@ -160,15 +160,9 @@ namespace ZyGraphic::D3D11
             /// The fragment stage's bytecode, or `nullptr` when it failed.
             ComPtr<ID3DBlob>                                    Fragment;
 
-            /// `true` once the compile finished, whether it succeeded or not.
+            /// `true` once the compile finished, whether it succeeded or not, `false` while it runs.
             Atomic<Bool>                                        Done     = false;
         };
-
-        /// \brief Compiles a build's stages on a thread of the system's pool.
-        ///
-        /// \param Instance The callback instance the pool runs it in.
-        /// \param Context  The build to compile.
-        static void CALLBACK OnCompile(PTP_CALLBACK_INSTANCE Instance, PVOID Context);
 
         /// \brief Creates the shaders and states from a finished build, stopping at the first that fails.
         ///
@@ -180,6 +174,12 @@ namespace ZyGraphic::D3D11
 
         /// \brief Waits until the pool is done with the build, which a compile cannot be called off from.
         void Await() const;
+
+        /// \brief Compiles a build's stages on a thread of the system's pool.
+        ///
+        /// \param Instance The callback instance the pool runs it in.
+        /// \param Context  The build to compile.
+        static void CALLBACK OnCompile(PTP_CALLBACK_INSTANCE Instance, PVOID Context);
 
     private:
 

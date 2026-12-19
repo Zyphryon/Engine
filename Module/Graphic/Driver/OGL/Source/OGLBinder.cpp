@@ -74,7 +74,8 @@ namespace ZyGraphic::OGL
     static void Point(ConstRef<Attribute> Attribute, ConstRef<Stream> Stream, SInt32 Base)
     {
         const AttributeFormat Description = Convert(Attribute.Format);
-        const ConstPtr<void>  Cursor      = reinterpret_cast<ConstPtr<void>>(Locate(Stream, Attribute.Divisor, Base) + Attribute.Offset);
+        const UInt            Offset      = Locate(Stream, Attribute.Divisor, Base) + Attribute.Offset;
+        const ConstPtr<void>  Cursor      = reinterpret_cast<ConstPtr<void>>(Offset);
 
         if (Description.Integer)
         {
@@ -82,7 +83,8 @@ namespace ZyGraphic::OGL
         }
         else
         {
-            glVertexAttribPointer(Attribute.Location, Description.Size, Description.Type, Description.Normalized, Stream.Stride, Cursor);
+            glVertexAttribPointer(
+                Attribute.Location, Description.Size, Description.Type, Description.Normalized, Stream.Stride, Cursor);
         }
         glVertexAttribDivisor(Attribute.Location, Attribute.Divisor);
     }
@@ -143,25 +145,6 @@ namespace ZyGraphic::OGL
                 }
             }
         }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference)
-    {
-        if (!Stencil.Enable)
-        {
-            glDisable(GL_STENCIL_TEST);
-            return;
-        }
-
-        glEnable(GL_STENCIL_TEST);
-        glStencilFuncSeparate(GL_FRONT, Stencil.Front.Test, Reference, Stencil.Read);
-        glStencilFuncSeparate(GL_BACK,  Stencil.Back.Test,  Reference, Stencil.Read);
-        glStencilOpSeparate(GL_FRONT, Stencil.Front.Fail, Stencil.Front.DepthFail, Stencil.Front.DepthPass);
-        glStencilOpSeparate(GL_BACK,  Stencil.Back.Fail,  Stencil.Back.DepthFail,  Stencil.Back.DepthPass);
-        glStencilMask(Stencil.Write);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -276,12 +259,9 @@ namespace ZyGraphic::OGL
 
     void Binder::ApplyScissor(ConstRef<Scissor> Scissor)
     {
-        const Bool Changed = (mCommand.Scissor.X      != Scissor.X)
-                          || (mCommand.Scissor.Y      != Scissor.Y)
-                          || (mCommand.Scissor.Width  != Scissor.Width)
-                          || (mCommand.Scissor.Height != Scissor.Height);
+        ConstRef<ZyGraphic::Scissor> Old = mCommand.Scissor;
 
-        if (!Changed)
+        if (Old.X == Scissor.X && Old.Y == Scissor.Y && Old.Width == Scissor.Width && Old.Height == Scissor.Height)
         {
             return;
         }
@@ -314,9 +294,10 @@ namespace ZyGraphic::OGL
         {
             for (UInt32 Slot = First; Slot < First + Count; ++Slot)
             {
-                const Stream New = (Slot < Draw.Vertices.GetSize() ? Draw.Vertices[Slot] : Stream());
+                const Stream New    = (Slot < Draw.Vertices.GetSize() ? Draw.Vertices[Slot] : Stream());
+                const UInt   Offset = Locate(New, Divisor(Layout, Slot), Base);
 
-                glBindVertexBuffer(Slot, mBuffers[New.Buffer].GetHandle(), Locate(New, Divisor(Layout, Slot), Base), New.Stride);
+                glBindVertexBuffer(Slot, mBuffers[New.Buffer].GetHandle(), Offset, New.Stride);
             }
         }
         else
@@ -354,11 +335,13 @@ namespace ZyGraphic::OGL
 
     void Binder::ApplyIndices(ConstRef<Stream> Indices)
     {
-        // The index buffer belongs to the vertex array, which an upload through GL_ELEMENT_ARRAY_BUFFER also changes.
-        if (mCommand.Indices != Indices)
+        if (mCommand.Indices == Indices)
         {
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mBuffers[Indices.Buffer].GetHandle());
+            return;
         }
+
+        // The index buffer belongs to the vertex array, which an upload through GL_ELEMENT_ARRAY_BUFFER also changes.
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mBuffers[Indices.Buffer].GetHandle());
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -545,11 +528,10 @@ namespace ZyGraphic::OGL
             return;
         }
 
-        if (!Valid
-            || mBlend.SrcColor != Blend.SrcColor
-            || mBlend.DstColor != Blend.DstColor
-            || mBlend.SrcAlpha != Blend.SrcAlpha
-            || mBlend.DstAlpha != Blend.DstAlpha)
+        const Bool Factors = mBlend.SrcColor != Blend.SrcColor || mBlend.DstColor != Blend.DstColor
+                          || mBlend.SrcAlpha != Blend.SrcAlpha || mBlend.DstAlpha != Blend.DstAlpha;
+
+        if (!Valid || Factors)
         {
             glBlendFuncSeparate(Blend.SrcColor, Blend.DstColor, Blend.SrcAlpha, Blend.DstAlpha);
         }
@@ -600,6 +582,25 @@ namespace ZyGraphic::OGL
         {
             glDisable(GL_POLYGON_OFFSET_FILL);
         }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Binder::ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference) const
+    {
+        if (!Stencil.Enable)
+        {
+            glDisable(GL_STENCIL_TEST);
+            return;
+        }
+
+        glEnable(GL_STENCIL_TEST);
+        glStencilFuncSeparate(GL_FRONT, Stencil.Front.Test, Reference, Stencil.Read);
+        glStencilFuncSeparate(GL_BACK,  Stencil.Back.Test,  Reference, Stencil.Read);
+        glStencilOpSeparate(GL_FRONT, Stencil.Front.Fail, Stencil.Front.DepthFail, Stencil.Front.DepthPass);
+        glStencilOpSeparate(GL_BACK,  Stencil.Back.Fail,  Stencil.Back.DepthFail,  Stencil.Back.DepthPass);
+        glStencilMask(Stencil.Write);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

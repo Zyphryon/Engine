@@ -186,13 +186,7 @@ namespace ZyGraphic::D3D11
             }
         }
 
-        const CD3D11_VIEWPORT Rect(
-            Viewport.X,
-            Viewport.Y,
-            Viewport.Width,
-            Viewport.Height,
-            Viewport.MinDepth,
-            Viewport.MaxDepth);
+        const CD3D11_VIEWPORT Rect(Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height, Viewport.MinDepth, Viewport.MaxDepth);
         Context->RSSetViewports(1, AddressOf(Rect));
     }
 

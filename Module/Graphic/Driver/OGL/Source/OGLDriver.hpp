@@ -13,7 +13,6 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "OGLBinder.hpp"
-#include "OGLCompiler.hpp"
 #include "OGLContext.hpp"
 #include "OGLProfiler.hpp"
 #include "Zyphryon.Graphic/Driver.hpp"
@@ -100,20 +99,20 @@ namespace ZyGraphic::OGL
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        Loader                                  mLoader;
-        Device                                  mDevice;
-        Context                                 mContext;
-        Compiler                                mCompiler;
-        Profiler                                mProfiler;
-        Binder                                  mBinder;
+        Loader                             mLoader;
+        Device                             mDevice;
+        Context                            mContext;
+        Compiler                           mCompiler;
+        Profiler                           mProfiler;
+        Binder                             mBinder;
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        Array<Buffer,   kMaxBuffers   + 1>      mBuffers;
-        Array<Pass,     kMaxPasses    + 1>      mPasses;
-        Array<Pipeline, kMaxPipelines + 1>      mPipelines;
-        Array<Sampler,  kMaxSamplers  + 1>      mSamplers;
-        Array<Texture,  kMaxTextures  + 1>      mTextures;
+        Array<Buffer,   kMaxBuffers   + 1> mBuffers;
+        Array<Pass,     kMaxPasses    + 1> mPasses;
+        Array<Pipeline, kMaxPipelines + 1> mPipelines;
+        Array<Sampler,  kMaxSamplers  + 1> mSamplers;
+        Array<Texture,  kMaxTextures  + 1> mTextures;
     };
 }

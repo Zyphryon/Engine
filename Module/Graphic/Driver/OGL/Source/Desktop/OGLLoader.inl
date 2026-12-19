@@ -57,6 +57,7 @@ namespace ZyGraphic::OGL
             if (Entry.Core)
             {
                 * Entry.Pointer = Find(Entry.Name);
+
                 Complete = Complete && (* Entry.Pointer != nullptr);
             }
         }
@@ -73,9 +74,7 @@ namespace ZyGraphic::OGL
         {
             if (Device.Has(Value) && !Fetch(Value, Device.GetSuffix(Value)))
             {
-                LOG_W("Graphics: The context grants {0}, but some of its entry points (suffix '{1}') are missing",
-                    ZyEnum::GetName(Value),
-                    Device.GetSuffix(Value));
+                LOG_W("Graphics: The context grants {0}, but its entry points are missing", ZyEnum::GetName(Value));
 
                 Device.Revoke(Value);
             }
@@ -94,6 +93,7 @@ namespace ZyGraphic::OGL
             if (!Entry.Core && Entry.Feature == Value)
             {
                 * Entry.Pointer = Resolve(Entry.Name, Suffix);
+
                 Complete = Complete && (* Entry.Pointer != nullptr);
             }
         }

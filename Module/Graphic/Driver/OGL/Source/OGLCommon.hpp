@@ -30,10 +30,10 @@ namespace ZyGraphic::OGL
         /// The component data type.
         GLenum    Type;
 
-        /// `true` when fixed-point data is normalized on read.
+        /// `true` when fixed-point data is normalized on read, `false` when it is read as is.
         GLboolean Normalized;
 
-        /// `true` when the attribute is read as an integer, through glVertexAttribIPointer.
+        /// `true` when the attribute is read as an integer through glVertexAttribIPointer, `false` as a float.
         Bool      Integer;
     };
 
@@ -49,30 +49,9 @@ namespace ZyGraphic::OGL
         /// The client component type, ignored for compressed formats.
         GLenum Type;
 
-        /// `true` when the format is block-compressed.
+        /// `true` when the format is block-compressed, `false` when it uploads as plain pixels.
         Bool   Compressed;
     };
-
-    /// \brief Converts \ref ShaderStage into the matching OpenGL shader type enumeration.
-    constexpr GLenum Convert(ShaderStage Value)
-    {
-        static constexpr Array kMapping = {
-            static_cast<GLenum>(GL_VERTEX_SHADER),      // ShaderStage::Vertex
-            static_cast<GLenum>(GL_FRAGMENT_SHADER),    // ShaderStage::Fragment
-        };
-        return kMapping[ZyEnum::Cast(Value)];
-    }
-
-    /// \brief Converts \ref Storage into the matching OpenGL buffer usage hint.
-    constexpr GLenum Convert(Storage Value)
-    {
-        static constexpr Array kMapping = {
-            static_cast<GLenum>(GL_STATIC_DRAW),    // Storage::Immutable
-            static_cast<GLenum>(GL_DYNAMIC_DRAW),   // Storage::Dynamic
-            static_cast<GLenum>(GL_STREAM_DRAW),    // Storage::Stream
-        };
-        return kMapping[ZyEnum::Cast(Value)];
-    }
 
     /// \brief Converts \ref BlendFactor into the matching OpenGL enumeration.
     constexpr GLenum Convert(BlendFactor Value)
@@ -129,37 +108,23 @@ namespace ZyGraphic::OGL
         return kMapping[ZyEnum::Cast(Value)];
     }
 
-    /// \brief Converts \ref Usage into the matching OpenGL buffer binding target.
-    constexpr GLenum Convert(Usage Value)
-    {
-        if (HasBit(Value, Usage::Vertex))
-        {
-            return GL_ARRAY_BUFFER;
-        }
-        if (HasBit(Value, Usage::Index))
-        {
-            return GL_ELEMENT_ARRAY_BUFFER;
-        }
-        if (HasBit(Value, Usage::Uniform))
-        {
-            return GL_UNIFORM_BUFFER;
-        }
-        return 0;
-    }
-
-    /// \brief Converts \ref TestCondition into the matching OpenGL comparison enumeration.
-    constexpr GLenum Convert(TestCondition Value)
+    /// \brief Converts \ref ShaderStage into the matching OpenGL shader type enumeration.
+    constexpr GLenum Convert(ShaderStage Value)
     {
         static constexpr Array kMapping = {
-            static_cast<GLenum>(GL_ALWAYS),                     // TestCondition::None
-            static_cast<GLenum>(GL_ALWAYS),                     // TestCondition::Always
-            static_cast<GLenum>(GL_NEVER),                      // TestCondition::Never
-            static_cast<GLenum>(GL_GREATER),                    // TestCondition::Greater
-            static_cast<GLenum>(GL_GEQUAL),                     // TestCondition::GreaterEqual
-            static_cast<GLenum>(GL_EQUAL),                      // TestCondition::Equal
-            static_cast<GLenum>(GL_NOTEQUAL),                   // TestCondition::NotEqual
-            static_cast<GLenum>(GL_LESS),                       // TestCondition::Less
-            static_cast<GLenum>(GL_LEQUAL),                     // TestCondition::LessEqual
+            static_cast<GLenum>(GL_VERTEX_SHADER),              // ShaderStage::Vertex
+            static_cast<GLenum>(GL_FRAGMENT_SHADER),            // ShaderStage::Fragment
+        };
+        return kMapping[ZyEnum::Cast(Value)];
+    }
+
+    /// \brief Converts \ref Storage into the matching OpenGL buffer usage hint.
+    constexpr GLenum Convert(Storage Value)
+    {
+        static constexpr Array kMapping = {
+            static_cast<GLenum>(GL_STATIC_DRAW),                // Storage::Immutable
+            static_cast<GLenum>(GL_DYNAMIC_DRAW),               // Storage::Dynamic
+            static_cast<GLenum>(GL_STREAM_DRAW),                // Storage::Stream
         };
         return kMapping[ZyEnum::Cast(Value)];
     }
@@ -180,6 +145,23 @@ namespace ZyGraphic::OGL
         return kMapping[ZyEnum::Cast(Value)];
     }
 
+    /// \brief Converts \ref TestCondition into the matching OpenGL comparison enumeration.
+    constexpr GLenum Convert(TestCondition Value)
+    {
+        static constexpr Array kMapping = {
+            static_cast<GLenum>(GL_ALWAYS),                     // TestCondition::None
+            static_cast<GLenum>(GL_ALWAYS),                     // TestCondition::Always
+            static_cast<GLenum>(GL_NEVER),                      // TestCondition::Never
+            static_cast<GLenum>(GL_GREATER),                    // TestCondition::Greater
+            static_cast<GLenum>(GL_GEQUAL),                     // TestCondition::GreaterEqual
+            static_cast<GLenum>(GL_EQUAL),                      // TestCondition::Equal
+            static_cast<GLenum>(GL_NOTEQUAL),                   // TestCondition::NotEqual
+            static_cast<GLenum>(GL_LESS),                       // TestCondition::Less
+            static_cast<GLenum>(GL_LEQUAL),                     // TestCondition::LessEqual
+        };
+        return kMapping[ZyEnum::Cast(Value)];
+    }
+
     /// \brief Converts \ref TextureAddress into the matching OpenGL wrap enumeration.
     constexpr GLenum Convert(TextureAddress Value)
     {
@@ -192,14 +174,25 @@ namespace ZyGraphic::OGL
         return kMapping[ZyEnum::Cast(Value)];
     }
 
-    /// \brief Converts \ref TextureAddress into the OpenGL wrap enumeration a context with or without borders can do.
+    /// \brief Converts \ref TextureAddress into the nearest OpenGL wrap enumeration a context with or without borders has.
     constexpr GLenum ConvertAddress(TextureAddress Value, Bool Border)
     {
         // Without border clamping the nearest a context can do is repeat the edge texel.
         return (Value == TextureAddress::Border && !Border) ? GL_CLAMP_TO_EDGE : Convert(Value);
     }
 
-    /// \brief Resolves the OpenGL minification filter for a \ref TextureFilter.
+    /// \brief Resolves the border color (RGBA) associated with a \ref TextureBorder.
+    constexpr ConstPtr<GLfloat> Convert(TextureBorder Value)
+    {
+        static constexpr GLfloat kMapping[][4] = {
+            { 0.0f, 0.0f, 0.0f, 1.0f },     // OpaqueBlack
+            { 1.0f, 1.0f, 1.0f, 1.0f },     // OpaqueWhite
+            { 0.0f, 0.0f, 0.0f, 0.0f },     // TransparentBlack
+        };
+        return kMapping[ZyEnum::Cast(Value)];
+    }
+
+    /// \brief Converts \ref TextureFilter into the matching OpenGL minification filter.
     constexpr GLenum ConvertMinFilter(TextureFilter Value)
     {
         static constexpr Array kMapping = {
@@ -217,7 +210,7 @@ namespace ZyGraphic::OGL
         return kMapping[ZyEnum::Cast(Value)];
     }
 
-    /// \brief Resolves the OpenGL magnification filter for a \ref TextureFilter.
+    /// \brief Converts \ref TextureFilter into the matching OpenGL magnification filter.
     constexpr GLenum ConvertMagFilter(TextureFilter Value)
     {
         switch (Value)
@@ -249,15 +242,22 @@ namespace ZyGraphic::OGL
         }
     }
 
-    /// \brief Resolves the border color (RGBA) associated with a \ref TextureBorder.
-    constexpr ConstPtr<GLfloat> Convert(TextureBorder Value)
+    /// \brief Converts \ref Usage into the matching OpenGL buffer binding target.
+    constexpr GLenum Convert(Usage Value)
     {
-        static constexpr GLfloat kMapping[][4] = {
-            { 0.0f, 0.0f, 0.0f, 1.0f },     // OpaqueBlack
-            { 1.0f, 1.0f, 1.0f, 1.0f },     // OpaqueWhite
-            { 0.0f, 0.0f, 0.0f, 0.0f },     // TransparentBlack
-        };
-        return kMapping[ZyEnum::Cast(Value)];
+        if (HasBit(Value, Usage::Vertex))
+        {
+            return GL_ARRAY_BUFFER;
+        }
+        if (HasBit(Value, Usage::Index))
+        {
+            return GL_ELEMENT_ARRAY_BUFFER;
+        }
+        if (HasBit(Value, Usage::Uniform))
+        {
+            return GL_UNIFORM_BUFFER;
+        }
+        return 0;
     }
 
     /// \brief Converts \ref VertexFormat into its generic vertex attribute description.
@@ -296,7 +296,7 @@ namespace ZyGraphic::OGL
         return AttributeFormat(static_cast<GLint>(Description.Components), Type, Normalized, Integer);
     }
 
-    /// \brief Selects the OpenGL index element type for the given index stride, in bytes.
+    /// \brief Converts an index stride, in bytes, into the matching OpenGL element type.
     constexpr GLenum ConvertIndex(UInt16 Stride)
     {
         switch (Stride)
@@ -313,6 +313,6 @@ namespace ZyGraphic::OGL
     /// \brief Converts \ref TextureFormat into the matching OpenGL representation.
     ///
     /// \param Value The engine format to look up.
-    /// \return The internal, external and type triple the format uploads and stores with.
+    /// \return The internal format, client format and type the format stores and uploads with.
     ConstRef<Format> Convert(TextureFormat Value);
 }

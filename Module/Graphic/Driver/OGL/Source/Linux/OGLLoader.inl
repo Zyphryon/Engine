@@ -41,7 +41,7 @@ namespace ZyGraphic::OGL
         }
 
         Char Buffer[128];
-        ZY_ASSERT(Name.GetSize() < sizeof(Buffer), "OpenGL: An entry point name does not fit the lookup buffer");
+        ZY_ASSERT(Name.GetSize() < sizeof(Buffer), "An entry point name does not fit the lookup buffer");
 
         Copy(Buffer, Name.GetSize(), Name.GetData());
         Buffer[Name.GetSize()] = '\0';

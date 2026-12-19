@@ -112,6 +112,7 @@ namespace ZyGraphic::OGL
         {
             Compiler.Release(mKey);
         }
-        (* this) = Pipeline();
+
+        * this = Pipeline();
     }
 }

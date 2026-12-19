@@ -204,47 +204,33 @@ namespace ZyGraphic::OGL
     {
         glDeleteTextures(1, AddressOf(mHandle));
 
-        mHandle = 0;
-        mTarget = GL_TEXTURE_2D;
-        mFormat = TextureFormat::Unspecified;
+        * this = Texture();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Texture::Upload(GLenum Face, ConstRef<Format> Format, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Size, ConstPtr<Byte> Bytes) const
+    void Texture::Upload(
+        GLenum           Face,
+        ConstRef<Format> Format,
+        UInt8            Level,
+        UInt16           Layer,
+        UInt16           X,
+        UInt16           Y,
+        UInt16           Width,
+        UInt16           Height,
+        UInt32           Size,
+        ConstPtr<Byte>   Bytes) const
     {
         if (Face == GL_TEXTURE_2D_ARRAY || Face == GL_TEXTURE_3D)
         {
             if (Format.Compressed)
             {
-                glCompressedTexSubImage3D(
-                    Face,
-                    Level,
-                    X,
-                    Y,
-                    Layer,
-                    Width,
-                    Height,
-                    1,
-                    Format.Internal,
-                    Size,
-                    Bytes);
+                glCompressedTexSubImage3D(Face, Level, X, Y, Layer, Width, Height, 1, Format.Internal, Size, Bytes);
             }
             else
             {
-                glTexSubImage3D(
-                    Face,
-                    Level,
-                    X,
-                    Y,
-                    Layer,
-                    Width,
-                    Height,
-                    1,
-                    Format.External,
-                    Format.Type,
-                    Bytes);
+                glTexSubImage3D(Face, Level, X, Y, Layer, Width, Height, 1, Format.External, Format.Type, Bytes);
             }
         }
         else

@@ -103,11 +103,7 @@ namespace ZyGraphic::OGL
             glDeleteFramebuffers(1, AddressOf(mHandle));
         }
 
-        mHandle = 0;
-        mHeight = 0;
-        mColors.Clear();
-        mDepth  = DepthAttachment();
-        mEncode = false;
+        * this = Pass();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

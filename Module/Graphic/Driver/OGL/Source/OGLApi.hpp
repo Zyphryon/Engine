@@ -92,32 +92,32 @@ using GLdouble = double;
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
 #endif
 
-inline void glDepthRange(GLdouble Near, GLdouble Far)
+ZY_INLINE void glDepthRange(GLdouble Near, GLdouble Far)
 {
     glDepthRangef(static_cast<GLfloat>(Near), static_cast<GLfloat>(Far));
 }
 
-inline void glPrimitiveRestartIndex(GLuint)
+ZY_INLINE void glPrimitiveRestartIndex(GLuint)
 {
     // WebGL always restarts on the fixed index, and has no other.
 }
 
-inline void glClipControl(GLenum Origin, GLenum Depth)
+ZY_INLINE void glClipControl(GLenum Origin, GLenum Depth)
 {
     glClipControlEXT(Origin, Depth);
 }
 
-inline void glPolygonMode(GLenum Face, GLenum Mode)
+ZY_INLINE void glPolygonMode(GLenum Face, GLenum Mode)
 {
     glPolygonModeWEBGL(Face, Mode);
 }
 
-inline void glDrawElementsBaseVertex(GLenum Mode, GLsizei Count, GLenum Type, const void * Indices, GLint Base)
+ZY_INLINE void glDrawElementsBaseVertex(GLenum Mode, GLsizei Count, GLenum Type, const void * Indices, GLint Base)
 {
     glDrawElementsInstancedBaseVertexBaseInstanceWEBGL(Mode, Count, Type, Indices, 1, Base, 0);
 }
 
-inline void glDrawElementsInstancedBaseVertex(
+ZY_INLINE void glDrawElementsInstancedBaseVertex(
     GLenum       Mode,
     GLsizei      Count,
     GLenum       Type,
@@ -128,48 +128,48 @@ inline void glDrawElementsInstancedBaseVertex(
     glDrawElementsInstancedBaseVertexBaseInstanceWEBGL(Mode, Count, Type, Indices, Instances, Base, 0);
 }
 
-inline void glMaxShaderCompilerThreads(GLuint)
+ZY_INLINE void glMaxShaderCompilerThreads(GLuint)
 {
     // The browser picks its own compiler threads, so KHR_parallel_shader_compile is only a query on the web.
 }
 
-inline void glBindVertexBuffer(GLuint, GLuint, GLintptr, GLsizei)
+ZY_INLINE void glBindVertexBuffer(GLuint, GLuint, GLintptr, GLsizei)
 {
 }
 
-inline void glVertexAttribBinding(GLuint, GLuint)
+ZY_INLINE void glVertexAttribBinding(GLuint, GLuint)
 {
 }
 
-inline void glVertexAttribFormat(GLuint, GLint, GLenum, GLboolean, GLuint)
+ZY_INLINE void glVertexAttribFormat(GLuint, GLint, GLenum, GLboolean, GLuint)
 {
 }
 
-inline void glVertexAttribIFormat(GLuint, GLint, GLenum, GLuint)
+ZY_INLINE void glVertexAttribIFormat(GLuint, GLint, GLenum, GLuint)
 {
 }
 
-inline void glVertexBindingDivisor(GLuint, GLuint)
+ZY_INLINE void glVertexBindingDivisor(GLuint, GLuint)
 {
 }
 
-inline void glBufferStorage(GLenum, GLsizeiptr, const void *, GLbitfield)
+ZY_INLINE void glBufferStorage(GLenum, GLsizeiptr, const void *, GLbitfield)
 {
 }
 
-inline void glBindBuffersRange(GLenum, GLuint, GLsizei, const GLuint *, const GLintptr *, const GLsizeiptr *)
+ZY_INLINE void glBindBuffersRange(GLenum, GLuint, GLsizei, const GLuint *, const GLintptr *, const GLsizeiptr *)
 {
 }
 
-inline void glBindSamplers(GLuint, GLsizei, const GLuint *)
+ZY_INLINE void glBindSamplers(GLuint, GLsizei, const GLuint *)
 {
 }
 
-inline void glBindTextures(GLuint, GLsizei, const GLuint *)
+ZY_INLINE void glBindTextures(GLuint, GLsizei, const GLuint *)
 {
 }
 
-inline void glProgramUniform1i(GLuint, GLint, GLint)
+ZY_INLINE void glProgramUniform1i(GLuint, GLint, GLint)
 {
 }
 

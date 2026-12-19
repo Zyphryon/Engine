@@ -22,7 +22,15 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static void Split(TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, Bool Volume, ConstSpan<Byte> Data, Ref<Sequence<D3D11_SUBRESOURCE_DATA>> Output)
+    static void Split(
+        TextureFormat                         Format,
+        UInt16                                Width,
+        UInt16                                Height,
+        UInt16                                Layers,
+        UInt8                                 Levels,
+        Bool                                  Volume,
+        ConstSpan<Byte>                       Data,
+        Ref<Sequence<D3D11_SUBRESOURCE_DATA>> Output)
     {
         ConstPtr<Byte> Bytes = Data.GetData();
 
@@ -78,7 +86,17 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Texture::Create(ConstRef<Device> Device, TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
+    void Texture::Create(
+        ConstRef<Device> Device,
+        TextureLayout    Layout,
+        TextureFormat    Format,
+        Storage          Storage,
+        Usage            Usage,
+        UInt16           Width,
+        UInt16           Height,
+        UInt16           Layers,
+        UInt8            Levels,
+        ConstSpan<Byte>  Data)
     {
         const Bool Cube = (Layout == TextureLayout::TextureCube);
 
@@ -162,7 +180,16 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Texture::Update(ConstRef<Device> Device, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
+    void Texture::Update(
+        ConstRef<Device> Device,
+        UInt8            Level,
+        UInt16           Layer,
+        UInt16           X,
+        UInt16           Y,
+        UInt16           Width,
+        UInt16           Height,
+        UInt32           Pitch,
+        ConstSpan<Byte>  Data)
     {
         constexpr D3D11_COPY_FLAGS Flags = D3D11_COPY_NO_OVERWRITE;
 

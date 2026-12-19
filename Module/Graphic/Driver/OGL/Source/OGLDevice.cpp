@@ -134,8 +134,11 @@ namespace ZyGraphic::OGL
 
     Bool Device::Initialize()
     {
+        const UInt32 Major = ReadLimit(GL_MAJOR_VERSION);
+        const UInt32 Minor = Min(ReadLimit(GL_MINOR_VERSION), 9u);
+
         mProfile  = ParseProfile(ReadString(GL_VERSION));
-        mVersion  = static_cast<UInt8>(Min(ReadLimit(GL_MAJOR_VERSION) * 10 + Min(ReadLimit(GL_MINOR_VERSION), 9u), 0xFFu));
+        mVersion  = static_cast<UInt8>(Min(Major * 10 + Minor, 0xFFu));
         mLanguage = ParseLanguage(ReadString(GL_SHADING_LANGUAGE_VERSION));
 
         for (UInt32 Index = 0, Count = ReadLimit(GL_NUM_EXTENSIONS); Index < Count; ++Index)
@@ -148,9 +151,7 @@ namespace ZyGraphic::OGL
 
         if (!IsBaseline(mProfile, mVersion))
         {
-            LOG_E("Graphics: The context ({0} {1}) is older than OpenGL 3.3 and OpenGL ES 3.0",
-                ZyEnum::GetName(mProfile),
-                mVersion);
+            LOG_E("Graphics: ({0} {1}) is older than OpenGL 3.3 and OpenGL ES 3.0", ZyEnum::GetName(mProfile), mVersion);
             return false;
         }
 
@@ -186,32 +187,6 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Device::HasExtension(Text Name) const
-    {
-        return mExtensions.Contains(HashName(Name));
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Device::IsCore(Feature Value) const
-    {
-        ConstRef<Version> Entry = kVersions[ZyEnum::Cast(Value)];
-
-        switch (mProfile)
-        {
-        case Profile::Desktop:
-            return Entry.Desktop  != 0 && mVersion >= Entry.Desktop;
-        case Profile::Embedded:
-            return Entry.Embedded != 0 && mVersion >= Entry.Embedded;
-        default:
-            return Entry.Web;
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     void Device::Revoke(Feature Value)
     {
         mFeatures.Reset(ZyEnum::Cast(Value));
@@ -223,7 +198,7 @@ namespace ZyGraphic::OGL
 
     void Device::Describe()
     {
-        static constexpr Text kBackends[] = { "OpenGL", "OpenGLES", "WebGL" };
+        static constexpr Array<Text, 3> kBackends = { "OpenGL", "OpenGLES", "WebGL" };
 
         mDescription.Backend  = kBackends[ZyEnum::Cast(mProfile)];
         mDescription.Language = ShaderLanguage::GLSL;
@@ -261,5 +236,31 @@ namespace ZyGraphic::OGL
         Ref<Adapter> Adapter = mDescription.Adapters.Append();
         Adapter.Description  = ReadString(GL_RENDERER);
         Adapter.Memory       = 0;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Device::HasExtension(Text Name) const
+    {
+        return mExtensions.Contains(HashName(Name));
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Device::IsCore(Feature Value) const
+    {
+        ConstRef<Version> Entry = kVersions[ZyEnum::Cast(Value)];
+
+        switch (mProfile)
+        {
+        case Profile::Desktop:
+            return Entry.Desktop  != 0 && mVersion >= Entry.Desktop;
+        case Profile::Embedded:
+            return Entry.Embedded != 0 && mVersion >= Entry.Embedded;
+        default:
+            return Entry.Web;
+        }
     }
 }

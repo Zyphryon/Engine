@@ -39,7 +39,7 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool Inspect(ConstRef<Loader> Loader, HDC Device, Ref<WGLBootstrap> Output)
+    static Bool Inspect(ConstRef<Loader> Loader, HDC Surface, Ref<WGLBootstrap> Output)
     {
         PIXELFORMATDESCRIPTOR Descriptor { };
         Descriptor.nSize      = sizeof(Descriptor);
@@ -48,31 +48,33 @@ namespace ZyGraphic::OGL
         Descriptor.iPixelType = PFD_TYPE_RGBA;
         Descriptor.cColorBits = 32;
 
-        const SInt32 Format = ::ChoosePixelFormat(Device, AddressOf(Descriptor));
+        const SInt32 Format = ::ChoosePixelFormat(Surface, AddressOf(Descriptor));
 
-        if (Format == 0 || !::SetPixelFormat(Device, Format, AddressOf(Descriptor)))
+        if (Format == 0 || !::SetPixelFormat(Surface, Format, AddressOf(Descriptor)))
         {
             return false;
         }
 
-        const auto CreateContext = Resolve<WGLCreateContext>(Loader, "wglCreateContext");
-        const auto DeleteContext = Resolve<WGLDeleteContext>(Loader, "wglDeleteContext");
-        const auto MakeCurrent   = Resolve<WGLMakeCurrent>(Loader, "wglMakeCurrent");
+        const WGLCreateContext CreateContext = Resolve<WGLCreateContext>(Loader, "wglCreateContext");
+        const WGLDeleteContext DeleteContext = Resolve<WGLDeleteContext>(Loader, "wglDeleteContext");
+        const WGLMakeCurrent   MakeCurrent   = Resolve<WGLMakeCurrent>(Loader, "wglMakeCurrent");
 
-        const HGLRC Handle = CreateContext ? CreateContext(Device) : nullptr;
+        const HGLRC Handle = CreateContext ? CreateContext(Surface) : nullptr;
 
         if (Handle == nullptr)
         {
             return false;
         }
 
-        const Bool Current = MakeCurrent(Device, Handle);
+        const Bool Current = MakeCurrent(Surface, Handle);
 
         if (Current)
         {
-            if (const auto GetExtensions = Resolve<WGLGetExtensionsStringARB>(Loader, "wglGetExtensionsStringARB"))
+            const WGLGetExtensionsStringARB GetExtensions = Resolve<WGLGetExtensionsStringARB>(Loader, "wglGetExtensionsStringARB");
+
+            if (GetExtensions)
             {
-                Output.Extensions = StrConvert(GetExtensions(Device));
+                Output.Extensions = StrConvert(GetExtensions(Surface));
             }
 
             Output.ChoosePixelFormat    = Resolve<WGLChoosePixelFormatARB>(Loader, "wglChoosePixelFormatARB");
@@ -104,7 +106,7 @@ namespace ZyGraphic::OGL
             return false;
         }
 
-        const HWND Window = ::CreateWindowExW(
+        const HWND Window  = ::CreateWindowExW(
             0,
             Class.lpszClassName,
             L"",
@@ -117,13 +119,13 @@ namespace ZyGraphic::OGL
             nullptr,
             Class.hInstance,
             nullptr);
-        const HDC  Device = Window ? ::GetDC(Window) : nullptr;
+        const HDC  Surface = Window ? ::GetDC(Window) : nullptr;
 
-        const Bool Result = Device && Inspect(Loader, Device, Output);
+        const Bool Result = Surface && Inspect(Loader, Surface, Output);
 
-        if (Device)
+        if (Surface)
         {
-            ::ReleaseDC(Window, Device);
+            ::ReleaseDC(Window, Surface);
         }
 
         if (Window)
@@ -200,11 +202,7 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool Choose(
-        ConstRef<WGLBootstrap>  Interface,
-        HDC                     Surface,
-        ConstRef<Configuration> Config,
-        Ref<SInt32>             Format)
+    static Bool Choose(ConstRef<WGLBootstrap> Interface, HDC Surface, ConstRef<Configuration> Config, Ref<SInt32> Format)
     {
         SInt32 Color;
         SInt32 Alpha;
@@ -250,17 +248,19 @@ namespace ZyGraphic::OGL
 
     static Bool ChooseFormat(ConstRef<WGLBootstrap> Interface, HDC Surface, Ref<Configuration> Config)
     {
+        const Bool Float = HasToken(Interface.Extensions, "WGL_ARB_pixel_format_float");
+        const Bool Gamma = HasToken(Interface.Extensions, "WGL_ARB_framebuffer_sRGB")
+                        || HasToken(Interface.Extensions, "WGL_EXT_framebuffer_sRGB");
+
         // A floating-point back-buffer needs a pixel type of its own, so without it the request falls back to 8 bits.
-        if (Config.ColorFormat == TextureFormat::RGBA16Float && !HasToken(Interface.Extensions, "WGL_ARB_pixel_format_float"))
+        if (Config.ColorFormat == TextureFormat::RGBA16Float && !Float)
         {
             LOG_W("Graphics: The driver lacks WGL_ARB_pixel_format_float, so the back-buffer stays at 8 bits");
 
             Config.ColorFormat = TextureFormat::RGBA8UIntNorm;
         }
 
-        if (Config.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB
-            && !HasToken(Interface.Extensions, "WGL_ARB_framebuffer_sRGB")
-            && !HasToken(Interface.Extensions, "WGL_EXT_framebuffer_sRGB"))
+        if (Config.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB && !Gamma)
         {
             LOG_W("Graphics: The driver cannot present an sRGB back-buffer");
 

@@ -53,7 +53,12 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Binder::Binder(ConstRef<Device> Device, ConstSpan<Buffer> Buffers, ConstSpan<Pipeline> Pipelines, ConstSpan<Sampler> Samplers, ConstSpan<Texture> Textures)
+    Binder::Binder(
+        ConstRef<Device>    Device,
+        ConstSpan<Buffer>   Buffers,
+        ConstSpan<Pipeline> Pipelines,
+        ConstSpan<Sampler>  Samplers,
+        ConstSpan<Texture>  Textures)
         : mDevice    { Device },
           mBuffers   { Buffers },
           mPipelines { Pipelines },

@@ -35,7 +35,12 @@ namespace ZyGraphic::D3D11
         /// \param Pipelines The pipeline table the draws index.
         /// \param Samplers  The sampler table the draws' samplers index.
         /// \param Textures  The texture table the draws' textures index.
-        Binder(ConstRef<Device> Device, ConstSpan<Buffer> Buffers, ConstSpan<Pipeline> Pipelines, ConstSpan<Sampler> Samplers, ConstSpan<Texture> Textures);
+        Binder(
+            ConstRef<Device>    Device,
+            ConstSpan<Buffer>   Buffers,
+            ConstSpan<Pipeline> Pipelines,
+            ConstSpan<Sampler>  Samplers,
+            ConstSpan<Texture>  Textures);
 
         /// \brief Forgets the last draw, so the next one is compared against an empty one.
         void Invalidate();

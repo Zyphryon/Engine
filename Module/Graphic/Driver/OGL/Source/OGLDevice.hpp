@@ -62,8 +62,77 @@ namespace ZyGraphic::OGL
     {
     public:
 
-        /// The number of features a context is checked for.
-        static constexpr UInt kFeatures = ZyEnum::Count<Feature>();
+        /// \brief Constructs an empty device that offers no feature until \ref Initialize reads a context.
+        Device();
+
+        /// \brief Records an extension the platform enabled on its own, before \ref Initialize resolves the features.
+        ///
+        /// \param Name The extension's name, without the `GL_` prefix.
+        void Grant(Text Name);
+
+        /// \brief Reads what the current context is through its loaded baseline, and resolves what it offers.
+        ///
+        /// \return `true` when the context reaches the baseline, `false` otherwise.
+        Bool Initialize();
+
+        /// \brief Withdraws a feature, after one of its entry points turned out to be missing.
+        ///
+        /// \param Value The feature to withdraw.
+        void Revoke(Feature Value);
+
+        /// \brief Fills the description of the context, once every feature missing an entry point is withdrawn.
+        void Describe();
+
+        /// \brief Gets the suffix the entry points of a granted feature carry.
+        ///
+        /// \param Value The feature whose suffix is returned.
+        /// \return The vendor suffix, empty where the entry points keep their core name.
+        ZY_INLINE Text GetSuffix(Feature Value) const
+        {
+            const UInt8 Grant = mGrants[ZyEnum::Cast(Value)];
+            return (Grant == kNoAlias ? Text() : kAliases[Grant].Suffix);
+        }
+
+        /// \brief Checks whether the context offers a feature.
+        ///
+        /// \param Value The feature to look for.
+        /// \return `true` when its version or an extension grants the feature, `false` otherwise.
+        ZY_INLINE Bool Has(Feature Value) const
+        {
+            return mFeatures.Test(ZyEnum::Cast(Value));
+        }
+
+        /// \brief Gets the flavour of OpenGL the context turned out to be.
+        ///
+        /// \return The profile read from the context's version string.
+        ZY_INLINE Profile GetProfile() const
+        {
+            return mProfile;
+        }
+
+        /// \brief Gets the version of the context, as major * 10 + minor.
+        ///
+        /// \return The version of the context, such as `46` for 4.6 or `30` for ES 3.0.
+        ZY_INLINE UInt8 GetVersion() const
+        {
+            return mVersion;
+        }
+
+        /// \brief Gets the version of the shading language the context compiles, as major * 100 + minor.
+        ///
+        /// \return The shading language version, such as `460` for 4.60 or `300` for ES 3.00.
+        ZY_INLINE UInt16 GetLanguage() const
+        {
+            return mLanguage;
+        }
+
+        /// \brief Gets the backend, tier, formats, limits and adapter of the context.
+        ///
+        /// \return The description filled once the context was read.
+        ZY_INLINE ConstRef<Description> GetDescription() const
+        {
+            return mDescription;
+        }
 
     private:
 
@@ -92,6 +161,9 @@ namespace ZyGraphic::OGL
             /// The suffix of the entry points the extension adds, empty where they keep the core name.
             Text    Suffix;
         };
+
+        /// The number of features a context is checked for.
+        static constexpr UInt kFeatures = ZyEnum::Count<Feature>();
 
         /// The versions of each feature, in the order \ref Feature declares them.
         static constexpr Version kVersions[] = {
@@ -170,98 +242,16 @@ namespace ZyGraphic::OGL
         /// The grant recorded for a feature its version made core, or that nothing granted.
         static constexpr UInt8 kNoAlias = 0xFF;
 
-    public:
-
-        /// \brief Constructs an empty device that offers no feature until \ref Initialize reads a context.
-        Device();
-
-        /// \brief Records an extension the platform enabled on its own, which the context does not list.
-        ///
-        /// \note Must be called before \ref Initialize, which resolves the features from every name it holds.
-        ///
-        /// \param Name The extension's name, without the `GL_` prefix.
-        void Grant(Text Name);
-
-        /// \brief Reads what the current context is and resolves what it offers.
-        ///
-        /// \note The context's baseline entry points must already be loaded, as the context is read through them.
-        ///
-        /// \return `true` when the context reaches the baseline, `false` otherwise.
-        Bool Initialize();
-
-        /// \brief Withdraws a feature, after one of its entry points turned out to be missing.
-        ///
-        /// \param Value The feature to withdraw.
-        void Revoke(Feature Value);
-
-        /// \brief Fills the description with the backend, tier, formats, limits and adapter of the context.
-        ///
-        /// \note Called once every feature whose entry points are missing has been withdrawn.
-        void Describe();
-
-        /// \brief Gets the suffix the entry points of a granted feature carry.
-        ///
-        /// \param Value The feature whose suffix is returned.
-        /// \return The vendor suffix, empty where the entry points keep their core name.
-        ZY_INLINE Text GetSuffix(Feature Value) const
-        {
-            const UInt8 Grant = mGrants[ZyEnum::Cast(Value)];
-            return (Grant == kNoAlias ? Text() : kAliases[Grant].Suffix);
-        }
-
-        /// \brief Checks whether the context offers a feature.
-        ///
-        /// \param Value The feature to look for.
-        /// \return `true` when the feature is granted, by its version or an extension, otherwise `false`.
-        ZY_INLINE Bool Has(Feature Value) const
-        {
-            return mFeatures.Test(ZyEnum::Cast(Value));
-        }
-
-        /// \brief Gets the flavour of OpenGL the context turned out to be.
-        ///
-        /// \return The profile read from the context's version string.
-        ZY_INLINE Profile GetProfile() const
-        {
-            return mProfile;
-        }
-
-        /// \brief Gets the version of the context, as major * 10 + minor.
-        ///
-        /// \return The version of the context, such as `46` for 4.6 or `30` for ES 3.0.
-        ZY_INLINE UInt8 GetVersion() const
-        {
-            return mVersion;
-        }
-
-        /// \brief Gets the version of the shading language the context compiles, as major * 100 + minor.
-        ///
-        /// \return The shading language version, such as `460` for 4.60 or `300` for ES 3.00.
-        ZY_INLINE UInt16 GetLanguage() const
-        {
-            return mLanguage;
-        }
-
-        /// \brief Gets the backend, tier, formats, limits and adapter of the context.
-        ///
-        /// \return The description filled once the context was read.
-        ZY_INLINE ConstRef<Description> GetDescription() const
-        {
-            return mDescription;
-        }
-
-    private:
-
         /// \brief Checks whether the context lists an extension.
         ///
         /// \param Name The extension's name, without the `GL_` prefix.
-        /// \return `true` when the context lists the extension or the platform granted it, otherwise `false`.
+        /// \return `true` when the context lists the extension or the platform granted it, `false` otherwise.
         Bool HasExtension(Text Name) const;
 
         /// \brief Checks whether the context's version reaches a feature's core version.
         ///
         /// \param Value The feature to check.
-        /// \return `true` when the version alone grants the feature, otherwise `false`.
+        /// \return `true` when the version alone grants the feature, `false` otherwise.
         Bool IsCore(Feature Value) const;
 
     private:

@@ -30,7 +30,7 @@ namespace ZyGraphic::D3D11
         // Every driver call runs on the GPU thread, so the runtime need not lock.
         constexpr UINT Flags = D3D11_CREATE_DEVICE_SINGLETHREADED;
 
-        constexpr D3D_FEATURE_LEVEL kLevels[] = {
+        static constexpr Array kLevels = {
             D3D_FEATURE_LEVEL_11_1,
             D3D_FEATURE_LEVEL_11_0,
             D3D_FEATURE_LEVEL_10_1,
@@ -42,8 +42,8 @@ namespace ZyGraphic::D3D11
             Type,
             nullptr,
             Flags,
-            kLevels,
-            _countof(kLevels),
+            kLevels.GetData(),
+            kLevels.GetSize(),
             D3D11_SDK_VERSION,
             Device.ReleaseAndGetAddressOf(),
             nullptr,

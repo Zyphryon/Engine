@@ -21,7 +21,7 @@
 
 namespace ZyGraphic::OGL
 {
-    /// \brief Represents a color attachment of a pass, what happens to it at either end.
+    /// \brief Represents a color attachment of a pass and what happens to it at either end.
     struct Attachment final
     {
         /// The operation performed on the attachment when the pass begins.
@@ -41,14 +41,14 @@ namespace ZyGraphic::OGL
 
         /// \brief Describes the window's own framebuffer, which the display pass draws into.
         ///
-        /// \param Config The configuration the window was granted, its height and depth format.
+        /// \param Config The configuration the window was granted, which gives the pass its height and depth format.
         void Create(ConstRef<Configuration> Config);
 
         /// \brief Creates a framebuffer over the given textures.
         ///
         /// \param Colors   The color attachments, in binding order.
         /// \param Depth    The depth attachment, whose target is `0` when the pass has none.
-        /// \param Textures The driver's textures, indexed by the attachments' targets.
+        /// \param Textures The texture table the attachments' targets index.
         /// \return `true` when the framebuffer is complete, `false` otherwise.
         Bool Create(ConstSpan<ColorAttachment> Colors, DepthAttachment Depth, ConstSpan<Texture> Textures);
 
@@ -66,7 +66,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Discards every attachment whose store action asks for it.
         ///
-        /// \param Device The device of the context.
+        /// \param Device The device of the context, which decides whether discards are issued.
         void Commit(ConstRef<Device> Device);
 
         /// \brief Gets the height of the window, which the display's window coordinates are flipped against.

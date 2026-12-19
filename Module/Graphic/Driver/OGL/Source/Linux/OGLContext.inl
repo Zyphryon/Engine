@@ -63,11 +63,7 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static GLXContext CreateContext(
-        ConstRef<GLXInterface> Interface,
-        Ptr<::Display>         Connection,
-        GLXFBConfig            Config,
-        UInt8                  Version)
+    static GLXContext CreateContext(ConstRef<GLXInterface> Interface, Ptr<::Display> Connection, GLXFBConfig Config, UInt8 Version)
     {
         const SInt32 Attributes[] =
         {
@@ -174,9 +170,11 @@ namespace ZyGraphic::OGL
                 continue;
             }
 
-            if (!GetConfigAttribute(Interface, Connection, Config, GLX_DOUBLEBUFFER)                     ||
-                !(GetConfigAttribute(Interface, Connection, Config, GLX_DRAWABLE_TYPE) & GLX_WINDOW_BIT) ||
-                !(GetConfigAttribute(Interface, Connection, Config, GLX_RENDER_TYPE)   & GLX_RGBA_BIT))
+            const Bool Buffered = GetConfigAttribute(Interface, Connection, Config, GLX_DOUBLEBUFFER) != 0;
+            const Bool Windowed = GetConfigAttribute(Interface, Connection, Config, GLX_DRAWABLE_TYPE) & GLX_WINDOW_BIT;
+            const Bool Colored  = GetConfigAttribute(Interface, Connection, Config, GLX_RENDER_TYPE)   & GLX_RGBA_BIT;
+
+            if (!Buffered || !Windowed || !Colored)
             {
                 continue;
             }
@@ -282,8 +280,9 @@ namespace ZyGraphic::OGL
         // A context left current to the ended drawing thread is refused with an X error, which would end the process.
         GetRejection() = false;
 
-        const XErrorHandler Previous = ::XSetErrorHandler(OnError);
-        const Bool          Current  = Resolve<GLXMakeCurrent>(* mLoader, "glXMakeCurrent")(Connection, Drawable, mHandle);
+        const GLXMakeCurrent MakeCurrent = Resolve<GLXMakeCurrent>(* mLoader, "glXMakeCurrent");
+        const XErrorHandler  Previous    = ::XSetErrorHandler(OnError);
+        const Bool           Current     = MakeCurrent(Connection, Drawable, mHandle);
 
         ::XSync(Connection, False);
         ::XSetErrorHandler(Previous);
@@ -356,10 +355,10 @@ namespace ZyGraphic::OGL
         SInt32 StencilBits;
         ResolveDepthBits(mConfig.DepthFormat, DepthBits, StencilBits);
 
-        GLXFBConfig Selection = nullptr;
+        const VisualID Visual    = ::XVisualIDFromVisual(Attributes.visual);
+        GLXFBConfig    Selection = nullptr;
 
-        if (!SelectConfig(
-            Interface, Connection, Screen, ::XVisualIDFromVisual(Attributes.visual), DepthBits, StencilBits, Selection))
+        if (!SelectConfig(Interface, Connection, Screen, Visual, DepthBits, StencilBits, Selection))
         {
             LOG_E("Graphics: No framebuffer configuration matches with {0}-bit depth and {1}-bit stencil", DepthBits, StencilBits);
             return false;
@@ -402,9 +401,10 @@ namespace ZyGraphic::OGL
             mMesa     = true;
         }
 
+        const Bool Gamma = GetConfigAttribute(Interface, Connection, Selection, GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB) != 0;
+
         // Writes to the window are gamma-encoded only when its visual can carry an sRGB back-buffer.
-        if (mConfig.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB
-            && GetConfigAttribute(Interface, Connection, Selection, GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB) == 0)
+        if (mConfig.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB && !Gamma)
         {
             LOG_W("Graphics: The window's visual cannot present an sRGB back-buffer");
 

@@ -40,17 +40,13 @@ namespace ZyGraphic::D3D11
         /// \return `true` if the swapchain was created, `false` otherwise.
         Bool Create(ConstRef<Device> Device, HWND Window, ConstRef<Configuration> Config);
 
-        /// \brief Resizes the back buffers, keeping their old size when that fails.
-        ///
-        /// \note No view of the back buffer may be alive, bound or held, when this is called.
+        /// \brief Resizes the back buffers, which no view may still hold, keeping their old size when that fails.
         ///
         /// \param Width  The new width of the back buffers in pixels.
         /// \param Height The new height of the back buffers in pixels.
         void Resize(UInt16 Width, UInt16 Height);
 
-        /// \brief Presents the back buffer, then waits until the swapchain can take another frame.
-        ///
-        /// \note Presentation waits for the vertical blank when it is tearless.
+        /// \brief Presents the back buffer, on the vertical blank when tearless, then waits until another frame fits.
         void Present();
 
         /// \brief Gets the back buffer the display pass renders into.

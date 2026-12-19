@@ -278,7 +278,7 @@ namespace ZyGraphic::OGL
 
     void Driver::Submit(ConstSpan<Command> Commands)
     {
-        // Whatever changed the context or reused an id happened before the pass's draws arrived, so they start from nothing.
+        // Whatever changed the context or reused an id came before the pass's draws, so they start from nothing.
         mBinder.Invalidate();
 
         for (ConstRef<Command> Draw : Commands)

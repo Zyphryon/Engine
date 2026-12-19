@@ -47,9 +47,7 @@ namespace ZyGraphic::OGL
         /// \brief Deletes the buffer object and returns to the empty state.
         void Delete();
 
-        /// \brief Maps a range of the buffer for writing, discarding its previous contents.
-        ///
-        /// \note A dynamic buffer first waits for the GPU to finish the copy its last \ref Unmap issued.
+        /// \brief Maps a range for writing, discarding its contents, once the copy the last \ref Unmap issued is done.
         ///
         /// \param Offset The byte offset the range starts at.
         /// \param Size   The size of the range, in bytes.
@@ -63,7 +61,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Gets the buffer object.
         ///
-        /// \return The OpenGL name of the buffer, `0` when none was created.
+        /// \return The OpenGL name of the buffer, or `0` when none was created.
         ZY_INLINE GLuint GetHandle() const
         {
             return mHandle;

@@ -98,12 +98,7 @@ namespace ZyGraphic::OGL
         glDeleteBuffers(1, AddressOf(mStaging));
         glDeleteSync(mFence);
 
-        mHandle  = 0;
-        mStaging = 0;
-        mTarget  = 0;
-        mMemory  = nullptr;
-        mFence   = nullptr;
-        mOffset  = 0;
+        * this = Buffer();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -121,6 +116,7 @@ namespace ZyGraphic::OGL
 
                 mFence = nullptr;
             }
+
             mOffset = Offset;
             return mMemory + Offset;
         }

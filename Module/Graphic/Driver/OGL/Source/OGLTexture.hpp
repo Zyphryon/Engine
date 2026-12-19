@@ -31,11 +31,9 @@ namespace ZyGraphic::OGL
 
         /// \brief Creates the texture object, allocates every level of every slice and uploads the initial contents.
         ///
-        /// \note The context must have the format, though its description leaves out S3TC sRGB and 16-bit normalized.
-        ///
-        /// \param Device The device of the context.
+        /// \param Device The device of the context, whose features the format is checked against.
         /// \param Layout The kind of texture to create.
-        /// \param Format The format the texels are stored in.
+        /// \param Format The format the texels are stored in, which the context must offer, listed or not.
         /// \param Width  The width of the base level, in texels.
         /// \param Height The height of the base level, in texels.
         /// \param Layers The number of array layers or the depth of a volume, ignored for cube textures.
@@ -68,7 +66,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Gets the texture object.
         ///
-        /// \return The OpenGL name of the texture, `0` when none was created.
+        /// \return The OpenGL name of the texture, or `0` when none was created.
         ZY_INLINE GLuint GetHandle() const
         {
             return mHandle;
@@ -104,7 +102,17 @@ namespace ZyGraphic::OGL
         /// \param Height The height of the region, in texels.
         /// \param Size   The size of the compressed data, in bytes, ignored for an uncompressed format.
         /// \param Bytes  The texels to write.
-        void Upload(GLenum Face, ConstRef<Format> Format, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Size, ConstPtr<Byte> Bytes) const;
+        void Upload(
+            GLenum           Face,
+            ConstRef<Format> Format,
+            UInt8            Level,
+            UInt16           Layer,
+            UInt16           X,
+            UInt16           Y,
+            UInt16           Width,
+            UInt16           Height,
+            UInt32           Size,
+            ConstPtr<Byte>   Bytes) const;
 
     private:
 

@@ -46,7 +46,7 @@ namespace ZyGraphic::OGL
         }
 
         Char Buffer[128];
-        ZY_ASSERT(Name.GetSize() < sizeof(Buffer), "OpenGL: An entry point name does not fit the lookup buffer");
+        ZY_ASSERT(Name.GetSize() < sizeof(Buffer), "An entry point name does not fit the lookup buffer");
 
         Copy(Buffer, Name.GetSize(), Name.GetData());
         Buffer[Name.GetSize()] = '\0';
@@ -55,7 +55,7 @@ namespace ZyGraphic::OGL
         const PROC Address = reinterpret_cast<Finder>(mFinder)(Buffer);
         const UInt Value   = reinterpret_cast<UInt>(Address);
 
-        if (Value > 3 && Value != ~UInt(0))
+        if (Value > 3 && Value != ~static_cast<UInt>(0))
         {
             return reinterpret_cast<Ptr<void>>(Address);
         }

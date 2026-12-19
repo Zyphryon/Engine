@@ -40,7 +40,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Gets the sampler object.
         ///
-        /// \return The OpenGL name of the sampler, `0` when none was created.
+        /// \return The OpenGL name of the sampler, or `0` when none was created.
         ZY_INLINE GLuint GetHandle() const
         {
             return mHandle;

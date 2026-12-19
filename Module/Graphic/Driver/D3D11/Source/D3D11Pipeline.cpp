@@ -32,7 +32,7 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool CreatePixel(Ptr<ID3D11Device1> Device, Ptr<ID3DBlob> Bytecode, Ref<ComPtr<ID3D11PixelShader>> Output)
+    static Bool CreateFragment(Ptr<ID3D11Device1> Device, Ptr<ID3DBlob> Bytecode, Ref<ComPtr<ID3D11PixelShader>> Output)
     {
         const ConstPtr<void> Data = Bytecode->GetBufferPointer();
         const SIZE_T         Size = Bytecode->GetBufferSize();
@@ -121,9 +121,7 @@ namespace ZyGraphic::D3D11
             Element.Format               = Convert(Attribute.Format);
             Element.AlignedByteOffset    = Attribute.Offset;
             Element.InputSlot            = Attribute.Stream;
-            Element.InputSlotClass       = Attribute.Divisor
-                ? D3D11_INPUT_PER_INSTANCE_DATA
-                : D3D11_INPUT_PER_VERTEX_DATA;
+            Element.InputSlotClass       = Attribute.Divisor ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA;
             Element.InstanceDataStepRate = Attribute.Divisor;
         }
 
@@ -270,6 +268,54 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Bool Pipeline::Assemble(ConstRef<Device> Device, ConstRef<Compiler> Compiler, ConstRef<Build> Source)
+    {
+        const Ptr<ID3D11Device1> Handle   = Device.GetHandle();
+        const Ptr<ID3DBlob>      Vertex   = Source.Vertex.Get();
+        const Ptr<ID3DBlob>      Fragment = Source.Fragment.Get();
+
+        if (!Vertex || !Fragment)
+        {
+            return false;
+        }
+
+        if (!CreateVertex(Handle, Vertex, mVertex) || !CreateFragment(Handle, Fragment, mFragment))
+        {
+            return false;
+        }
+
+        if (!CreateUsage(Compiler, Vertex, mUsages[ZyEnum::Cast(ShaderStage::Vertex)]))
+        {
+            return false;
+        }
+
+        if (!CreateUsage(Compiler, Fragment, mUsages[ZyEnum::Cast(ShaderStage::Fragment)]))
+        {
+            return false;
+        }
+
+        mTopology = Convert(Source.States.Topology);
+
+        return CreateBlend(Handle, Source.States, mBlend)
+            && CreateDepth(Handle, Source.States, mDepth)
+            && CreateRaster(Handle, Source.States, mRaster)
+            && CreateLayout(Handle, Source.Signature, Vertex, mLayout);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Pipeline::Await() const
+    {
+        while (mBuild && !mBuild->Done.load(std::memory_order_acquire))
+        {
+            ::SwitchToThread();
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void CALLBACK Pipeline::OnCompile(PTP_CALLBACK_INSTANCE Instance, PVOID Context)
     {
         ZY_PROFILE_SCOPE("Graphics::Compile");
@@ -294,53 +340,5 @@ namespace ZyGraphic::D3D11
             Source->Fragment = Source->Compiler->Compile(Source->Sources[1], Source->Tier, ShaderStage::Fragment, Macros.GetData());
         }
         Source->Done.store(true, std::memory_order_release);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Pipeline::Assemble(ConstRef<Device> Device, ConstRef<Compiler> Compiler, ConstRef<Build> Source)
-    {
-        const Ptr<ID3D11Device1> Handle = Device.GetHandle();
-        const Ptr<ID3DBlob>      VSCode = Source.Vertex.Get();
-        const Ptr<ID3DBlob>      PSCode = Source.Fragment.Get();
-
-        if (!VSCode || !PSCode)
-        {
-            return false;
-        }
-
-        if (!CreateVertex(Handle, VSCode, mVertex) || !CreatePixel(Handle, PSCode, mFragment))
-        {
-            return false;
-        }
-
-        if (!CreateUsage(Compiler, VSCode, mUsages[ZyEnum::Cast(ShaderStage::Vertex)]))
-        {
-            return false;
-        }
-
-        if (!CreateUsage(Compiler, PSCode, mUsages[ZyEnum::Cast(ShaderStage::Fragment)]))
-        {
-            return false;
-        }
-
-        mTopology = Convert(Source.States.Topology);
-
-        return CreateBlend(Handle, Source.States, mBlend)
-            && CreateDepth(Handle, Source.States, mDepth)
-            && CreateRaster(Handle, Source.States, mRaster)
-            && CreateLayout(Handle, Source.Signature, VSCode, mLayout);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Pipeline::Await() const
-    {
-        while (mBuild && !mBuild->Done.load(std::memory_order_acquire))
-        {
-            ::SwitchToThread();
-        }
     }
 }

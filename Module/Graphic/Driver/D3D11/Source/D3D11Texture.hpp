@@ -40,7 +40,17 @@ namespace ZyGraphic::D3D11
         /// \param Layers  The number of array slices or the depth of a volume, ignored for a cube.
         /// \param Levels  The number of mip levels.
         /// \param Data    The initial contents, slice-major, or empty to leave the texture undefined.
-        void Create(ConstRef<Device> Device, TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data);
+        void Create(
+            ConstRef<Device> Device,
+            TextureLayout    Layout,
+            TextureFormat    Format,
+            Storage          Storage,
+            Usage            Usage,
+            UInt16           Width,
+            UInt16           Height,
+            UInt16           Layers,
+            UInt8            Levels,
+            ConstSpan<Byte>  Data);
 
         /// \brief Writes a region of one level of one slice.
         ///
@@ -53,7 +63,16 @@ namespace ZyGraphic::D3D11
         /// \param Height The height of the region, in pixels.
         /// \param Pitch  The distance between rows of the data, in bytes.
         /// \param Data   The pixels to write.
-        void Update(ConstRef<Device> Device, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data);
+        void Update(
+            ConstRef<Device> Device,
+            UInt8            Level,
+            UInt16           Layer,
+            UInt16           X,
+            UInt16           Y,
+            UInt16           Width,
+            UInt16           Height,
+            UInt32           Pitch,
+            ConstSpan<Byte>  Data);
 
         /// \brief Releases the texture and its view and returns to the empty state.
         void Delete();

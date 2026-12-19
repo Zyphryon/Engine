@@ -12,7 +12,6 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-#include "OGLDevice.hpp"
 #include "OGLLoader.hpp"
 
 #if   defined(ZY_PLATFORM_WINDOWS)
@@ -30,11 +29,6 @@ namespace ZyGraphic::OGL
     /// \brief Represents the platform's OpenGL context and the window it presents to.
     class Context final
     {
-    public:
-
-        /// The core profile versions a desktop context is created at, newest first.
-        static constexpr UInt8 kLadder[] = { 46, 45, 44, 43, 42, 41, 40, 33 };
-
     public:
 
         /// \brief Constructs an empty context that holds no native resources until \ref Initialize succeeds.
@@ -103,6 +97,11 @@ namespace ZyGraphic::OGL
         /// \param Device The device that records what the platform enabled on its own.
         /// \return `true` when the context was created and made current, `false` otherwise.
         Bool Create(Ptr<void> Output, Ref<Device> Device);
+
+    public:
+
+        /// The core profile versions a desktop context is created at, newest first.
+        static constexpr Array<UInt8, 8> kLadder = { 46, 45, 44, 43, 42, 41, 40, 33 };
 
     private:
 

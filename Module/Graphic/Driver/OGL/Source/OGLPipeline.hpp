@@ -50,7 +50,7 @@ namespace ZyGraphic::OGL
         /// \brief Checks whether two blend states are the same.
         ///
         /// \param Other The blend state to compare against.
-        /// \return `true` if every field matches, otherwise `false`.
+        /// \return `true` if every field matches, `false` otherwise.
         ZY_INLINE constexpr Bool operator==(ConstRef<Blend> Other) const = default;
     };
 
@@ -78,7 +78,7 @@ namespace ZyGraphic::OGL
         /// \brief Checks whether two depth states are the same.
         ///
         /// \param Other The depth state to compare against.
-        /// \return `true` if every field matches, otherwise `false`.
+        /// \return `true` if every field matches, `false` otherwise.
         ZY_INLINE constexpr Bool operator==(ConstRef<Depth> Other) const = default;
     };
 
@@ -103,7 +103,7 @@ namespace ZyGraphic::OGL
             /// \brief Checks whether two faces test and act the same.
             ///
             /// \param Other The face to compare against.
-            /// \return `true` if every field matches, otherwise `false`.
+            /// \return `true` if every field matches, `false` otherwise.
             ZY_INLINE constexpr Bool operator==(ConstRef<Face> Other) const = default;
         };
 
@@ -125,7 +125,7 @@ namespace ZyGraphic::OGL
         /// \brief Checks whether two stencil states are the same.
         ///
         /// \param Other The stencil state to compare against.
-        /// \return `true` if every field matches, otherwise `false`.
+        /// \return `true` if every field matches, `false` otherwise.
         ZY_INLINE constexpr Bool operator==(ConstRef<Stencil> Other) const = default;
     };
 
@@ -147,7 +147,7 @@ namespace ZyGraphic::OGL
         /// \brief Checks whether two rasterizer states are the same.
         ///
         /// \param Other The rasterizer state to compare against.
-        /// \return `true` if every field matches, otherwise `false`.
+        /// \return `true` if every field matches, `false` otherwise.
         ZY_INLINE constexpr Bool operator==(ConstRef<Raster> Other) const = default;
     };
 
@@ -161,14 +161,12 @@ namespace ZyGraphic::OGL
 
         /// \brief Issues the compile and link of the program and resolves the fixed-function state it draws with.
         ///
-        /// \note The link is left to run, and the first draw that wants the program settles it.
-        ///
         /// \param Device    The device of the context, which gates depth clamping and wireframe.
         /// \param Compiler  The compiler that builds the program, or shares one built from the same modules.
         /// \param Program   The shader modules and preprocessor macros of the program.
         /// \param Signature The vertex attributes the program reads.
         /// \param States    The fixed-function state the draws run with.
-        /// \return `true` when the program was issued, `false` when it could not be.
+        /// \return `true` when the program was issued, its link left for a draw to settle, `false` otherwise.
         Bool Create(ConstRef<Device> Device, Ref<Compiler> Compiler, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States);
 
         /// \brief Brings the program into use once its link has landed, applying its bindings.
@@ -184,7 +182,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Checks whether the pipeline can be drawn with.
         ///
-        /// \return `true` when the program has linked and its bindings are applied, otherwise `false`.
+        /// \return `true` when the program has linked and its bindings are applied, `false` otherwise.
         ZY_INLINE Bool IsReady() const
         {
             return mHandle != 0;
@@ -192,7 +190,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Gets the program.
         ///
-        /// \return The program, `0` until its link has landed or once it failed.
+        /// \return The program, or `0` until its link has landed or once it failed.
         ZY_INLINE GLuint GetHandle() const
         {
             return mHandle;

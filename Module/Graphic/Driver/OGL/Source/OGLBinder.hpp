@@ -28,13 +28,13 @@ namespace ZyGraphic::OGL
     {
     public:
 
-        /// \brief Constructs the binder over the driver's tables.
+        /// \brief Constructs a binder over the driver's tables.
         ///
         /// \param Device    The device of the context, read once it is current.
-        /// \param Buffers   The driver's buffers, indexed by the draws' streams.
-        /// \param Pipelines The driver's pipelines, indexed by the draws' pipelines.
-        /// \param Samplers  The driver's sampler objects, indexed by the draws' samplers.
-        /// \param Textures  The driver's textures, indexed by the draws' textures.
+        /// \param Buffers   The buffer table the draws' streams index.
+        /// \param Pipelines The pipeline table the draws index.
+        /// \param Samplers  The sampler table the draws' samplers index.
+        /// \param Textures  The texture table the draws' textures index.
         Binder(
             ConstRef<Device>    Device,
             ConstSpan<Buffer>   Buffers,
@@ -42,9 +42,9 @@ namespace ZyGraphic::OGL
             ConstSpan<Sampler>  Samplers,
             ConstSpan<Texture>  Textures);
 
-        /// \brief Begins a pass.
+        /// \brief Begins a pass, which the scissor rectangles of its draws are set against.
         ///
-        /// \param Pass The pass being recorded, whose height the window's scissor is flipped against.
+        /// \param Pass The pass being recorded, whose height the display's scissor is flipped against.
         void Prepare(ConstRef<Pass> Pass);
 
         /// \brief Puts the context in the state of an empty draw, which the next draw is then compared against.
@@ -52,36 +52,34 @@ namespace ZyGraphic::OGL
 
         /// \brief Binds what a draw needs and differs from the last draw bound.
         ///
-        /// \param Draw The draw about to be issued.
+        /// \param Draw The draw being bound, whose pipeline is ready.
         void Apply(ConstRef<Command> Draw);
 
     private:
 
         /// \brief Binds the program and the fixed-function state of a draw's pipeline, with its stencil reference.
         ///
-        /// \param Draw The draw about to be issued.
+        /// \param Draw The draw being bound.
         void ApplyPipeline(ConstRef<Command> Draw);
 
         /// \brief Binds the scissor rectangle.
         ///
-        /// \param Scissor The rectangle, with its origin at the top-left corner.
+        /// \param Scissor The scissor rectangle to bind, with its origin at the top-left corner.
         void ApplyScissor(ConstRef<Scissor> Scissor);
 
         /// \brief Binds the vertex streams and points the pipeline's attributes at them.
         ///
-        /// \note Without \ref Feature::BaseVertex an indexed draw's base vertex is folded into the per-vertex streams' offsets.
-        ///
-        /// \param Draw The draw about to be issued.
+        /// \param Draw The draw being bound, whose base vertex moves the offsets without \ref Feature::BaseVertex.
         void ApplyVertices(ConstRef<Command> Draw);
 
         /// \brief Binds the index stream.
         ///
-        /// \param Indices The stream the indices are read from.
+        /// \param Indices The index stream to bind.
         void ApplyIndices(ConstRef<Stream> Indices);
 
         /// \brief Binds the uniform buffer ranges.
         ///
-        /// \param Uniforms The range of each uniform slot.
+        /// \param Uniforms The uniform range of each slot.
         void ApplyUniforms(ConstSpan<Stream> Uniforms);
 
         /// \brief Binds the samplers.
@@ -115,6 +113,12 @@ namespace ZyGraphic::OGL
         ///
         /// \param Depth The depth state to bind.
         void ApplyDepth(ConstRef<Depth> Depth) const;
+
+        /// \brief Sets the stencil test, its functions, operations and write mask.
+        ///
+        /// \param Stencil   The stencil state to bind.
+        /// \param Reference The reference value both faces compare against.
+        void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference) const;
 
         /// \brief Sets face culling, the scissor test and the polygon mode.
         ///
