@@ -45,6 +45,7 @@ namespace ZyPlatform
         ZY_INLINE Monitor(Handle Handle)
             : mHandle     { Handle },
               mScale      { 1.0f },
+              mWhite      { 0.0f },
               mFrequency  { 0 },
               mAttributes { Attribute::None }
         {
@@ -138,6 +139,22 @@ namespace ZyPlatform
             return mScale;
         }
 
+        /// \brief Sets the brightness the desktop shows white at.
+        ///
+        /// \param White The brightness in nits, or zero when the monitor is not in HDR.
+        ZY_INLINE void SetWhite(Real32 White)
+        {
+            mWhite = White;
+        }
+
+        /// \brief Gets the brightness the desktop shows white at, which an HDR image matches for its white.
+        ///
+        /// \return The brightness in nits, or zero when the monitor is not in HDR.
+        ZY_INLINE Real32 GetWhite() const
+        {
+            return mWhite;
+        }
+
         /// \brief Sets an attribute for the monitor.
         ///
         /// \param Attribute The attribute to add to those already set.
@@ -172,6 +189,7 @@ namespace ZyPlatform
         IntRect   mArea;
         IntRect   mWork;
         Real32    mScale;
+        Real32    mWhite;
         UInt16    mFrequency;
         Attribute mAttributes;
     };

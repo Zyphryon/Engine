@@ -486,6 +486,10 @@ namespace ZyPlatform
                 // Zooming the page resizes it and changes its pixel ratio, so the ratio is told with every resize.
                 Canvas->mScale = static_cast<Real32>(DPI);
                 Canvas->mDispatcher.QueueWindowScale(Canvas->mScale);
+
+                // A page carried onto another screen, or a screen changing its range, reaches here as a resize.
+                Canvas->mDispatcher.Notify(ZyPlatform::Dispatcher::Notification::Monitor);
+                Canvas->mDispatcher.QueueWindowDisplay();
             }
             return EM_TRUE;
         }
@@ -873,6 +877,15 @@ namespace ZyPlatform
                 {
                     Module.zyClipboard = Content;
                 }
+            });
+        });
+
+        // A screen switching its range resizes nothing, so the page is told a resize to look at its display again.
+        EM_ASM(
+        {
+            window.matchMedia('(dynamic-range: high)').addEventListener('change', function()
+            {
+                window.dispatchEvent(new Event('resize'));
             });
         });
 

@@ -130,6 +130,18 @@ namespace ZyPlatform
                 if (ColorInfo.advancedColorEnabled != 0)
                 {
                     Entry.SetAttribute(Monitor::Attribute::HDR);
+
+                    DISPLAYCONFIG_SDR_WHITE_LEVEL WhiteLevel { };
+                    WhiteLevel.header.type      = DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL;
+                    WhiteLevel.header.size      = sizeof(WhiteLevel);
+                    WhiteLevel.header.adapterId = Path.targetInfo.adapterId;
+                    WhiteLevel.header.id        = Path.targetInfo.id;
+
+                    // The level counts thousandths of the 80 nits a value of one shows at, which Windows before 1709 keeps.
+                    const Bool  Known = ::DisplayConfigGetDeviceInfo(AddressOf(WhiteLevel.header)) == ERROR_SUCCESS;
+                    const ULONG Level = Known ? WhiteLevel.SDRWhiteLevel : 1000;
+
+                    Entry.SetWhite(static_cast<Real32>(Level) * 0.08f);
                 }
             }
 

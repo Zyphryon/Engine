@@ -243,6 +243,12 @@ namespace ZyPlatform
             Event.WindowScale.Scale = Scale;
         }
 
+        /// \brief Queues a window display change event.
+        ZY_INLINE void QueueWindowDisplay()
+        {
+            mInputEvents.Append(ZyInput::Event::Type::WindowDisplay);
+        }
+
         /// \brief Queues a window close request event.
         ZY_INLINE void QueueWindowExit()
         {

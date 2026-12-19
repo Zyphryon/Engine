@@ -264,6 +264,9 @@ namespace ZyPlatform
         /// The high half of a surrogate pair, held until its low half arrives in the next `WM_CHAR`.
         WCHAR Surrogate = L'\0';
 
+        /// The monitor the window last stood on, or `nullptr` before it was placed.
+        HMONITOR Monitor = nullptr;
+
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
@@ -326,6 +329,7 @@ namespace ZyPlatform
             case WM_DISPLAYCHANGE:
             {
                 Dispatcher.Notify(ZyPlatform::Dispatcher::Notification::Monitor);
+                Dispatcher.QueueWindowDisplay();
                 break;
             }
             case WM_DEVICECHANGE:
@@ -347,6 +351,13 @@ namespace ZyPlatform
 
                 Window->mX = Parameter->x;
                 Window->mY = Parameter->y;
+
+                // A window carried onto another monitor may now show on one of another HDR state or white.
+                if (const HMONITOR Nearest = ::MonitorFromWindow(Handle, MONITOR_DEFAULTTONEAREST); Nearest != Monitor)
+                {
+                    Monitor = Nearest;
+                    Dispatcher.QueueWindowDisplay();
+                }
 
                 if (Window->IsCursorLocked() && Window->IsFocused())
                 {

@@ -168,23 +168,24 @@ namespace ZyInput
         /// \brief Enumerates the type of input event.
         enum class Type : UInt8
         {
-            KeyType,      ///< Key type event (text input).
-            KeyUp,        ///< Key release event.
-            KeyDown,      ///< Key press event.
-            KeyRepeat,    ///< Key repeat event.
-            MouseMove,    ///< Mouse movement event.
-            MouseScroll,  ///< Mouse scroll wheel event.
-            MouseUp,      ///< Mouse button release event.
-            MouseDown,    ///< Mouse button press event.
-            TouchDown,    ///< Touch arrival event.
-            TouchMove,    ///< Touch movement event.
-            TouchUp,      ///< Touch departure event.
-            TouchCancel,  ///< Touch revoked by the system before it was lifted.
-            WindowFocus,  ///< Window focus gained or lost.
-            WindowResize, ///< Window size change event.
-            WindowScale,  ///< Window display scale change event.
-            WindowExit,   ///< Window close request.
-            Unknown,      ///< Unknown event.
+            KeyType,       ///< Key type event (text input).
+            KeyUp,         ///< Key release event.
+            KeyDown,       ///< Key press event.
+            KeyRepeat,     ///< Key repeat event.
+            MouseMove,     ///< Mouse movement event.
+            MouseScroll,   ///< Mouse scroll wheel event.
+            MouseUp,       ///< Mouse button release event.
+            MouseDown,     ///< Mouse button press event.
+            TouchDown,     ///< Touch arrival event.
+            TouchMove,     ///< Touch movement event.
+            TouchUp,       ///< Touch departure event.
+            TouchCancel,   ///< Touch revoked by the system before it was lifted.
+            WindowFocus,   ///< Window focus gained or lost.
+            WindowResize,  ///< Window size change event.
+            WindowScale,   ///< Window display scale change event.
+            WindowDisplay, ///< Window display mode change event.
+            WindowExit,    ///< Window close request.
+            Unknown,       ///< Unknown event.
         };
 
         /// The kind of event.
