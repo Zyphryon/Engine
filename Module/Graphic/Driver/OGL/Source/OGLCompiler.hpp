@@ -21,7 +21,7 @@
 
 namespace ZyGraphic::OGL
 {
-    /// \brief Represents the compiler that builds the engine's GLSL into OpenGL programs for the OpenGL driver.
+    /// \brief Represents the GLSL shader compiler, which builds the programs pipelines share.
     class Compiler final
     {
     public:
@@ -37,32 +37,6 @@ namespace ZyGraphic::OGL
 
             /// `true` for a uniform block, `false` for a sampler.
             Bool  Block = false;
-        };
-
-        /// \brief Holds what a program still owes once its link is issued.
-        struct Build final
-        {
-            /// The vertex shader, kept so its log can be read if the link fails.
-            GLuint            Vertex   = 0;
-
-            /// The fragment shader, kept so its log can be read if the link fails.
-            GLuint            Fragment = 0;
-
-            /// The bindings taken out of the source, applied once the link has landed.
-            Sequence<Binding> Bindings;
-        };
-
-        /// \brief Holds a program and the pipelines that draw with it.
-        struct Linkage final
-        {
-            /// The OpenGL program, `0` once its link has failed.
-            GLuint Handle = 0;
-
-            /// The work the program still owes until its link has landed, empty once it has settled.
-            Build  Build;
-
-            /// The number of pipelines that draw with the program.
-            UInt32 Users  = 0;
         };
 
     public:
@@ -94,6 +68,39 @@ namespace ZyGraphic::OGL
 
     private:
 
+        /// \brief Holds what a program still owes once its link is issued.
+        struct Build final
+        {
+            /// The vertex shader, kept so its log can be read if the link fails.
+            GLuint            Vertex   = 0;
+
+            /// The fragment shader, kept so its log can be read if the link fails.
+            GLuint            Fragment = 0;
+
+            /// The bindings taken out of the source, applied once the link has landed.
+            Sequence<Binding> Bindings;
+        };
+
+        /// \brief Holds a program and the pipelines that draw with it.
+        struct Linkage final
+        {
+            /// The OpenGL program, `0` once its link has failed.
+            GLuint Handle = 0;
+
+            /// The work the program still owes until its link has landed, empty once it has settled.
+            Build  Build;
+
+            /// The number of pipelines that draw with the program.
+            UInt32 Users  = 0;
+        };
+
+        /// \brief Hands the binary an earlier run kept of a program back to the driver.
+        ///
+        /// \param Key     The key the program is shared under.
+        /// \param Program The engine program, read again for the bindings the binary drops.
+        /// \return The linked program, or `0` when no binary was kept or the driver refused it.
+        GLuint Load(UInt64 Key, ConstRef<Program> Program) const;
+
         /// \brief Compiles and issues the link of a program without waiting on either.
         ///
         /// \param Program The engine program describing the shader modules and preprocessor macros.
@@ -103,10 +110,8 @@ namespace ZyGraphic::OGL
 
         /// \brief Checks whether a program's link has finished, without waiting for it.
         ///
-        /// \note Without parallel shader compilation the answer is always `true`, and \ref Finish then waits.
-        ///
         /// \param Handle The program whose link was issued by \ref Compile.
-        /// \return `true` when \ref Finish can be called without stalling, otherwise `false`.
+        /// \return `true` when \ref Finish can run without stalling or compiles are not parallel, otherwise `false`.
         Bool IsReady(GLuint Handle) const;
 
         /// \brief Reads the outcome of a link, applies the program's bindings and releases its stages.
@@ -115,6 +120,12 @@ namespace ZyGraphic::OGL
         /// \param Build  The build \ref Compile handed back for it.
         /// \return `true` when the program linked and is ready to draw with, otherwise `false`.
         Bool Finish(GLuint Handle, Ref<Build> Build) const;
+
+        /// \brief Keeps a linked program's binary for later runs, doing nothing when the file cannot be written.
+        ///
+        /// \param Key    The key the program is shared under.
+        /// \param Handle The linked program to keep.
+        void Save(UInt64 Key, GLuint Handle) const;
 
         /// \brief Compiles a single shader stage from GLSL source.
         ///
@@ -133,7 +144,7 @@ namespace ZyGraphic::OGL
 
         /// \brief Reads the info log of a shader or a program.
         ///
-        /// \param Handle  The shader or program read.
+        /// \param Handle  The shader or program whose log is read.
         /// \param Program `true` when the handle names a program, `false` for a shader.
         /// \return The log, empty when the driver wrote none.
         Str ReadLog(GLuint Handle, Bool Program) const;
@@ -144,9 +155,9 @@ namespace ZyGraphic::OGL
         /// \param Shader The shader whose log is read.
         void Report(Text Stage, GLuint Shader) const;
 
-        /// \brief Gets the key a program is shared under, hashed from its modules and macros.
+        /// \brief Gets the key a program is shared under, hashed from the dialect, its modules and its macros.
         ///
-        /// \param Program The program hashed.
+        /// \param Program The program to hash.
         /// \return The key, never `0`.
         UInt64 Fingerprint(ConstRef<Program> Program) const;
 
@@ -158,6 +169,7 @@ namespace ZyGraphic::OGL
         ConstRef<Device>       mDevice;
         Str                    mVersion;
         Str                    mDefaults;
+        Str                    mFolder;
         Table<UInt64, Linkage> mPrograms;
     };
 }

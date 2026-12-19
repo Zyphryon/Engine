@@ -45,6 +45,7 @@ namespace ZyGraphic::OGL
         Anisotropy,         ///< Anisotropic texture filtering.
         Gather,             ///< Gathering four texels in one fetch.
         ParallelCompile,    ///< Compiling and linking on the driver's own threads.
+        ProgramBinary,      ///< Reading a linked program back as the driver's own binary.
         TimerQuery,         ///< Timestamps written by the GPU.
         Invalidate,         ///< Discarding framebuffer contents that will not be read again.
         PrimitiveRestart,   ///< Restarting strips at the highest index.
@@ -181,6 +182,7 @@ namespace ZyGraphic::OGL
             { 46,   0, false },     // Feature::Anisotropy
             { 40,  31, false },     // Feature::Gather
             {  0,   0, false },     // Feature::ParallelCompile
+            { 41,  30, false },     // Feature::ProgramBinary
             { 33,   0, false },     // Feature::TimerQuery
             { 43,  30, true  },     // Feature::Invalidate
             { 43,  30, true  },     // Feature::PrimitiveRestart
@@ -218,6 +220,7 @@ namespace ZyGraphic::OGL
             { Feature::Gather,           "ARB_texture_gather",                             ""      },
             { Feature::ParallelCompile,  "KHR_parallel_shader_compile",                    "KHR"   },
             { Feature::ParallelCompile,  "ARB_parallel_shader_compile",                    "ARB"   },
+            { Feature::ProgramBinary,    "ARB_get_program_binary",                         ""      },
             { Feature::TimerQuery,       "ARB_timer_query",                                ""      },
             { Feature::TimerQuery,       "EXT_disjoint_timer_query",                       "EXT"   },
             { Feature::TimerQuery,       "EXT_disjoint_timer_query_webgl2",                "EXT"   },

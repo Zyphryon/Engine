@@ -362,6 +362,20 @@ namespace ZyGraphic::OGL
         {
             glMaxShaderCompilerThreads(0xFFFFFFFF);
         }
+
+        // A driver may offer the entry points and still write no binary, which it tells by offering no format.
+        GLint Formats = 0;
+
+        if (mDevice.Has(Feature::ProgramBinary))
+        {
+            glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, AddressOf(Formats));
+        }
+
+        if (Formats > 0)
+        {
+            mFolder = Filesystem::GetDataFolder("Zyphryon", "Cache");
+            Filesystem::MakeAll(mFolder);
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -379,8 +393,14 @@ namespace ZyGraphic::OGL
         }
 
         Linkage Entry;
-        Entry.Handle = Compile(Program, Entry.Build);
+        Entry.Handle = Load(Key, Program);
         Entry.Users  = 1;
+
+        // A program read back has linked already, so it owes no build and settles on its first check.
+        if (Entry.Handle == 0)
+        {
+            Entry.Handle = Compile(Program, Entry.Build);
+        }
 
         if (Entry.Handle == 0)
         {
@@ -409,7 +429,11 @@ namespace ZyGraphic::OGL
             return 0;
         }
 
-        if (!Finish(Entry.Handle, Entry.Build))
+        if (Finish(Entry.Handle, Entry.Build))
+        {
+            Save(Key, Entry.Handle);
+        }
+        else
         {
             glDeleteProgram(Entry.Handle);
 
@@ -446,18 +470,63 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    GLuint Compiler::Load(UInt64 Key, ConstRef<Program> Program) const
+    {
+        const Filesystem::Path Path = Filesystem::Path::Print("{0}/{1}.bin", mFolder, Key);
+        Blob                   File;
+
+        if (mFolder.IsEmpty() || Filesystem::Read(Path, File) != Filesystem::Result::Success)
+        {
+            return 0;
+        }
+
+        Reader               Input(File.GetData(), File.GetSize());
+        const UInt64         Digest = Input.Read<UInt64>();
+        const GLenum         Format = Input.Read<GLenum>();
+        const UInt32         Length = Input.GetAvailable();
+        const ConstPtr<Byte> Binary = Input.Read<ConstPtr<Byte>>(Length);
+
+        // A file cut short or damaged no longer matches the hash written ahead of its binary.
+        if (Length == 0 || Digest != Hash(reinterpret_cast<ConstPtr<Char>>(Binary), Length))
+        {
+            return 0;
+        }
+
+        const GLuint Handle = glCreateProgram();
+        glProgramBinary(Handle, Format, Binary, static_cast<GLsizei>(Length));
+
+        GLint Linked = GL_FALSE;
+        glGetProgramiv(Handle, GL_LINK_STATUS, AddressOf(Linked));
+
+        // A driver refuses a binary another version of it wrote, and the program is then built from source.
+        if (Linked == GL_FALSE)
+        {
+            glDeleteProgram(Handle);
+            return 0;
+        }
+
+        // A binary comes back with its uniforms reset, so the bindings the source could not keep are set again.
+        if (!mDevice.Has(Feature::ShaderBinding))
+        {
+            Sequence<Binding> Bindings;
+            Str               Extensions;
+
+            for (ConstRef<Blob> Module : Program.Modules)
+            {
+                Rewrite(Text(Module.GetData<Char>(), Module.GetSize()), true, Extensions, Bindings);
+            }
+            Bind(Handle, Bindings);
+        }
+        return Handle;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     GLuint Compiler::Compile(ConstRef<Program> Program, Ref<Build> Build) const
     {
-        Build.Vertex   = Compile(
-            ShaderStage::Vertex,
-            Program.Modules[ZyEnum::Cast(ShaderStage::Vertex)],
-            Program.Macros,
-            Build);
-        Build.Fragment = Compile(
-            ShaderStage::Fragment,
-            Program.Modules[ZyEnum::Cast(ShaderStage::Fragment)],
-            Program.Macros,
-            Build);
+        Build.Vertex   = Compile(ShaderStage::Vertex, Program.Modules[ZyEnum::Cast(ShaderStage::Vertex)], Program.Macros, Build);
+        Build.Fragment = Compile(ShaderStage::Fragment, Program.Modules[ZyEnum::Cast(ShaderStage::Fragment)], Program.Macros, Build);
 
         if (Build.Vertex == 0 || Build.Fragment == 0)
         {
@@ -467,6 +536,12 @@ namespace ZyGraphic::OGL
         }
 
         const GLuint Handle = glCreateProgram();
+
+        // A driver may keep no binary of a program unless told before the link that it will be read back.
+        if (!mFolder.IsEmpty())
+        {
+            glProgramParameteri(Handle, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+        }
 
         glAttachShader(Handle, Build.Vertex);
         glAttachShader(Handle, Build.Fragment);
@@ -520,6 +595,40 @@ namespace ZyGraphic::OGL
             Bind(Handle, Build.Bindings);
         }
         return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Compiler::Save(UInt64 Key, GLuint Handle) const
+    {
+        GLint Length = 0;
+
+        if (!mFolder.IsEmpty())
+        {
+            glGetProgramiv(Handle, GL_PROGRAM_BINARY_LENGTH, AddressOf(Length));
+        }
+
+        if (Length <= 0)
+        {
+            return;
+        }
+
+        const Filesystem::Path Path = Filesystem::Path::Print("{0}/{1}.bin", mFolder, Key);
+        Writer                 Output(static_cast<UInt32>(sizeof(UInt64) + sizeof(GLenum) + Length));
+        GLsizei                Written = 0;
+        GLenum                 Format  = 0;
+
+        // The binary is read in past the room its hash and format take, since both are known only once it is read.
+        const Ptr<Byte> Binary = Output.GetData() + sizeof(UInt64) + sizeof(GLenum);
+        glGetProgramBinary(Handle, Length, AddressOf(Written), AddressOf(Format), Binary);
+
+        Output.Write(Hash(reinterpret_cast<ConstPtr<Char>>(Binary), static_cast<UInt>(Written)));
+        Output.Write(Format);
+        Output.Advance(static_cast<UInt32>(Written));
+
+        // A write that fails, as when another process writes the same program at once, costs only a later link.
+        Filesystem::Write(Path, Output);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -587,7 +696,9 @@ namespace ZyGraphic::OGL
         {
             if (Entry.Block)
             {
-                if (const GLuint Index = glGetUniformBlockIndex(Handle, Entry.Name.GetData()); Index != GL_INVALID_INDEX)
+                const GLuint Index = glGetUniformBlockIndex(Handle, Entry.Name.GetData());
+
+                if (Index != GL_INVALID_INDEX)
                 {
                     glUniformBlockBinding(Handle, Index, static_cast<GLuint>(Entry.Point));
                 }
@@ -661,7 +772,8 @@ namespace ZyGraphic::OGL
 
     UInt64 Compiler::Fingerprint(ConstRef<Program> Program) const
     {
-        UInt64 Key = 0;
+        // The dialect decides which bindings stay in the source, and a binary read back keeps only those.
+        UInt64 Key = Hash(mVersion);
 
         for (ConstRef<Blob> Module : Program.Modules)
         {

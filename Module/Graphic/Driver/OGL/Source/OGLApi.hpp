@@ -348,6 +348,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define GL_NOTEQUAL                                   0x0205
 #define GL_NO_ERROR                                   0
 #define GL_NUM_EXTENSIONS                             0x821D
+#define GL_NUM_PROGRAM_BINARY_FORMATS                 0x87FE
 #define GL_ONE                                        1
 #define GL_ONE_MINUS_DST_ALPHA                        0x0305
 #define GL_ONE_MINUS_DST_COLOR                        0x0307
@@ -359,6 +360,8 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define GL_POLYGON_OFFSET_FILL                        0x8037
 #define GL_PRIMITIVE_RESTART                          0x8F9D
 #define GL_PRIMITIVE_RESTART_FIXED_INDEX              0x8D69
+#define GL_PROGRAM_BINARY_LENGTH                      0x8741
+#define GL_PROGRAM_BINARY_RETRIEVABLE_HINT            0x8257
 #define GL_PROGRAM_POINT_SIZE                         0x8642
 #define GL_QUERY_COUNTER_BITS                         0x8864
 #define GL_QUERY_RESULT                               0x8866
@@ -599,6 +602,9 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define glProgramUniform1i                 zyglProgramUniform1i
 #define glPolygonMode                      zyglPolygonMode
 #define glMaxShaderCompilerThreads         zyglMaxShaderCompilerThreads
+#define glGetProgramBinary                 zyglGetProgramBinary
+#define glProgramBinary                    zyglProgramBinary
+#define glProgramParameteri                zyglProgramParameteri
 #define glGetQueryObjectiv                 zyglGetQueryObjectiv
 #define glGetQueryObjectui64v              zyglGetQueryObjectui64v
 #define glQueryCounter                     zyglQueryCounter
