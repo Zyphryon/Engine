@@ -99,7 +99,7 @@ namespace ZyGraphic
         template<typename Format>
         ZY_INLINE Transient<Format> AllocateInFlightVertices(UInt32 Count)
         {
-            return RequestInFlightArena<Format>(mFrames[mProducer].Vertices, sizeof(Format), Count);
+            return RequestInFlightArena<Format>(mFrames[mProducer].Vertices, sizeof(Format), sizeof(Format), Count);
         }
 
         /// \brief Allocates transient vertex data for the current producer frame and fills it with the given data.
@@ -126,7 +126,7 @@ namespace ZyGraphic
         template<typename Format>
         ZY_INLINE Transient<Format> AllocateInFlightIndices(UInt32 Count)
         {
-            return RequestInFlightArena<Format>(mFrames[mProducer].Indices, sizeof(Format), Count);
+            return RequestInFlightArena<Format>(mFrames[mProducer].Indices, sizeof(Format), sizeof(Format), Count);
         }
 
         /// \brief Allocates transient index data for the current producer frame and fills it with the given data.
@@ -156,7 +156,7 @@ namespace ZyGraphic
             const UInt16 Alignment = mDescription.Capabilities.UniformBlockAlignment;
 
             Count = AlignPowTwo<UInt32>(Count * sizeof(Format), Alignment) / Alignment;
-            return RequestInFlightArena<Format>(mFrames[mProducer].Uniforms, Alignment * Count, 1);
+            return RequestInFlightArena<Format>(mFrames[mProducer].Uniforms, Alignment, Alignment * Count, 1);
         }
 
         /// \brief Allocates transient uniform data for the current producer frame and fills it with the given data.
@@ -511,14 +511,15 @@ namespace ZyGraphic
 
         /// \brief Allocates a region of transient memory from the given arena.
         ///
-        /// \param Arena  The in-flight arena from which to allocate the transient data.
-        /// \param Stride The byte stride of each element, used for alignment and reservation.
-        /// \param Count  The number of elements to allocate.
+        /// \param Arena     The in-flight arena from which to allocate the transient data.
+        /// \param Alignment The byte boundary the allocation starts on, which need not be a power of two.
+        /// \param Stride    The byte stride of each element.
+        /// \param Count     The number of elements to allocate.
         /// \return The write-combined mapping or CPU fallback and its corresponding GPU stream.
         template<typename Type>
-        ZY_INLINE Transient<Type> RequestInFlightArena(Ref<InFlightArena> Arena, UInt32 Stride, UInt32 Count)
+        ZY_INLINE Transient<Type> RequestInFlightArena(Ref<InFlightArena> Arena, UInt32 Alignment, UInt32 Stride, UInt32 Count)
         {
-            const UInt32 Offset = AlignPowTwo(Arena.Cursor, Stride);
+            const UInt32 Offset = Align(Arena.Cursor, Alignment);
             const UInt32 End    = Offset + Count * Stride;
 
             Ptr<Byte> Memory = Arena.Mapping;
