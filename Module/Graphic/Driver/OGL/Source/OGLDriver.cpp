@@ -379,13 +379,16 @@ namespace ZyGraphic::OGL
 
         // Closed once the pass has resolved, so what it timed is the pass and not the wait for the display.
         mProfiler.Close();
+    }
 
-        if (ID == kDisplay)
-        {
-            mContext.Present();
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-            // The frame is over, so whatever the queries have answered is gathered before the next one opens.
-            mProfiler.Collect();
-        }
+    void Driver::Present()
+    {
+        mContext.Present();
+
+        // The frame is over, so whatever the queries have answered is gathered before the next one opens.
+        mProfiler.Collect();
     }
 }

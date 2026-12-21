@@ -227,5 +227,11 @@ namespace ZyGraphic
         {
 
         }
+
+        /// \brief Presents the display, once every pass of the frame that draws into it has been committed.
+        virtual void Present()
+        {
+
+        }
     };
 }

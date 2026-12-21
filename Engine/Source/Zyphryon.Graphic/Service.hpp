@@ -345,7 +345,7 @@ namespace ZyGraphic
         /// \param Pass     The render pass to prepare.
         /// \param Name     The name a profiler and a frame capture show the pass under.
         /// \param Viewport The viewport defining the rendering area.
-        /// \param Colors   The clear colors for each color attachment.
+        /// \param Colors   The clear colors for each color attachment, where one given none keeps what it holds.
         /// \param Depth    The depth clear value.
         /// \param Stencil  The stencil clear value.
         void Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil);
@@ -434,6 +434,9 @@ namespace ZyGraphic
 
         /// \brief Waits for the GPU thread, swaps the producer and consumer frames and hands it the one just recorded.
         void Flush();
+
+        /// \brief Records the present of the display, when a pass committed since the last one drew into it.
+        void Present();
 
         /// \brief Consumes and executes all pending commands in the current consumer journal.
         void Consume();
@@ -562,6 +565,7 @@ namespace ZyGraphic
         Atomic<Bool>                     mSignal;
         UInt8                            mProducer;
         UInt8                            mConsumer;
+        Bool                             mPresent;
         Array<InFlightFrame, kMaxFrames> mFrames;
         Configuration                    mConfiguration;
         Snapshot                         mSnapshot;

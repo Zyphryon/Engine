@@ -91,6 +91,9 @@ namespace ZyGraphic::D3D11
         /// \see ZyGraphic::Driver::Commit(Object)
         void Commit(Object ID) override;
 
+        /// \see ZyGraphic::Driver::Present()
+        void Present() override;
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

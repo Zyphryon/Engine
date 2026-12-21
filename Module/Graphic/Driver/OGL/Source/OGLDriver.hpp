@@ -94,6 +94,9 @@ namespace ZyGraphic::OGL
         /// \see ZyGraphic::Driver::Commit(Object)
         void Commit(Object ID) override;
 
+        /// \see ZyGraphic::Driver::Present()
+        void Present() override;
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

@@ -250,13 +250,16 @@ namespace ZyGraphic::D3D11
 
         // Closed once the pass has drawn, so what it timed is the pass and not the wait for the display.
         mProfiler.Close();
+    }
 
-        if (ID == kDisplay)
-        {
-            mSwapchain.Present();
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-            // The frame is over, so whatever the queries have answered is gathered before the next one opens.
-            mProfiler.Collect();
-        }
+    void Driver::Present()
+    {
+        mSwapchain.Present();
+
+        // The frame is over, so whatever the queries have answered is gathered before the next one opens.
+        mProfiler.Collect();
     }
 }

@@ -31,7 +31,8 @@ namespace ZyGraphic
         : Subsystem { Host },
           mSignal   { false },
           mProducer { 0 },
-          mConsumer { kMaxFrames - 1 }
+          mConsumer { kMaxFrames - 1 },
+          mPresent  { false }
     {
 #if !defined(ZY_PLATFORM_WEB)
         mWorker = Thread([this](ConstRef<Thread::Token> Token)
@@ -123,6 +124,7 @@ namespace ZyGraphic
             mConfiguration.Width  = Width;
             mConfiguration.Height = Height;
 
+            Present();
             Enqueue<& Driver::Reset>(mConfiguration);
         }
     }
@@ -136,6 +138,7 @@ namespace ZyGraphic
         {
             mConfiguration.Tearless = Tearless;
 
+            Present();
             Enqueue<& Driver::Reset>(mConfiguration);
         }
     }
@@ -149,6 +152,7 @@ namespace ZyGraphic
         {
             mConfiguration.ColorFormat = Format;
 
+            Present();
             Enqueue<& Driver::Reset>(mConfiguration);
         }
     }
@@ -334,6 +338,9 @@ namespace ZyGraphic
             GetProducer().Record<& Service::SubmitInFlightPass>(this, InFlightPass.Cursor, Size - InFlightPass.Cursor);
         }
         Enqueue<& Driver::Commit>(InFlightPass.Handle);
+
+        // The display is shown once, after the last pass of the frame that draws into it.
+        mPresent = mPresent || (InFlightPass.Handle == kDisplay);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -359,6 +366,8 @@ namespace ZyGraphic
 
     void Service::Flush()
     {
+        Present();
+
 #if !defined(ZY_PLATFORM_WEB)
         // Wait until the GPU thread signals that the current frame has finished processing.
         mSignal.wait(true, std::memory_order_acquire);
@@ -374,6 +383,20 @@ namespace ZyGraphic
 #else
         Consume();
 #endif
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Present()
+    {
+        // A reset of the display comes after what was drawn into it is shown, so the present is recorded ahead of one.
+        if (mPresent)
+        {
+            mPresent = false;
+
+            Enqueue<& Driver::Present>();
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
