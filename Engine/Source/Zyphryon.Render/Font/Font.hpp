@@ -70,6 +70,9 @@ namespace ZyRender
             /// The distance from the baseline to the bottom of typical descenders.
             Real32 Descender          = 0.0f;
 
+            /// The extra distance between the descenders of one line and the ascenders of the next.
+            Real32 Gap                = 0.0f;
+
             /// The vertical offset from the baseline to the top of the underline.
             Real32 UnderlineOffset    = 0.0f;
 
@@ -98,7 +101,7 @@ namespace ZyRender
 
         /// \brief Initializes the font with its metrics, glyphs, kerning pairs and one material per atlas page.
         ///
-        /// \param Metrics The size, field spread, ascent, descent and underline of the face.
+        /// \param Metrics The size, field spread, ascent, descent, line gap and underline of the face.
         /// \param Glyphs  The table of glyphs indexed by Unicode codepoint.
         /// \param Kerning The table of kerning adjustments for character pairs.
         /// \param Atlases The materials, one per atlas page, indexed by `Glyph::Page`.
@@ -118,7 +121,7 @@ namespace ZyRender
         /// \return The vertical spacing between baselines in pixels.
         ZY_INLINE Real32 GetLineHeight(Real32 Size) const
         {
-            return (mMetrics.Ascender - mMetrics.Descender) * Size;
+            return (mMetrics.Ascender - mMetrics.Descender + mMetrics.Gap) * Size;
         }
 
         /// \brief Gets the glyph data for a specific Unicode codepoint.
