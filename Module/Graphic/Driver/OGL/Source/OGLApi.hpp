@@ -85,6 +85,9 @@ using GLdouble = double;
 #ifndef GL_CLIENT_STORAGE_BIT
 #define GL_CLIENT_STORAGE_BIT            0x0200
 #endif
+#ifndef GL_TIME_ELAPSED
+#define GL_TIME_ELAPSED                  0x88BF
+#endif
 #ifndef GL_COMPLETION_STATUS_KHR
 #define GL_COMPLETION_STATUS_KHR         0x91B1
 #endif
@@ -556,6 +559,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define glGetProgramInfoLog                zyglGetProgramInfoLog
 #define glGetProgramiv                     zyglGetProgramiv
 #define glGetQueryiv                       zyglGetQueryiv
+#define glGetQueryObjectuiv                zyglGetQueryObjectuiv
 #define glGetShaderInfoLog                 zyglGetShaderInfoLog
 #define glGetShaderiv                      zyglGetShaderiv
 #define glGetString                        zyglGetString

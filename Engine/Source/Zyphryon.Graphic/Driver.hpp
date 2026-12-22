@@ -233,5 +233,13 @@ namespace ZyGraphic
         {
 
         }
+
+        /// \brief Ends the frame's measures and reads the last one the graphics device finished.
+        ///
+        /// \param Output Receives what that frame drew and cost, empty before the first is answered.
+        virtual void Measure(Ref<Statistics> Output)
+        {
+
+        }
     };
 }

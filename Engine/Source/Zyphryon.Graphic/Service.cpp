@@ -318,7 +318,8 @@ namespace ZyGraphic
 
     void Service::Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
     {
-        Enqueue<& Driver::Prepare>(Pass, Name, Viewport, Sequence<Color, kMaxAttachments>(Colors), Depth, Stencil);
+        // The name is copied, since the pass it belongs to may be gone by the time the GPU thread reads it.
+        Enqueue<& Driver::Prepare>(Pass, Str32(Name), Viewport, Sequence<Color, kMaxAttachments>(Colors), Depth, Stencil);
 
         // Commit submits the commands recorded from here on as this pass.
         Ref<InFlightPass> InFlightPass = GetInFlightPass();
@@ -409,6 +410,12 @@ namespace ZyGraphic
         UploadInFlightFrame(mFrames[mConsumer]);
 
         GetConsumer().Run();
+
+        // The statistics travel with the frame, so the CPU reads them only once it holds the frame again.
+        if (mDriver)
+        {
+            mDriver->Measure(mFrames[mConsumer].Statistics);
+        }
 
         mFrames[mConsumer].Commands.Clear();
 

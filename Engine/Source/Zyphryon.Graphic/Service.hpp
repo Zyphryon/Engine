@@ -90,6 +90,14 @@ namespace ZyGraphic
             return mDescription;
         }
 
+        /// \brief Gets what a recent frame drew and cost, a few frames late since the GPU is never waited for.
+        ///
+        /// \return The statistics, valid until the next tick and empty before the first frame is answered.
+        ZY_INLINE ConstRef<Statistics> GetStatistics() const
+        {
+            return mFrames[mProducer].Statistics;
+        }
+
         /// \brief Allocates transient vertex data for the current producer frame.
         ///
         /// \note Fill the transient before the next allocation from the same stream, which may move its memory.
@@ -424,6 +432,9 @@ namespace ZyGraphic
 
             /// The in-flight render pass for this frame.
             InFlightPass           Pass;
+
+            /// The statistics the driver held once this frame was last consumed.
+            Statistics             Statistics;
         };
 
         /// \brief Initializes the driver, then creates the in-flight resources.

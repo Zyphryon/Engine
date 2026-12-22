@@ -94,6 +94,9 @@ namespace ZyGraphic::D3D11
         /// \see ZyGraphic::Driver::Present()
         void Present() override;
 
+        /// \see ZyGraphic::Driver::Measure(Ref<Statistics>)
+        void Measure(Ref<Statistics> Output) override;
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

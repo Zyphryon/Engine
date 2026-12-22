@@ -367,6 +367,8 @@ namespace ZyGraphic::OGL
                     glDrawArrays(Pipeline.GetTopology(), First, Count);
                 }
             }
+
+            mProfiler.Record(Pipeline.GetTopology(), Count, Max<UInt32>(1, Instances));
         }
     }
 
@@ -387,8 +389,14 @@ namespace ZyGraphic::OGL
     void Driver::Present()
     {
         mContext.Present();
+    }
 
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Driver::Measure(Ref<Statistics> Output)
+    {
         // The frame is over, so whatever the queries have answered is gathered before the next one opens.
-        mProfiler.Collect();
+        Output = mProfiler.Collect();
     }
 }

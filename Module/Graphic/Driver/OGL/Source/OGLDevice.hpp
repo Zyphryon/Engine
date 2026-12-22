@@ -46,7 +46,7 @@ namespace ZyGraphic::OGL
         Gather,             ///< Gathering four texels in one fetch.
         ParallelCompile,    ///< Compiling and linking on the driver's own threads.
         ProgramBinary,      ///< Reading a linked program back as the driver's own binary.
-        TimerQuery,         ///< Timestamps written by the GPU.
+        TimerQuery,         ///< Timing the GPU through queries.
         Invalidate,         ///< Discarding framebuffer contents that will not be read again.
         PrimitiveRestart,   ///< Restarting strips at the highest index.
         S3TC,               ///< BC1 to BC3 compressed textures.

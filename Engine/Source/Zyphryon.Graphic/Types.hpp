@@ -547,6 +547,55 @@ namespace ZyGraphic
         Sequence<Adapter> Adapters;
     };
 
+    /// \brief Describes what the passes of a frame drew and what they cost the graphics device.
+    struct Statistics final
+    {
+        /// \brief Describes what one pass, or a whole frame, drew and cost.
+        struct Section final
+        {
+            /// The name the pass was prepared with, or empty for a whole frame.
+            Str32  Name;
+
+            /// The number of batches submitted, one for each draw call.
+            UInt32 Batches   = 0;
+
+            /// The number of instances the batches drew.
+            UInt32 Instances = 0;
+
+            /// The number of triangles submitted, counted before any is culled.
+            UInt32 Triangles = 0;
+
+            /// The time spent on the graphics device in milliseconds, or zero when the device cannot be timed.
+            Real64 Time      = 0.0;
+        };
+
+        /// The passes of the frame, in the order they were drawn.
+        Sequence<Section> Passes;
+
+        /// The video memory the process holds in MBs, or zero when the backend does not tell.
+        UInt32            Memory = 0;
+
+        /// The video memory the system lets the process hold in MBs, or zero when the backend does not tell.
+        UInt32            Budget = 0;
+
+        /// \brief Adds up every pass of the frame.
+        ///
+        /// \return The sum of the passes, without a name.
+        ZY_INLINE Section GetTotal() const
+        {
+            Section Total;
+
+            for (ConstRef<Section> Pass : Passes)
+            {
+                Total.Batches   += Pass.Batches;
+                Total.Instances += Pass.Instances;
+                Total.Triangles += Pass.Triangles;
+                Total.Time      += Pass.Time;
+            }
+            return Total;
+        }
+    };
+
     /// \brief Describes a rectangular scissor region for pixel clipping during rendering.
     struct Scissor final
     {

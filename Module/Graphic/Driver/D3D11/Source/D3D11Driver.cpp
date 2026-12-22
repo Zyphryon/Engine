@@ -238,6 +238,8 @@ namespace ZyGraphic::D3D11
             {
                 mDevice.GetContext()->DrawInstanced(Count, Instances, static_cast<UInt32>(Offset + Base), 0);
             }
+
+            mProfiler.Record(mPipelines[Draw.Pipeline].GetTopology(), Count, Instances);
         }
     }
 
@@ -258,8 +260,14 @@ namespace ZyGraphic::D3D11
     void Driver::Present()
     {
         mSwapchain.Present();
+    }
 
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Driver::Measure(Ref<Statistics> Output)
+    {
         // The frame is over, so whatever the queries have answered is gathered before the next one opens.
-        mProfiler.Collect();
+        Output = mProfiler.Collect();
     }
 }
