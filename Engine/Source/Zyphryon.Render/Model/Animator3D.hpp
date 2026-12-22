@@ -272,7 +272,7 @@ namespace ZyRender
             Sequence<Bool,   kMaximum<UInt8> + 1> Needed;
         };
 
-        /// \brief Gives every slot of the model's graph a lane, once the model has landed.
+        /// \brief Gives every slot of the model's graph a lane, or the first slot alone until the model has landed.
         void Fit();
 
         /// \brief Moves every slot's clips to a time, letting go of what ran out.

@@ -53,7 +53,6 @@ namespace ZyRender
     Animator3D::Animator3D()
         : mRate { 1.0f }
     {
-        mLanes.Resize(1);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -65,6 +64,12 @@ namespace ZyRender
 
         // The bone count is unknown until the rig lands, so sizing the palette again pairs every source with it anew.
         mPalette.Clear();
+
+        // An animator that never played has no slot to carry over.
+        if (mLanes.IsEmpty())
+        {
+            return;
+        }
 
         // The first slot plays on over the arriving rig, while a pose fading out stands on bones it need not carry.
         if (mLanes.GetSize() > 1)
@@ -494,10 +499,12 @@ namespace ZyRender
 
     void Animator3D::Fit()
     {
-        if (mModel && mModel->HasCompleted())
-        {
-            mLanes.Expand(Max<UInt>(mModel->GetSlots().GetSize(), 1));
-        }
+        const Bool Landed = mModel && mModel->HasCompleted();
+        const UInt Count  = Landed ? Max<UInt>(mModel->GetSlots().GetSize(), 1) : 1;
+
+        // Reserved to the count, since growing on its own a sequence would make room for many more.
+        mLanes.Reserve(Count);
+        mLanes.Expand(Count);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
