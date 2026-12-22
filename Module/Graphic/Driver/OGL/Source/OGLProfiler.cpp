@@ -76,7 +76,7 @@ namespace ZyGraphic::OGL
     void Profiler::Open(Text Name)
     {
         Ref<Frame> Frame = mFrames[mCursor];
-        Frame.Passes.Append().Name = Name;
+        Frame.Passes.Append(Name);
 
         if (mEnabled)
         {

@@ -105,7 +105,7 @@ namespace ZyGraphic::D3D11
             mDevice->GetContext()->Begin(Frame.Clock.Get());
         }
 
-        Frame.Passes.Append().Name = Name;
+        Frame.Passes.Append(Name);
         Stamp(Frame, Frame.Passes.GetSize() * 2 - 2);
 
 #if defined(ZY_PROFILE_BACKEND_TRACY)
