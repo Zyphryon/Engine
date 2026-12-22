@@ -285,12 +285,12 @@ namespace ZyReplication
         /// \param Key      The interest key it moves under, which peers that also watch it keep the replica in.
         void Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key);
 
-        /// \brief Writes a replica whole into a stream, with its owner's part to its owner.
+        /// \brief Writes a replica whole into its channel, with its owner's part to its owner.
         ///
-        /// \param Output   The stream of the key it stands under.
+        /// \param Target   The channel of the key it stands under, left unwritten while no peer sees it.
         /// \param Actor    The entity written.
         /// \param Tracking The tracker of the entity, left with nothing waiting.
-        void Reveal(Ref<Block> Output, ZyScene::Entity Actor, Ref<Tracker> Tracking);
+        void Reveal(Ref<Channel> Target, ZyScene::Entity Actor, Ref<Tracker> Tracking);
 
         /// \brief Writes what a replica changed or lost into its channel and its owner's private stream.
         ///
@@ -363,7 +363,7 @@ namespace ZyReplication
             Mask            Dropped,
             Mask            Delta);
 
-        /// \brief Gets the channel of a key, creating it when needed.
+        /// \brief Gets the channel of a key, taking over a spare one or creating it when needed.
         ///
         /// \param Key The interest key.
         /// \return The channel, whose address holds while it stands.
@@ -456,6 +456,7 @@ namespace ZyReplication
         ConstRef<Manifest>             mManifest;
         Table<UInt64, Unique<Session>> mSessions;
         Table<UInt64, Unique<Channel>> mChannels;
+        Sequence<Unique<Channel>>      mSpares;
         Sequence<Tracker>              mTrackers;
         Table<UInt64, ZyScene::Entity> mReplicas;
         Sequence<ZyScene::Entity>      mQueue;

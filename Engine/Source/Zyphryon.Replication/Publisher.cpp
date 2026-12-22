@@ -162,13 +162,21 @@ namespace ZyReplication
         Deliver(* World.Get<const ZyScene::Clock>());
 
         // A channel nobody sees and nothing stands under goes, save the global one every greeting reads.
-        mChannels.EraseIf([](UInt64 Key, Ref<Unique<Channel>> Holder)
+        mChannels.EraseIf([this](UInt64 Key, Ref<Unique<Channel>> Holder)
         {
             Holder->Stream.Bytes.Clear();
             Holder->Stream.Cuts.Clear();
             Holder->Catchup.Bytes.Clear();
             Holder->Catchup.Cuts.Clear();
-            return Key != kGlobal && Holder->Members.IsEmpty() && Holder->Subscribers == 0;
+
+            if (Key == kGlobal || !Holder->Members.IsEmpty() || Holder->Subscribers > 0)
+            {
+                return false;
+            }
+
+            // It is blank by now, so the next key to stand takes it over with the room it grew.
+            mSpares.Append(Move(Holder));
+            return true;
         });
         ++mTick;
     }
@@ -390,7 +398,7 @@ namespace ZyReplication
                 Target.Members.Erase(Actor.GetID());
             }
 
-            if (!Persistent && !Orphaned)
+            if (!Persistent && !Orphaned && Target.Subscribers > 0)
             {
                 Ref<Writer> Output = Open(Target.Stream, Opcode::Forget);
                 Output.WriteUInt(Tracking.Identifier);
@@ -495,7 +503,7 @@ namespace ZyReplication
             }
             Tracking->Parent = Parent;
 
-            Reveal(Target.Stream, Actor, * Tracking);
+            Reveal(Target, Actor, * Tracking);
         }
     }
 
@@ -519,7 +527,7 @@ namespace ZyReplication
         // Peers load a persistent replica themselves, so only its divergence travels.
         if ((Tracking.Identifier & kPersistent) == 0)
         {
-            Reveal(Target.Stream, Actor, Tracking);
+            Reveal(Target, Actor, Tracking);
         }
 
         Descend(Actor, [this, Key, &Target](ZyScene::Entity Child)
@@ -549,7 +557,7 @@ namespace ZyReplication
             }
             else
             {
-                Reveal(Target.Stream, Child, * Below);
+                Reveal(Target, Child, * Below);
             }
         });
     }
@@ -559,10 +567,14 @@ namespace ZyReplication
 
     void Publisher::Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key)
     {
-        Ref<Channel> Old    = GetChannel(Tracking.Key);
-        Ref<Writer>  Output = Open(Old.Stream, Opcode::Forget);
-        Output.WriteUInt(Tracking.Identifier);
-        Output.WriteUInt(Key);
+        Ref<Channel> Old = GetChannel(Tracking.Key);
+
+        if (Old.Subscribers > 0)
+        {
+            Ref<Writer> Output = Open(Old.Stream, Opcode::Forget);
+            Output.WriteUInt(Tracking.Identifier);
+            Output.WriteUInt(Key);
+        }
 
         if (Tracking.Root)
         {
@@ -573,9 +585,13 @@ namespace ZyReplication
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Publisher::Reveal(Ref<Block> Output, ZyScene::Entity Actor, Ref<Tracker> Tracking)
+    void Publisher::Reveal(Ref<Channel> Target, ZyScene::Entity Actor, Ref<Tracker> Tracking)
     {
-        WriteEnter(Output, Actor, Tracking);
+        // Nobody reads the stream of a key no peer sees, and a peer that comes to see it reads its catch-up instead.
+        if (Target.Subscribers > 0)
+        {
+            WriteEnter(Target.Stream, Actor, Tracking);
+        }
 
         const Mask Owned = mManifest.GetOwnerMask();
 
@@ -587,7 +603,7 @@ namespace ZyReplication
             }
         }
 
-        // Everything went out whole, so nothing waits any longer.
+        // Whoever sees it has it whole, so nothing waits any longer.
         Tracking.Dirty.Reset();
         Tracking.Dropped.Reset();
         Tracking.Reenter = false;
@@ -866,7 +882,15 @@ namespace ZyReplication
 
         if (!Holder)
         {
-            Holder = Unique<Channel>::Create();
+            if (mSpares.IsEmpty())
+            {
+                Holder = Unique<Channel>::Create();
+            }
+            else
+            {
+                Holder = Move(mSpares.GetBack());
+                mSpares.RemoveLast();
+            }
         }
         return * Holder;
     }
