@@ -16,12 +16,14 @@
     "Textures": [
       { "Name": "Normal" },
       { "Name": "Reach" },
-      { "Name": "Glow", "Fallback": [0, 0, 0, 0] }
+      { "Name": "Glow",  "Fallback": [0, 0, 0, 0] },
+      { "Name": "Rough", "Fallback": [0, 0, 0, 0] }
     ],
     "Samplers": [
       { "Name": "Normal", "Filter": "Linear" },
       { "Name": "Reach",  "Filter": "Point" },
-      { "Name": "Glow",   "Filter": "Linear" }
+      { "Name": "Glow",   "Filter": "Linear" },
+      { "Name": "Rough",  "Filter": "Linear" }
     ]
   },
   "Features": [

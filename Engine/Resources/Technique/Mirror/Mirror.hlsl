@@ -57,12 +57,15 @@ Texture2D    t_Reach  : register(t1);
 SamplerState s_Reach  : register(s1);
 Texture2D    t_Glow   : register(t2);
 SamplerState s_Glow   : register(s2);
+Texture2D    t_Rough  : register(t3);
+SamplerState s_Rough  : register(s3);
 
 static const int   kSteps = 16;
 static const float kReach = 16.0;
 static const float kThick = 2.0;
 static const float kEdge  = 0.1;
 static const float kFade  = 0.25;
+static const float kRough = 0.75;
 
 #if defined(MIRROR_PERSPECTIVE)
 float3 Locate(float2 Clip, float Along)
@@ -78,8 +81,9 @@ float3 Locate(float2 Clip, float Along)
 float4 main(fs_Input Input) : SV_Target0
 {
     const float Along = t_Reach.SampleLevel(s_Reach, Input.Texture, 0).r;
+    const float Gloss = saturate((kRough - t_Rough.SampleLevel(s_Rough, Input.Texture, 0).r) / kFade);
 
-    if (Along >= ZY_OCCLUSION_OPEN)
+    if (Along >= ZY_OCCLUSION_OPEN || Gloss <= 0.0)
     {
         return 0.0;
     }
@@ -146,7 +150,7 @@ float4 main(fs_Input Input) : SV_Target0
             const float3 Faced = ZyDecodeNormalMap(t_Normal.SampleLevel(s_Normal, Hit, 0).rgb);
             const float2 Edge  = 0.5 - max(abs(Hit - 0.5), abs(Last - 0.5));
             const float  Share = saturate(min(Edge.x, Edge.y) / kEdge) * saturate((kReach - Far) / (kReach * kFade))
-                               * saturate(1.0 - dot(Faced, Ray));
+                               * saturate(1.0 - dot(Faced, Ray)) * Gloss;
 
             return float4(t_Glow.SampleLevel(s_Glow, Last, 0).rgb * Share, Share);
         }

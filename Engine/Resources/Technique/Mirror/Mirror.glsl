@@ -46,6 +46,7 @@ void main()
 layout(binding = 0) uniform sampler2D t_Normal;
 layout(binding = 1) uniform highp sampler2D t_Reach;
 layout(binding = 2) uniform sampler2D t_Glow;
+layout(binding = 3) uniform sampler2D t_Rough;
 
 in vec2 v_Texture;
 
@@ -56,6 +57,7 @@ const float kReach = 16.0;
 const float kThick = 2.0;
 const float kEdge  = 0.1;
 const float kFade  = 0.25;
+const float kRough = 0.75;
 
 #if defined(MIRROR_PERSPECTIVE)
 vec3 Locate(vec2 Clip, float Along)
@@ -71,10 +73,11 @@ vec3 Locate(vec2 Clip, float Along)
 void main()
 {
     float Along = textureLod(t_Reach, v_Texture, 0.0).r;
+    float Gloss = clamp((kRough - textureLod(t_Rough, v_Texture, 0.0).r) / kFade, 0.0, 1.0);
 
     out_Color = vec4(0.0);
 
-    if (Along >= ZY_OCCLUSION_OPEN)
+    if (Along >= ZY_OCCLUSION_OPEN || Gloss <= 0.0)
     {
         return;
     }
@@ -139,7 +142,7 @@ void main()
             vec2  Edge  = 0.5 - max(abs(Hit - 0.5), abs(Last - 0.5));
             float Share = clamp(min(Edge.x, Edge.y) / kEdge, 0.0, 1.0)
                         * clamp((kReach - Far) / (kReach * kFade), 0.0, 1.0)
-                        * clamp(1.0 - dot(Faced, Ray), 0.0, 1.0);
+                        * clamp(1.0 - dot(Faced, Ray), 0.0, 1.0) * Gloss;
 
             out_Color = vec4(textureLod(t_Glow, Last, 0.0).rgb * Share, Share);
             return;

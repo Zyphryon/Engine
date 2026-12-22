@@ -21,7 +21,7 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Mirror::Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal)
+    Mirror::Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal, UInt32 Rough)
         : mPerspective { false }
     {
         mTechnique = Host.GetService<ZyContent::Service>()->Load<ZyGraphic::Technique>(kTechnique);
@@ -29,6 +29,7 @@ namespace ZyRender
         AddInput({ .Name = "Reach"_Hash,  .Target = Reach  });
         AddInput({ .Name = "Normal"_Hash, .Target = Normal });
         AddInput({ .Name = "Glow"_Hash });
+        AddInput({ .Name = "Rough"_Hash,  .Target = Rough  });
 
         SetActive(false);
     }

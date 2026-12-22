@@ -32,7 +32,8 @@ namespace ZyRender
         /// \param Host   The service host the technique is loaded through.
         /// \param Reach  The slot of the half-size depth past the near plane per texel, 1e6 or more for none.
         /// \param Normal The slot of the full-size normals, encoded as a normal map is.
-        Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal);
+        /// \param Rough  The slot of the full-size roughness in red, or \ref Pass::kNone to search for every surface.
+        Mirror(Ref<ZyEngine::Subsystem::Host> Host, UInt32 Reach, UInt32 Normal, UInt32 Rough = kNone);
 
         /// \brief Sets the view used to measure depth.
         ///
