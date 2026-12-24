@@ -92,6 +92,13 @@ vec3 ReadKept(vec2 Uv)
 
 #endif
 
+float Stray(vec3 Away, vec3 Spread)
+{
+    vec3 Reach = abs(Away) / max(Spread, vec3(1e-5));
+
+    return max(Reach.x, max(Reach.y, Reach.z));
+}
+
 void main()
 {
     vec3 Now = Encode(textureLod(t_Scene, v_Texture, 0.0).rgb);
@@ -115,17 +122,17 @@ void main()
     vec3 Spread = sqrt(max(Square / 9.0 - Mean * Mean, vec3(0.0))) * kSpread;
 
 #if defined(TEMPORAL_STILL)
-    vec3 Last   = textureLod(t_Level, v_Texture, 0.0).rgb;
+    vec3 Away   = Encode(textureLod(t_Level, v_Texture, 0.0).rgb) - Mean;
     bool Inside = true;
 #else
     vec2 Uv     = (v_Texture - 0.5) * u_Texel.zw + 0.5 + u_Shift.xy * 0.5;
     bool Inside = all(greaterThanEqual(Uv, vec2(0.0))) && all(lessThanEqual(Uv, vec2(1.0)));
-    vec3 Last   = ReadKept(Uv);
+    vec3 Slid   = Encode(ReadKept(Uv)) - Mean;
+    vec3 Held   = Encode(textureLod(t_Level, v_Texture, 0.0).rgb) - Mean;
+    vec3 Away   = Stray(Slid, Spread) > max(Stray(Held, Spread), 1.0) ? Held : Slid;
 #endif
 
-    vec3 Away   = Encode(Last) - Mean;
-    vec3 Reach  = abs(Away) / max(Spread, vec3(1e-5));
-    vec3 Kept   = Mean + Away / max(max(Reach.x, max(Reach.y, Reach.z)), 1.0);
+    vec3 Kept   = Mean + Away / max(Stray(Away, Spread), 1.0);
 
     out_Color = vec4(Decode(mix(Kept, Now, Inside ? u_Shift.z : 1.0)), 1.0);
 }

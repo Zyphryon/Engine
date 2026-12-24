@@ -99,6 +99,13 @@ float3 ReadKept(float2 Uv)
 
 #endif
 
+float Stray(float3 Away, float3 Spread)
+{
+    const float3 Reach = abs(Away) / max(Spread, 1e-5);
+
+    return max(Reach.x, max(Reach.y, Reach.z));
+}
+
 float4 main(fs_Input Input) : SV_Target0
 {
     const float3 Now = Encode(t_Scene.SampleLevel(s_Scene, Input.Texture, 0).rgb);
@@ -123,17 +130,17 @@ float4 main(fs_Input Input) : SV_Target0
     const float3 Spread = sqrt(max(Square / 9.0 - Mean * Mean, 0.0)) * kSpread;
 
 #if defined(TEMPORAL_STILL)
-    const float3 Last   = t_Level.SampleLevel(s_Scene, Input.Texture, 0).rgb;
+    const float3 Away   = Encode(t_Level.SampleLevel(s_Scene, Input.Texture, 0).rgb) - Mean;
     const bool   Inside = true;
 #else
     const float2 Uv     = (Input.Texture - 0.5) * u_Texel.zw + 0.5 + u_Shift.xy * float2(0.5, -0.5);
     const bool   Inside = all(Uv >= 0.0) && all(Uv <= 1.0);
-    const float3 Last   = ReadKept(Uv);
+    const float3 Slid   = Encode(ReadKept(Uv)) - Mean;
+    const float3 Held   = Encode(t_Level.SampleLevel(s_Scene, Input.Texture, 0).rgb) - Mean;
+    const float3 Away   = Stray(Slid, Spread) > max(Stray(Held, Spread), 1.0) ? Held : Slid;
 #endif
 
-    const float3 Away   = Encode(Last) - Mean;
-    const float3 Reach  = abs(Away) / max(Spread, 1e-5);
-    const float3 Kept   = Mean + Away / max(max(Reach.x, max(Reach.y, Reach.z)), 1.0);
+    const float3 Kept   = Mean + Away / max(Stray(Away, Spread), 1.0);
 
     return float4(Decode(lerp(Kept, Now, Inside ? u_Shift.z : 1.0)), 1.0);
 }
