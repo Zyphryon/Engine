@@ -15,6 +15,7 @@
 #include "D3D11Binder.hpp"
 #include "D3D11Pass.hpp"
 #include "D3D11Profiler.hpp"
+#include "D3D11Readback.hpp"
 #include "Zyphryon.Graphic/Driver.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -82,6 +83,9 @@ namespace ZyGraphic::D3D11
         /// \see ZyGraphic::Driver::DeleteTexture(Object)
         void DeleteTexture(Object ID) override;
 
+        /// \see ZyGraphic::Driver::ReadTexture(Object)
+        void ReadTexture(Object ID) override;
+
         /// \see ZyGraphic::Driver::Prepare(Object, Text, ConstRef<Viewport>, ConstSpan<Color>, Real32, UInt8)
         void Prepare(Object ID, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil) override;
 
@@ -97,6 +101,9 @@ namespace ZyGraphic::D3D11
         /// \see ZyGraphic::Driver::Measure(Ref<Statistics>)
         void Measure(Ref<Statistics> Output) override;
 
+        /// \see ZyGraphic::Driver::Retrieve(Ref<Sequence<Capture>>)
+        void Retrieve(Ref<Sequence<Capture>> Output) override;
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -106,6 +113,7 @@ namespace ZyGraphic::D3D11
         Swapchain                          mSwapchain;
         Compiler                           mCompiler;
         Profiler                           mProfiler;
+        Readback                           mReadback;
         Binder                             mBinder;
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

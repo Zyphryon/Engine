@@ -90,7 +90,9 @@ namespace ZyGraphic::OGL
     Texture::Texture()
         : mHandle { 0 },
           mTarget { GL_TEXTURE_2D },
-          mFormat { TextureFormat::Unspecified }
+          mFormat { TextureFormat::Unspecified },
+          mWidth  { 0 },
+          mHeight { 0 }
     {
     }
 
@@ -105,6 +107,8 @@ namespace ZyGraphic::OGL
         const UInt16 Slices = IsCube ? 6 : Max<UInt16>(1, Layers);
 
         mFormat = Format;
+        mWidth  = Width;
+        mHeight = Height;
         mTarget = GetBinding(Layout);
 
         ConstRef<OGL::Format> Description = Convert(Format);

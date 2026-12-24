@@ -50,6 +50,7 @@ namespace ZyGraphic
         ZY_PROFILE_SCOPE("Graphic::Tick");
 
         Flush();
+        Deliver();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -316,6 +317,24 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Service::ReadTexture(Object ID, AnyRef<Receiver> Receiver)
+    {
+        // The display holds its frame only between its last pass and its present, so its copy is recorded there.
+        if (ID == kDisplay)
+        {
+            mWatchers.Append(Move(Receiver));
+            return;
+        }
+
+        ZY_ASSERT(mTextures.IsAllocated(ID), "Texture is not valid");
+
+        mReceivers.Append(Move(Receiver));
+        Enqueue<& Driver::ReadTexture>(ID);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Service::Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
     {
         // The name is copied, since the pass it belongs to may be gone by the time the GPU thread reads it.
@@ -396,8 +415,34 @@ namespace ZyGraphic
         {
             mPresent = false;
 
+            for (Ref<Receiver> Watcher : mWatchers)
+            {
+                mReceivers.Append(Move(Watcher));
+                Enqueue<& Driver::ReadTexture>(static_cast<Object>(kDisplay));
+            }
+            mWatchers.Clear();
+
             Enqueue<& Driver::Present>();
         }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Deliver()
+    {
+        Ref<Sequence<Capture>> Captures = mFrames[mProducer].Captures;
+
+        // The driver answers in the order it was asked, so each capture belongs to the receiver that waited longest.
+        for (Ref<Capture> Capture : Captures)
+        {
+            const Receiver Receiver = Move(mReceivers[0]);
+            mReceivers.Remove(0);
+
+            Receiver(Move(Capture));
+        }
+
+        // The captures stay in the frame, so the driver uses the pixels no receiver kept for its next reads.
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -411,10 +456,11 @@ namespace ZyGraphic
 
         GetConsumer().Run();
 
-        // The statistics travel with the frame, so the CPU reads them only once it holds the frame again.
+        // Both travel with the frame, so the CPU reads them only once it holds the frame again.
         if (mDriver)
         {
             mDriver->Measure(mFrames[mConsumer].Statistics);
+            mDriver->Retrieve(mFrames[mConsumer].Captures);
         }
 
         mFrames[mConsumer].Commands.Clear();

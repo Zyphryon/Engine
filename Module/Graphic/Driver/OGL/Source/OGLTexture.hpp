@@ -88,6 +88,22 @@ namespace ZyGraphic::OGL
             return mFormat;
         }
 
+        /// \brief Gets the width of the base level.
+        ///
+        /// \return The width in texels.
+        ZY_INLINE UInt16 GetWidth() const
+        {
+            return mWidth;
+        }
+
+        /// \brief Gets the height of the base level.
+        ///
+        /// \return The height in texels.
+        ZY_INLINE UInt16 GetHeight() const
+        {
+            return mHeight;
+        }
+
     private:
 
         /// \brief Writes a region of one level of one face or layer, compressed or not.
@@ -122,5 +138,7 @@ namespace ZyGraphic::OGL
         GLuint        mHandle;
         GLenum        mTarget;
         TextureFormat mFormat;
+        UInt16        mWidth;
+        UInt16        mHeight;
     };
 }

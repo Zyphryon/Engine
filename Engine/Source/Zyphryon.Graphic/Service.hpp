@@ -29,6 +29,11 @@ namespace ZyGraphic
     {
     public:
 
+        /// \brief Represents the callable handed the pixels of a texture once they are read back.
+        using Receiver = Delegate<void(AnyRef<Capture>)>;
+
+    public:
+
         /// \brief Constructs the graphic service and starts the background GPU worker thread.
         ///
         /// \param Host The system context that owns and manages this service.
@@ -348,6 +353,12 @@ namespace ZyGraphic
         /// \param ID The identifier of the texture resource to delete.
         void DeleteTexture(Object ID);
 
+        /// \brief Reads the top level of a texture back without stalling, a frame or more after it is asked for.
+        ///
+        /// \param ID       The identifier of the color texture to read, or \ref kDisplay for the next display presented.
+        /// \param Receiver The callable handed the pixels, on the thread that ticks the service.
+        void ReadTexture(Object ID, AnyRef<Receiver> Receiver);
+
         /// \brief Prepares the specified render pass for rendering by setting the viewport and clearing attachments.
         ///
         /// \param Pass     The render pass to prepare.
@@ -435,6 +446,9 @@ namespace ZyGraphic
 
             /// The statistics the driver held once this frame was last consumed.
             Statistics             Statistics;
+
+            /// The captures the driver had finished once this frame was last consumed.
+            Sequence<Capture>      Captures;
         };
 
         /// \brief Initializes the driver, then creates the in-flight resources.
@@ -448,6 +462,9 @@ namespace ZyGraphic
 
         /// \brief Records the present of the display, when a pass committed since the last one drew into it.
         void Present();
+
+        /// \brief Hands the captures the last frame brought back to the receivers waiting for them.
+        void Deliver();
 
         /// \brief Consumes and executes all pending commands in the current consumer journal.
         void Consume();
@@ -580,6 +597,8 @@ namespace ZyGraphic
         Array<InFlightFrame, kMaxFrames> mFrames;
         Configuration                    mConfiguration;
         Snapshot                         mSnapshot;
+        Sequence<Receiver>               mReceivers;
+        Sequence<Receiver>               mWatchers;
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

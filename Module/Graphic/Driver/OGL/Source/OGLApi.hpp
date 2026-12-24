@@ -359,6 +359,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define GL_ONE_MINUS_SRC_COLOR                        0x0301
 #define GL_OUT_OF_MEMORY                              0x0505
 #define GL_PACK_ALIGNMENT                             0x0D05
+#define GL_PIXEL_PACK_BUFFER                          0x88EB
 #define GL_POINTS                                     0x0000
 #define GL_POLYGON_OFFSET_FILL                        0x8037
 #define GL_PRIMITIVE_RESTART                          0x8F9D
@@ -436,6 +437,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define GL_STENCIL_ATTACHMENT                         0x8D20
 #define GL_STENCIL_TEST                               0x0B90
 #define GL_STREAM_DRAW                                0x88E0
+#define GL_STREAM_READ                                0x88E1
 #define GL_SYNC_FLUSH_COMMANDS_BIT                    0x00000001
 #define GL_SYNC_GPU_COMMANDS_COMPLETE                 0x9117
 #define GL_TEXTURE0                                   0x84C0
@@ -572,6 +574,7 @@ using GLsync     = Ptr<struct GLsyncObject>;
 #define glPolygonOffset                    zyglPolygonOffset
 #define glPrimitiveRestartIndex            zyglPrimitiveRestartIndex
 #define glReadBuffer                       zyglReadBuffer
+#define glReadPixels                       zyglReadPixels
 #define glSamplerParameterf                zyglSamplerParameterf
 #define glSamplerParameterfv               zyglSamplerParameterfv
 #define glSamplerParameteri                zyglSamplerParameteri

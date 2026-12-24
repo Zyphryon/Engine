@@ -199,6 +199,14 @@ namespace ZyGraphic
 
         }
 
+        /// \brief Starts copying a texture back to the CPU, answered by \ref Retrieve in the order they are started.
+        ///
+        /// \param ID The identifier of the color texture to read, or \ref kDisplay for the display about to be presented.
+        virtual void ReadTexture(Object ID)
+        {
+
+        }
+
         /// \brief Prepares the specified render pass for rendering by setting the viewport and clearing attachments.
         ///
         /// \param Pass     The render pass to prepare.
@@ -238,6 +246,14 @@ namespace ZyGraphic
         ///
         /// \param Output Receives what that frame drew and cost, empty before the first is answered.
         virtual void Measure(Ref<Statistics> Output)
+        {
+
+        }
+
+        /// \brief Gathers the copies started by \ref ReadTexture that the graphics device has finished.
+        ///
+        /// \param Output Receives the finished captures, in place of the old ones, whose pixels are used again.
+        virtual void Retrieve(Ref<Sequence<Capture>> Output)
         {
 
         }

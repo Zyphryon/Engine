@@ -547,6 +547,22 @@ namespace ZyGraphic
         Sequence<Adapter> Adapters;
     };
 
+    /// \brief Holds the pixels of a texture or of the display, read back from the graphics device.
+    struct Capture final
+    {
+        /// The width in pixels.
+        UInt16        Width  = 0;
+
+        /// The height in pixels.
+        UInt16        Height = 0;
+
+        /// The format of the pixels, which is that of the texture or of the display.
+        TextureFormat Format = TextureFormat::Unspecified;
+
+        /// The pixels in tightly packed rows from the top down, or empty when they could not be read.
+        Blob          Data;
+    };
+
     /// \brief Describes what the passes of a frame drew and what they cost the graphics device.
     struct Statistics final
     {
