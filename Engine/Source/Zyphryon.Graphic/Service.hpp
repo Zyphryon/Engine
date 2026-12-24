@@ -353,7 +353,7 @@ namespace ZyGraphic
         /// \param ID The identifier of the texture resource to delete.
         void DeleteTexture(Object ID);
 
-        /// \brief Reads the top level of a texture back without stalling, a frame or more after it is asked for.
+        /// \brief Reads the top level of a texture back without waiting for the GPU, a frame or more after it is asked for.
         ///
         /// \param ID       The identifier of the color texture to read, or \ref kDisplay for the next display presented.
         /// \param Receiver The callable handed the pixels, on the thread that ticks the service.
