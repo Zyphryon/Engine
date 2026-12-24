@@ -123,6 +123,22 @@ namespace ZyRuntime
             return mRate;
         }
 
+        /// \brief Sets the time every tick advances by, so a run gives the same result however fast it goes.
+        ///
+        /// \param Step The time in seconds, or `0` to advance by the time that went by.
+        ZY_INLINE void SetStep(Real64 Step)
+        {
+            mStep = Step;
+        }
+
+        /// \brief Gets the time every tick advances by.
+        ///
+        /// \return The time in seconds, or `0` when a tick advances by the time that went by.
+        ZY_INLINE Real64 GetStep() const
+        {
+            return mStep;
+        }
+
         /// \brief Sets the window the engine opens.
         ///
         /// \param Window The window to open.
@@ -178,6 +194,7 @@ namespace ZyRuntime
 
         Bool    mHeadless;
         UInt32  mRate;
+        Real64  mStep;
         Window  mWindow;
         Audio   mAudio;
         Graphic mGraphic;

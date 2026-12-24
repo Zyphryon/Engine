@@ -23,7 +23,8 @@ namespace ZyRuntime
 
     Startup::Startup()
         : mHeadless { false },
-          mRate     { 0 }
+          mRate     { 0 },
+          mStep     { 0.0 }
     {
     }
 

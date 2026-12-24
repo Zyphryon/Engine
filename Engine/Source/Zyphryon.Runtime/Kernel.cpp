@@ -284,8 +284,10 @@ namespace ZyRuntime
 
     Bool Kernel::Tick()
     {
-        const Real64 Delta = mTimer.Step();
-        mMeter.Record(Delta);
+        const Real64 Elapsed = mTimer.Step();
+        mMeter.Record(Elapsed);
+
+        const Real64 Delta = (mStartup.GetStep() > 0.0 ? mStartup.GetStep() : Elapsed);
 
         OnTick(Delta);
 
