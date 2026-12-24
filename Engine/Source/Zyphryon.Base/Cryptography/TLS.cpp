@@ -16,13 +16,15 @@
 #include "TLS_Win32.inl"
 #elif defined(ZY_PLATFORM_LINUX)
 #include "TLS_Posix.inl"
+#elif defined(ZY_PLATFORM_WEB)
+#include "TLS_Web.inl"
 #endif
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-#if   defined(ZY_PLATFORM_WINDOWS) || defined(ZY_PLATFORM_LINUX)
+#if   defined(ZY_PLATFORM_WINDOWS) || defined(ZY_PLATFORM_LINUX) || defined(ZY_PLATFORM_WEB)
 
 inline namespace ZyBase
 {
