@@ -27,6 +27,7 @@
 #include "Zyphryon.Base/Container/Spool.hpp"
 #include "Zyphryon.Base/Container/Table.hpp"
 #include "Zyphryon.Base/Container/Variant.hpp"
+#include "Zyphryon.Base/Cryptography/Cipher.hpp"
 #include "Zyphryon.Base/Cryptography/SHA256.hpp"
 #include "Zyphryon.Base/Cryptography/Signer.hpp"
 #include "Zyphryon.Base/Cryptography/TLS.hpp"

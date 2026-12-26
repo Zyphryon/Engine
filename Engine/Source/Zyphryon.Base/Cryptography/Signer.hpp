@@ -117,6 +117,14 @@ inline namespace ZyBase
             return Sign(Data) == Value;
         }
 
+        /// \brief Checks whether the key is one that was chosen.
+        ///
+        /// \return `true` for a chosen key, `false` for the key of zero anybody holds.
+        ZY_INLINE explicit constexpr operator Bool() const
+        {
+            return (mKey[0] | mKey[1]) != 0;
+        }
+
     private:
 
         /// \brief Rotates a word left by a count of bits.
