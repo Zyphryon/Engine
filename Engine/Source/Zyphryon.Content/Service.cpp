@@ -193,9 +193,13 @@ namespace ZyContent
 
     void Service::Write(ConstRef<Uri> Key, AnyRef<Blob> Data, AnyRef<Mount::OnResult> Callback)
     {
+        mBacklog.fetch_add(1, std::memory_order_relaxed);
+
         Mount::OnResult Checked([this, Key, Callback = Move(Callback)](Filesystem::Result Result)
         {
             Report(Key, "write", Result, Filesystem::Result::Success, Callback);
+
+            mBacklog.fetch_sub(1, std::memory_order_release);
         });
 
         if (ConstRetainer<Mount> Mount = mMounts.FindOrDefault(Digest(Hash(Key.GetSchema()))))

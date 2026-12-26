@@ -221,9 +221,9 @@ namespace ZyContent
         /// \param Key The URI to unsubscribe from.
         void Unsubscribe(ConstRef<Uri> Key);
 
-        /// \brief Gets the number of asset loads and lane-delivered reads currently in flight.
+        /// \brief Gets the number of asset loads, lane-delivered reads and writes currently in flight.
         ///
-        /// \return The number of assets queued but not yet finalized, plus the reads whose callback has yet to run.
+        /// \return The number of assets queued but not yet finalized, plus the reads and writes yet to finish.
         ZY_INLINE UInt32 GetBacklog() const
         {
             return mBacklog.load(std::memory_order_acquire);
