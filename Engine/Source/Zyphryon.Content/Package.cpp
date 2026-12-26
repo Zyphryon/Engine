@@ -70,6 +70,7 @@ namespace ZyContent
 
         mIndex.Clear();
         mCount = 0;
+        mKey   = Signer();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -106,22 +107,30 @@ namespace ZyContent
     {
         const Ptr<Byte> Data = const_cast<Ptr<Byte>>(mFile->Memory.Data) + Entry.Offset;
 
+        if (mKey)
+        {
+            Output = Blob::Allocate<Byte>(Entry.Size);
+            Cipher(mKey).Apply(Entry.Checksum, ConstSpan<Byte>(Data, Entry.Size), Output.GetData());
+        }
+        else
+        {
+            // The blob lends the bytes where they lie, and holds the file in memory until it lets go of them.
+            mFile->Retain();
+
+            Output = Blob(Data, Entry.Size, [File = AddressOf(* mFile)](Ptr<Byte>)
+            {
+                File->Release();
+            });
+        }
+
         // Bytes other than the ones that were packed are never handed out, whatever it was that changed them.
-        if (Hash(reinterpret_cast<ConstPtr<Char>>(Data), Entry.Size) != Entry.Checksum)
+        if (Hash(Output.GetData<Char>(), Entry.Size) != Entry.Checksum)
         {
             LOG_W("Content: '{0}' does not match its checksum", GetName(Entry));
 
             Output.Clear();
             return Filesystem::Result::Invalid;
         }
-
-        // The blob lends the bytes where they lie, and holds the file in memory until it lets go of them.
-        mFile->Retain();
-
-        Output = Blob(Data, Entry.Size, [File = AddressOf(* mFile)](Ptr<Byte>)
-        {
-            File->Release();
-        });
         return Filesystem::Result::Success;
     }
 
@@ -160,6 +169,18 @@ namespace ZyContent
         if (Key.Sign(mIndex) != Head.Seal)
         {
             return false;
+        }
+
+        // The file is not written to, so names that are hidden are shown in a copy of the index.
+        if (Key)
+        {
+            const UInt   Size  = Head.Count * sizeof(Entry);
+            const UInt64 Nonce = Hash(mIndex.GetData<Char>(), Size);
+
+            mIndex = Blob::Copy(ConstSpan<Byte>(mIndex.GetData(), mIndex.GetSize()));
+            mKey   = Key;
+
+            Cipher(Key).Apply(Nonce, ConstSpan<Byte>(mIndex.GetData() + Size, Head.Names), mIndex.GetData() + Size);
         }
         return Verify(View.Size, Head.Names);
     }
@@ -271,11 +292,11 @@ namespace ZyContent
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Package::Repeats(Text Folder, Text Name, ConstRef<Blob> Data)
+    Bool Package::Repeats(ConstRef<OnSource> Source, Text Name, ConstRef<Blob> Data)
     {
         Blob Other;
 
-        if (Filesystem::Read(Filesystem::Path::Join(Folder, '/', Name), Other) != Filesystem::Result::Success)
+        if (!Source(Name, Other))
         {
             return false;
         }
@@ -285,8 +306,14 @@ namespace ZyContent
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Package::Store(ConstRef<Filesystem::Handle> File, Text Folder, ConstSpan<Filesystem::Path> Files, Signer Key)
+    Bool Package::Store(
+        ConstRef<Filesystem::Handle> File,
+        ConstSpan<Filesystem::Path>  Files,
+        ConstRef<OnSource>           Source,
+        Signer                       Key)
     {
+        const Cipher Veil(Key);
+
         Sequence<Entry>       Entries;
         Sequence<Char>        Names;
         Table<UInt64, UInt32> Seen;
@@ -314,7 +341,7 @@ namespace ZyContent
         {
             Blob Data;
 
-            if (Filesystem::Read(Filesystem::Path::Join(Folder, '/', Files[Index]), Data) != Filesystem::Result::Success)
+            if (!Source(Files[Index], Data))
             {
                 LOG_W("Content: Failed to read '{0}' for packing", Files[Index]);
                 return false;
@@ -326,14 +353,19 @@ namespace ZyContent
             Each.Size     = Data.GetSize();
 
             // A file holding the very bytes of an earlier one is not written again, and is found where that one is.
-            if (const ConstPtr<UInt32> Twin = Seen.Find(Each.Checksum); Twin && Repeats(Folder, Files[* Twin], Data))
+            if (const ConstPtr<UInt32> Twin = Seen.Find(Each.Checksum); Twin && Repeats(Source, Files[* Twin], Data))
             {
                 Each.Offset = Entries[* Twin].Offset;
                 continue;
             }
             Seen.Assign(Each.Checksum, static_cast<UInt32>(Index));
 
-            if (Filesystem::Write(File, Cursor, ConstSpan(Data.GetData(), Data.GetSize())) != Filesystem::Result::Success)
+            if (Key)
+            {
+                Veil.Apply(Each.Checksum, Data, Data.GetData());
+            }
+
+            if (Filesystem::Write(File, Cursor, Data) != Filesystem::Result::Success)
             {
                 return false;
             }
@@ -352,6 +384,16 @@ namespace ZyContent
             {
                 return false;
             }
+        }
+
+        // The names are hidden by what the entries hash to, which whoever opens the package works out alike.
+        if (Key)
+        {
+            const Ptr<Byte> Data  = reinterpret_cast<Ptr<Byte>>(Names.GetData());
+            const UInt      Size  = Entries.GetSize() * sizeof(Entry);
+            const UInt64    Nonce = Hash(reinterpret_cast<ConstPtr<Char>>(Entries.GetData()), Size);
+
+            Veil.Apply(Nonce, ConstSpan<Byte>(Data, Names.GetSize()), Data);
         }
 
         Writer Listing;
@@ -381,7 +423,19 @@ namespace ZyContent
             return false;
         }
 
-        // The files are laid out by name, so the same folder packs to the same bytes however it was listed.
+        const OnSource Source([Folder](Text Name, Ref<Blob> Output)
+        {
+            return Filesystem::Read(Filesystem::Path::Join(Folder, '/', Name), Output) == Filesystem::Result::Success;
+        });
+        return Pack(Move(Files), Source, Output, Key);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Package::Pack(Sequence<Filesystem::Path> Files, ConstRef<OnSource> Source, Text Output, Signer Key)
+    {
+        // The files are laid out by name, so the same files pack to the same bytes however they were listed.
         Files.Sort([](ConstRef<Filesystem::Path> Left, ConstRef<Filesystem::Path> Right)
         {
             return StrCompareCaseInsensitive(Left, Right) < 0;
@@ -405,7 +459,7 @@ namespace ZyContent
             return false;
         }
 
-        const Bool Stored = Store(File, Folder, Files, Key);
+        const Bool Stored = Store(File, Files, Source, Key);
 
         Filesystem::Close(File);
 

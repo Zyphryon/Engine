@@ -14,7 +14,7 @@
 
 namespace ZyContent
 {
-    /// \brief Represents many files packed into one, which is laid into memory and read by name where it lies.
+    /// \brief Represents many files packed into one, which is laid into memory and read by name.
     class ZY_API Package final
     {
     public:
@@ -38,6 +38,9 @@ namespace ZyContent
             UInt32 Name;
         };
 
+        /// \brief Represents the callable that hands over the bytes of a file to pack, or `false` when it cannot.
+        using OnSource = Delegate<Bool(Text Name, Ref<Blob> Output)>;
+
     public:
 
         /// \brief Constructs a package that is not open.
@@ -52,7 +55,7 @@ namespace ZyContent
         /// \brief Opens a package and reads its index, closing whichever one was open.
         ///
         /// \param Path The path of the package file.
-        /// \param Key  The key the package was sealed under when it was packed.
+        /// \param Key  The key the package was packed under.
         /// \return `true` if the package is open, `false` if the file is missing, is not a package or bears another seal.
         Bool Open(Text Path, Signer Key = Signer());
 
@@ -90,7 +93,7 @@ namespace ZyContent
         /// \return The entry of the file, or `nullptr` when the package holds none by that path.
         ConstPtr<Entry> Find(Text Path) const;
 
-        /// \brief Lends the bytes of a file where they lie, once they check against the index, from any thread.
+        /// \brief Reads a file that matches its checksum, from any thread, lent where it lies unless it is hidden.
         ///
         /// \param Entry  The entry of the file, taken from this package.
         /// \param Output Receives the bytes, which must not be written to, or nothing when they are not the ones packed.
@@ -103,7 +106,7 @@ namespace ZyContent
         static constexpr UInt32 kMagic     = 'Z' | ('P' << 8) | ('A' << 16) | ('K' << 24);
 
         /// \brief The layout revision this class reads and writes.
-        static constexpr UInt16 kVersion   = 1;
+        static constexpr UInt16 kVersion   = 2;
 
         /// \brief The boundary the bytes of every file start on.
         static constexpr UInt32 kAlignment = 16;
@@ -185,22 +188,26 @@ namespace ZyContent
             Ref<Sequence<Filesystem::Path>> Files,
             Ref<Bool>                       Complete);
 
-        /// \brief Checks whether a file of the folder being packed holds the very bytes of another already read.
+        /// \brief Checks whether a file being packed holds the very bytes of another already read.
         ///
-        /// \param Folder The folder the files are read from.
-        /// \param Name   The path of the file relative to the folder.
+        /// \param Source The callable the bytes of the file are taken from.
+        /// \param Name   The path of the file.
         /// \param Data   The bytes to compare the file against.
         /// \return `true` if the file holds the same bytes, `false` if it differs or cannot be read.
-        static Bool Repeats(Text Folder, Text Name, ConstRef<Blob> Data);
+        static Bool Repeats(ConstRef<OnSource> Source, Text Name, ConstRef<Blob> Data);
 
-        /// \brief Writes the files of a folder and then the index that names them into an open file.
+        /// \brief Writes the files and then the index that names them into an open file.
         ///
         /// \param File   The file to write into, open for writing.
-        /// \param Folder The folder the files are read from.
-        /// \param Files  The path of each file relative to the folder, in the order they are laid out.
-        /// \param Key    The key the index is sealed under.
+        /// \param Files  The path of each file, in the order they are laid out.
+        /// \param Source The callable the bytes of each file are taken from.
+        /// \param Key    The key the package is packed under.
         /// \return `true` if the package was written whole, `false` if a file could not be read or written.
-        static Bool Store(ConstRef<Filesystem::Handle> File, Text Folder, ConstSpan<Filesystem::Path> Files, Signer Key);
+        static Bool Store(
+            ConstRef<Filesystem::Handle> File,
+            ConstSpan<Filesystem::Path>  Files,
+            ConstRef<OnSource>           Source,
+            Signer                       Key);
 
     public:
 
@@ -208,9 +215,22 @@ namespace ZyContent
         ///
         /// \param Folder The folder to pack, whose hidden files are left out.
         /// \param Output The path of the package file to write, replaced if it exists.
-        /// \param Key    The key to seal the package under, which whoever opens it has to hold.
+        /// \param Key    The key to hide and seal the package under, or none to leave it readable.
         /// \return `true` if the package was written, `false` if it could not be, in which case none is left behind.
         static Bool Pack(Text Folder, Text Output, Signer Key = Signer());
+
+        /// \brief Packs files taken from a callable into a package, which is the same bytes for the same files.
+        ///
+        /// \param Files  The path each file is found by, in any order.
+        /// \param Source The callable the bytes of each file are taken from.
+        /// \param Output The path of the package file to write, replaced if it exists.
+        /// \param Key    The key to hide and seal the package under, or none to leave it readable.
+        /// \return `true` if the package was written, `false` if it could not be, in which case none is left behind.
+        static Bool Pack(
+            Sequence<Filesystem::Path> Files,
+            ConstRef<OnSource>         Source,
+            Text                       Output,
+            Signer                     Key = Signer());
 
     private:
 
@@ -220,5 +240,6 @@ namespace ZyContent
         Retainer<Mapper> mFile;
         Blob             mIndex;
         UInt32           mCount;
+        Signer           mKey;
     };
 }
