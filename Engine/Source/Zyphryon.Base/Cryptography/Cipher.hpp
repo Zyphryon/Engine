@@ -52,20 +52,20 @@ inline namespace ZyBase
         /// \brief The same word of every block worked through at a time.
         using Lane = Array<UInt32, kLanes>;
 
-        /// \brief Runs one ChaCha quarter round over four words of every block.
+        /// \brief Runs the ChaCha quarter round, which scrambles one column or diagonal of each block's 4x4 words.
         ///
-        /// \param A The first word.
-        /// \param B The second word.
-        /// \param C The third word.
-        /// \param D The fourth word.
+        /// \param A The word from the first row, which starts as one of the fixed constants.
+        /// \param B The word from the second row, which starts as part of the first half of the key.
+        /// \param C The word from the third row, which starts as part of the second half of the key.
+        /// \param D The word from the last row, which starts as part of the block number or of the nonce.
         static void Round(Ref<Lane> A, Ref<Lane> B, Ref<Lane> C, Ref<Lane> D);
 
-        /// \brief Adds one word to another in every block, and turns a third by what comes out.
+        /// \brief Runs one add, xor and rotate step, four of which make a quarter round.
         ///
-        /// \param Sum    The word added to.
-        /// \param Term   The word added.
-        /// \param Turn   The word combined with the sum and rotated.
-        /// \tparam Count The number of bits to rotate by.
+        /// \tparam Count The bits to rotate left by, which ChaCha sets to 16, 12, 8 and 7 in turn.
+        /// \param  Sum   The word that `Term` is added to, wrapping at 32 bits.
+        /// \param  Term  The word to add, which is left as it is.
+        /// \param  Turn  The word to xor with the new `Sum` and then rotate.
         template<UInt32 Count>
         ZY_INLINE static void Mix(Ref<Lane> Sum, ConstRef<Lane> Term, Ref<Lane> Turn)
         {
