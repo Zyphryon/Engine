@@ -326,36 +326,21 @@ inline namespace ZyBase
             const ConstPtr<Byte> MatchFindLimit = InputEnd - kLZ4MatchFindMargin;
             const ConstPtr<Byte> MatchLimit     = InputEnd - kLZ4LastLiterals;
 
-            ConstPtr<Byte> Input = Origin + 1;
+            ConstPtr<Byte> Input  = Origin + 1;
+            UInt32         Search = 1 << kLZ4SkipTrigger;
 
-            for (;;)
+            while (Input <= MatchFindLimit)
             {
-                // Locate the next match, skipping ahead faster the longer we go without one.
-                ConstPtr<Byte> Match;
+                const UInt32   Hash  = LZ4Hash(Input, 32 - Log);
+                ConstPtr<Byte> Match = Origin + Table[Hash];
+
+                Table[Hash] = static_cast<UInt32>(Input - Origin);
+
+                // Skip ahead faster the longer we go without a match.
+                if (static_cast<UInt32>(Input - Match) > kLZ4MaxOffset || LZ4Read32(Match) != LZ4Read32(Input))
                 {
-                    UInt32         Search  = 1 << kLZ4SkipTrigger;
-                    ConstPtr<Byte> Forward = Input;
-
-                    for (;;)
-                    {
-                        Input = Forward;
-
-                        if (Input > MatchFindLimit)
-                        {
-                            goto Trailing;
-                        }
-
-                        const UInt32 Hash = LZ4Hash(Input, 32 - Log);
-                        Match       = Origin + Table[Hash];
-                        Table[Hash] = static_cast<UInt32>(Input - Origin);
-
-                        Forward = Input + (Search++ >> kLZ4SkipTrigger);
-
-                        if (static_cast<UInt32>(Input - Match) <= kLZ4MaxOffset && LZ4Read32(Match) == LZ4Read32(Input))
-                        {
-                            break;
-                        }
-                    }
+                    Input += Search++ >> kLZ4SkipTrigger;
+                    continue;
                 }
 
                 // Extend the match backward over identical bytes preceding both cursors.
@@ -378,12 +363,11 @@ inline namespace ZyBase
 
                 Anchor = Cursor;
                 Input  = Cursor;
+                Search = 1 << kLZ4SkipTrigger;
             }
         }
 
         // Emit the trailing literal run, where the decoder stops without reading a match.
-    Trailing:
-
         LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor));
 
         return static_cast<UInt32>(Output - Destination);
