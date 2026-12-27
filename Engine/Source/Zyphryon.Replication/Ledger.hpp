@@ -14,12 +14,10 @@
 
 namespace ZyReplication
 {
-    /// \brief Represents a list of plain slots that marks each one it changes, so a delta carries only those.
+    /// \brief Represents a list of slots that marks each one it changes, so a delta carries only those.
     template<typename Type>
     class Ledger final
     {
-        static_assert(IsTriviallyCopyable<Type>, "A slot is plain data");
-
     public:
 
         /// \brief Constructs a ledger holding no slot.
@@ -64,11 +62,12 @@ namespace ZyReplication
             return false;
         }
 
-        /// \brief Sets a slot, marking it only when its bytes change.
+        /// \brief Sets a slot of plain data, marking it only when its bytes change.
         ///
         /// \param Index The place of the slot, below \ref GetSize.
         /// \param Value The value to set.
         ZY_INLINE void Set(UInt32 Index, ConstRef<Type> Value)
+            requires IsTriviallyCopyable<Type>
         {
             const ConstPtr<Byte> Held = reinterpret_cast<ConstPtr<Byte>>(AddressOf(mSlots[Index]));
 
@@ -183,8 +182,8 @@ namespace ZyReplication
         template<typename Serializer>
         ZY_INLINE void Write(Serializer Archive, Bool Delta)
         {
-            UInt16 Count = static_cast<UInt16>(GetSize());
-            Archive.Serialize(Count);
+            UInt32 Count = GetSize();
+            Archive.SerializeUInt(Count);
 
             // A whole write keeps the marks, since the peers that already hold the slots still wait for the delta.
             if (!Delta)
@@ -196,20 +195,20 @@ namespace ZyReplication
                 return;
             }
 
-            UInt16 Changed = 0;
+            UInt32 Changed = 0;
 
             for (UInt32 Word = 0; Word < mMarks.GetSize(); ++Word)
             {
-                Changed += static_cast<UInt16>(CountBits(GetMarks(Word)));
+                Changed += static_cast<UInt32>(CountBits(GetMarks(Word)));
             }
-            Archive.Serialize(Changed);
+            Archive.SerializeUInt(Changed);
 
             for (UInt32 Word = 0; Word < mMarks.GetSize(); ++Word)
             {
                 for (UInt64 Pending = GetMarks(Word); Pending; Pending &= Pending - 1)
                 {
-                    UInt16 Index = static_cast<UInt16>(Word * kBits + CountTrailingZeros(Pending));
-                    Archive.Serialize(Index);
+                    UInt32 Index = static_cast<UInt32>(Word * kBits + CountTrailingZeros(Pending));
+                    Archive.SerializeUInt(Index);
                     Archive.Serialize(mSlots[Index]);
                 }
                 mMarks[Word] = 0;
@@ -224,8 +223,8 @@ namespace ZyReplication
         template<typename Serializer>
         ZY_INLINE void Read(Serializer Archive, Bool Delta)
         {
-            UInt16 Count = 0;
-            Archive.Serialize(Count);
+            UInt32 Count = 0;
+            Archive.SerializeUInt(Count);
 
             if (!Delta)
             {
@@ -246,11 +245,11 @@ namespace ZyReplication
                 return;
             }
 
-            UInt16 Changed = 0;
-            Archive.Serialize(Changed);
+            UInt32 Changed = 0;
+            Archive.SerializeUInt(Changed);
 
             // A delta carries every slot it adds behind its place, so growth past that is a lie.
-            if (Count > kLimit || Changed * sizeof(UInt16) > Archive.GetAvailable() || Count > GetSize() + Changed)
+            if (Count > kLimit || Changed > Archive.GetAvailable() || Count > GetSize() + Changed)
             {
                 return;
             }
@@ -258,8 +257,8 @@ namespace ZyReplication
 
             for (UInt32 Step = 0; Step < Changed; ++Step)
             {
-                UInt16 Index = 0;
-                Archive.Serialize(Index);
+                UInt32 Index = 0;
+                Archive.SerializeUInt(Index);
 
                 if (Index >= Count)
                 {

@@ -237,6 +237,22 @@ inline namespace ZyBase
             }
         }
 
+        /// \brief Serializes an unsigned integer with variable-length encoding, so a small one takes a single byte.
+        ///
+        /// \param Value The integer to read into or write from.
+        template<typename Type>
+        ZY_INLINE void SerializeUInt(Ref<Type> Value)
+        {
+            if constexpr (IsReader)
+            {
+                Value = mArchive.template ReadUInt<Type>();
+            }
+            else
+            {
+                mArchive.template WriteUInt<Type>(Value);
+            }
+        }
+
     private:
 
         /// \brief Reads an element count the bytes left could actually hold.
