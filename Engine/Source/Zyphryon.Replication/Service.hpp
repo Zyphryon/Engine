@@ -215,6 +215,11 @@ namespace ZyReplication
             /// \see ZyNetwork::Handler::OnMessage(ZyNetwork::Connection, ZyNetwork::Delivery, ConstSpan<Byte>)
             void OnMessage(ZyNetwork::Connection Link, ZyNetwork::Delivery Delivery, ConstSpan<Byte> Message) override;
 
+            /// \brief Lets go of the peers that have waited too long without showing a ticket.
+            ///
+            /// \param Delta The elapsed time in seconds since the last call.
+            void Tick(Real64 Delta);
+
         private:
 
             /// \brief Represents a peer that reached the serving side and has yet to join, until its connection closes.
@@ -226,9 +231,15 @@ namespace ZyReplication
                 /// The address the peer connects from.
                 ZyNetwork::Address    Origin;
 
-                /// `true` once the peer showed its ticket, `false` while it has sent nothing.
+                /// `true` once the peer showed its ticket or was let go without one, `false` while it has sent nothing.
                 Bool                  Shown = false;
+
+                /// The seconds since the peer reached the serving side.
+                Real64                Age   = 0.0;
             };
+
+            /// The seconds a peer has to show its ticket, which it may spend loading before its first tick.
+            static constexpr Real64 kMaxKnock = 60.0;
 
         private:
 

@@ -58,6 +58,7 @@ namespace ZyReplication
     {
         if (mPublisher)
         {
+            mGate->Tick(Delta);
             mPublisher->Publish();
         }
     }
@@ -411,5 +412,22 @@ namespace ZyReplication
             }
             mOwner.mSubscriber->Receive(Message);
         }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::Tick(Real64 Delta)
+    {
+        mKnocks.ForEach([this, Delta](UInt64, Ref<Knock> Waiting)
+        {
+            Waiting.Age += Delta;
+
+            // Let go once, it is heard no more while it goes, as one turned away is.
+            if (Waiting.Age > kMaxKnock && !Exchange(Waiting.Shown, true))
+            {
+                mOwner.Part(Waiting.Link, "Ticket");
+            }
+        });
     }
 }
