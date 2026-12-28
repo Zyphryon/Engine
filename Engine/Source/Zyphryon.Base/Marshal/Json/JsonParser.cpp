@@ -349,31 +349,12 @@ inline namespace ZyBase
             return Fail(Start, "A number needs a digit");
         }
 
-        Real64 Value = StrExtractNumber<Real64>(mContent, mCursor);
+        const Real64 Value = StrExtractNumber<Real64>(mContent, mCursor);
 
-        // StrExtractNumber stops at the exponent, so it is applied here.
+        // An exponent is read with its number, so one left behind has no digits.
         if (mCursor < mContent.GetSize() && (mContent[mCursor] | 0x20) == 'e')
         {
-            ++mCursor;
-
-            const Bool Down = StrConsume(mContent, mCursor, '-');
-
-            if (!Down)
-            {
-                StrConsume(mContent, mCursor, '+');
-            }
-
-            if (mCursor >= mContent.GetSize() || !StrIsDigit(mContent[mCursor]))
-            {
-                return Fail(mCursor, "A number needs a digit in its exponent");
-            }
-
-            const SInt64 Exponent = StrExtractNumber<10, SInt64>(mContent, mCursor);
-
-            if (Value != 0.0)
-            {
-                Value *= Pow(10.0, static_cast<Real64>(Down ? -Exponent : Exponent));
-            }
+            return Fail(mCursor + 1, "A number needs a digit in its exponent");
         }
 
         if (IsInf(Value) || IsNaN(Value))
