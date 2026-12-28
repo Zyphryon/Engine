@@ -24,6 +24,7 @@ namespace ZyNetwork::UDP
     Client::Client(Connection Link, ConstRef<Address> Address, ConstRetainer<Handler> Listener)
         : Channel    { Link, Address, Listener },
           mCookie    { 0 },
+          mExpiry    { 0.0 },
           mAnswering { false }
     {
     }
@@ -94,6 +95,19 @@ namespace ZyNetwork::UDP
 
     void Client::Tick(Ref<Proactor> Watcher, Real64 Time, Ref<Mailbox> Output)
     {
+        if (mTimeout > 0.0)
+        {
+            if (mExpiry == 0.0)
+            {
+                mExpiry = Time + mTimeout;
+            }
+            else if (Time >= mExpiry)
+            {
+                Retire(Watcher, mLink, Reason::Timeout, Output);
+                return;
+            }
+        }
+
         Drain(Watcher, Time);
     }
 
@@ -190,6 +204,8 @@ namespace ZyNetwork::UDP
     {
         if (Size >= kEnvelope)
         {
+            mExpiry = 0.0;
+
             switch (static_cast<Envelope>(mInbound[0]))
             {
             case Envelope::Data:

@@ -102,6 +102,7 @@ namespace ZyNetwork::UDP
         Sequence<Byte, kMaxDatagram> mTransmit;
         Session                      mSession;
         UInt64                       mCookie;
+        Real64                       mExpiry;
         Bool                         mAnswering;
     };
 }
