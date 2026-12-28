@@ -104,7 +104,7 @@ inline namespace ZyBase
         /// \brief Allocates a new object in the pool and constructs it with the given arguments.
         ///
         /// \param Parameters The constructor arguments to forward to \p Type.
-        /// \return A key naming the newly allocated object.
+        /// \return The key naming the newly allocated object.
         template<typename... Arguments>
         ZY_INLINE constexpr Key Allocate(AnyRef<Arguments>... Parameters)
         {
@@ -118,7 +118,7 @@ inline namespace ZyBase
         /// \brief Allocates a new object in the pool, passing its key as the first constructor argument.
         ///
         /// \param Parameters The constructor arguments to forward to \p Type after the key.
-        /// \return A key naming the newly allocated object.
+        /// \return The key naming the newly allocated object.
         template<typename... Arguments>
         ZY_INLINE constexpr Key AllocateWithHandle(AnyRef<Arguments>... Parameters)
         {
@@ -133,7 +133,7 @@ inline namespace ZyBase
         ///
         /// \param Index      The slot at which to allocate the object, counted from one.
         /// \param Parameters The constructor arguments to forward to \p Type.
-        /// \return A key naming the newly allocated object.
+        /// \return The key naming the newly allocated object.
         template<typename... Arguments>
         ZY_INLINE constexpr Key Acquire(Slot Index, AnyRef<Arguments>... Parameters)
         {
@@ -206,7 +206,7 @@ inline namespace ZyBase
         /// \brief Attempts to get a pointer to the object a key names.
         ///
         /// \param Handle The key naming the object to get.
-        /// \return A pointer to the object, or `nullptr` when the key no longer names it.
+        /// \return The pointer to the object, or `nullptr` when the key no longer names it.
         ZY_INLINE constexpr Ptr<Type> TryGet(Key Handle)
         {
             if (mAllocator.IsAllocated(Handle))
@@ -219,7 +219,7 @@ inline namespace ZyBase
         /// \brief Attempts to get a const pointer to the object a key names.
         ///
         /// \param Handle The key naming the object to get.
-        /// \return A const pointer to the object, or `nullptr` when the key no longer names it.
+        /// \return The const pointer to the object, or `nullptr` when the key no longer names it.
         ZY_INLINE constexpr ConstPtr<Type> TryGet(Key Handle) const
         {
             if (mAllocator.IsAllocated(Handle))
@@ -283,7 +283,7 @@ inline namespace ZyBase
         /// \brief Gets a reference to the object a key names.
         ///
         /// \param Handle The key naming the object to access.
-        /// \return A reference to the object \p Handle names.
+        /// \return The reference to the object \p Handle names.
         ZY_INLINE constexpr Ref<Type> operator[](Key Handle)
         {
             ZY_ASSERT(mAllocator.IsAllocated(Handle), "Attempted to access invalid or out-of-range key");
@@ -294,7 +294,7 @@ inline namespace ZyBase
         /// \brief Gets a const reference to the object a key names.
         ///
         /// \param Handle The key naming the object to access.
-        /// \return A const reference to the object \p Handle names.
+        /// \return The const reference to the object \p Handle names.
         ZY_INLINE constexpr ConstRef<Type> operator[](Key Handle) const
         {
             ZY_ASSERT(mAllocator.IsAllocated(Handle), "Attempted to access invalid or out-of-range key");

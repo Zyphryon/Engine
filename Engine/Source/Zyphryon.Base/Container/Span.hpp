@@ -111,7 +111,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the first element in the viewed sequence.
         ///
-        /// \return A pointer to the first element, or `nullptr` for a default-constructed span.
+        /// \return The pointer to the first element, or `nullptr` for a default-constructed span.
         ZY_INLINE constexpr Ptr<Type> GetData() const
         {
             return mData;
@@ -143,7 +143,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the span.
         ///
-        /// \return A reference to the first element.
+        /// \return The reference to the first element.
         ZY_INLINE constexpr Ref<Type> GetFront() const
         {
             ZY_ASSERT(!IsEmpty(), "Span is empty");
@@ -153,7 +153,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the span.
         ///
-        /// \return A reference to the last element.
+        /// \return The reference to the last element.
         ZY_INLINE constexpr Ref<Type> GetBack() const
         {
             ZY_ASSERT(!IsEmpty(), "Span is empty");
@@ -173,7 +173,7 @@ inline namespace ZyBase
         /// \brief Returns a sub-span from the given offset to the end.
         ///
         /// \param Offset The zero-based index of the first element to include.
-        /// \return A span over the remaining elements, which is empty when the offset is the size.
+        /// \return The span over the remaining elements, which is empty when the offset is the size.
         ZY_INLINE constexpr Span Slice(UInt Offset) const
         {
             ZY_ASSERT(Offset <= mSize, "Slice offset is out of bounds");
@@ -185,7 +185,7 @@ inline namespace ZyBase
         ///
         /// \param Offset The zero-based index of the first element to include.
         /// \param Count  The number of elements to include, where zero yields an empty span.
-        /// \return A span over the requested sub-range.
+        /// \return The span over the requested sub-range.
         ZY_INLINE constexpr Span Slice(UInt Offset, UInt Count) const
         {
             ZY_ASSERT(Offset + Count <= mSize, "Slice range exceeds span bounds");
@@ -196,7 +196,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The index of the element to access.
-        /// \return A reference to the requested element.
+        /// \return The reference to the requested element.
         ZY_INLINE constexpr Ref<Type> operator[](UInt Index) const
         {
             ZY_ASSERT(Index < mSize, "Span index is out of bounds");

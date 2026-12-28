@@ -22,7 +22,7 @@ namespace ZyReflection
 {
     class Field;
 
-    /// \brief Describes how a type presents itself to reflection: the name it answers to, and how it is shown.
+    /// \brief Describes how a type presents itself to reflection, by the name it answers to and the way it is shown.
     struct Presentation final
     {
         /// The name the type is registered under.
@@ -353,8 +353,6 @@ namespace ZyReflection
         inline constexpr Bool kIsBorrowed<const Type &> = true;
 
         /// \brief Fails the build when a borrowed kind is read out of something that dies with the call.
-        ///
-        /// \note A prvalue `Text` is a view and owns nothing, while an lvalue reference names storage in the instance.
         template<auto Handle, Kind Tag>
         ZY_INLINE constexpr void Borrow()
         {

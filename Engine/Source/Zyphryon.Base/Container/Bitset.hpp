@@ -284,7 +284,7 @@ inline namespace ZyBase
         /// \brief Gets the bits set in both this bitset and another.
         ///
         /// \param Other The bitset to intersect with.
-        /// \return A bitset holding the bits set in both.
+        /// \return The bitset holding the bits set in both.
         ZY_INLINE constexpr Bitset operator&(ConstRef<Bitset> Other) const
         {
             Bitset Result;
@@ -299,7 +299,7 @@ inline namespace ZyBase
         /// \brief Gets the bits set in either this bitset or another.
         ///
         /// \param Other The bitset to unite with.
-        /// \return A bitset holding the bits set in either.
+        /// \return The bitset holding the bits set in either.
         ZY_INLINE constexpr Bitset operator|(ConstRef<Bitset> Other) const
         {
             Bitset Result;
@@ -313,7 +313,7 @@ inline namespace ZyBase
 
         /// \brief Gets the bits this bitset leaves clear, within its size.
         ///
-        /// \return A bitset holding every bit this one does not.
+        /// \return The bitset holding every bit this one does not.
         ZY_INLINE constexpr Bitset operator~() const
         {
             Bitset Result;
@@ -328,7 +328,7 @@ inline namespace ZyBase
         /// \brief Keeps only the bits also set in another bitset.
         ///
         /// \param Other The bitset to intersect with.
-        /// \return A reference to this bitset.
+        /// \return This bitset.
         ZY_INLINE constexpr Ref<Bitset> operator&=(ConstRef<Bitset> Other)
         {
             for (UInt Index = 0; Index < kWordCount; ++Index)
@@ -341,7 +341,7 @@ inline namespace ZyBase
         /// \brief Sets every bit set in another bitset.
         ///
         /// \param Other The bitset to unite with.
-        /// \return A reference to this bitset.
+        /// \return This bitset.
         ZY_INLINE constexpr Ref<Bitset> operator|=(ConstRef<Bitset> Other)
         {
             for (UInt Index = 0; Index < kWordCount; ++Index)

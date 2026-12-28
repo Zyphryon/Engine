@@ -62,7 +62,7 @@ inline namespace ZyBase
         ///
         /// \param X The column, which must lie within the raster.
         /// \param Y The row, which must lie within the raster.
-        /// \return A reference to the cell.
+        /// \return The reference to the cell.
         ZY_INLINE constexpr Ref<Type> At(UInt32 X, UInt32 Y)
         {
             return mCells[GetIndex(X, Y)];
@@ -72,7 +72,7 @@ inline namespace ZyBase
         ///
         /// \param X The column, which must lie within the raster.
         /// \param Y The row, which must lie within the raster.
-        /// \return A reference to the cell.
+        /// \return The reference to the cell.
         ZY_INLINE constexpr ConstRef<Type> At(UInt32 X, UInt32 Y) const
         {
             return mCells[GetIndex(X, Y)];
@@ -82,7 +82,7 @@ inline namespace ZyBase
         ///
         /// \param X The column, which may lie outside the raster.
         /// \param Y The row, which may lie outside the raster.
-        /// \return A reference to the cell.
+        /// \return The reference to the cell.
         ZY_INLINE constexpr ConstRef<Type> Nearest(SInt32 X, SInt32 Y) const
         {
             const UInt32 NearX = static_cast<UInt32>(Clamp(X, 0, static_cast<SInt32>(Width) - 1));
@@ -94,7 +94,7 @@ inline namespace ZyBase
         /// \brief Gets one row of cells.
         ///
         /// \param Y The row, which must lie within the raster.
-        /// \return A span over the row's cells, from the first column to the last.
+        /// \return The span over the row's cells, from the first column to the last.
         ZY_INLINE constexpr Span<Type> GetRow(UInt32 Y)
         {
             return Span<Type>(mCells.GetData() + Y * Width, Width);
@@ -103,7 +103,7 @@ inline namespace ZyBase
         /// \brief Gets one row of cells.
         ///
         /// \param Y The row, which must lie within the raster.
-        /// \return A span over the row's cells, from the first column to the last.
+        /// \return The span over the row's cells, from the first column to the last.
         ZY_INLINE constexpr ConstSpan<Type> GetRow(UInt32 Y) const
         {
             return ConstSpan<Type>(mCells.GetData() + Y * Width, Width);
@@ -111,7 +111,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous cell storage.
         ///
-        /// \return A pointer to the first cell.
+        /// \return The pointer to the first cell.
         ZY_INLINE constexpr Ptr<Type> GetData()
         {
             return mCells.GetData();
@@ -119,7 +119,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the contiguous cell storage.
         ///
-        /// \return A pointer to the first cell.
+        /// \return The pointer to the first cell.
         ZY_INLINE constexpr ConstPtr<Type> GetData() const
         {
             return mCells.GetData();
@@ -313,7 +313,7 @@ inline namespace ZyBase
         /// \brief Gets a cell by index.
         ///
         /// \param Index The index, counted row by row.
-        /// \return A reference to the cell.
+        /// \return The reference to the cell.
         ZY_INLINE constexpr Ref<Type> operator[](UInt32 Index)
         {
             return mCells[Index];
@@ -322,7 +322,7 @@ inline namespace ZyBase
         /// \brief Gets a cell by index.
         ///
         /// \param Index The index, counted row by row.
-        /// \return A reference to the cell.
+        /// \return The reference to the cell.
         ZY_INLINE constexpr ConstRef<Type> operator[](UInt32 Index) const
         {
             return mCells[Index];

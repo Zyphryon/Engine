@@ -100,7 +100,7 @@ inline namespace ZyBase
         /// \brief Splits off a reader over the next bytes and advances this one past them.
         ///
         /// \param Length The length of the sub-range in bytes.
-        /// \return A reader positioned at the start of the sub-range.
+        /// \return The reader positioned at the start of the sub-range.
         ZY_INLINE Reader Split(UInt Length)
         {
             const UInt32 Offset = mOffset;
@@ -184,9 +184,7 @@ inline namespace ZyBase
 
         /// \brief Reads a UTF-8 text string prefixed with its length.
         ///
-        /// \note The result views the reader's buffer, so it lasts only as long as that buffer does.
-        ///
-        /// \return The string read, or an empty one when the buffer does not hold it whole.
+        /// \return The string read as a view of the reader's buffer, or an empty one when it does not hold it whole.
         ZY_INLINE Text ReadText()
         {
             const UInt           Size = static_cast<UInt>(ReadUInt<UInt32>()) * sizeof(Char);
@@ -197,9 +195,7 @@ inline namespace ZyBase
 
         /// \brief Reads a contiguous block of elements prefixed with its count.
         ///
-        /// \note The result views the reader's buffer, so it lasts only as long as that buffer does.
-        ///
-        /// \return The elements read, or an empty span when the buffer does not hold them whole.
+        /// \return The elements read as a view of the reader's buffer, or none when it does not hold them whole.
         template<typename Header, typename Type>
         ZY_INLINE ConstSpan<Type> ReadBlock()
         {
@@ -219,9 +215,7 @@ inline namespace ZyBase
 
         /// \brief Reads a block that was written with `Writer::WriteBlockCompressed`.
         ///
-        /// \note Unlike \ref ReadBlock, the result owns its bytes, because they are not in the reader's buffer.
-        ///
-        /// \return The expanded bytes, or an empty blob when the block is malformed.
+        /// \return The expanded bytes in memory of their own, or an empty blob when the block is malformed.
         template<typename Header>
         ZY_INLINE Blob ReadBlockCompressed()
         {

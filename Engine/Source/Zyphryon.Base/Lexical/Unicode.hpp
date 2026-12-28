@@ -25,8 +25,6 @@ inline namespace ZyBase
     class String;
 
     /// \brief Represents the UTF-8 encoding, which decodes and encodes codepoints and steps through text by character.
-    ///
-    /// \note Every offset is a byte of the text, and every step lands on the first byte of a character.
     class Unicode final
     {
     public:
@@ -138,10 +136,8 @@ inline namespace ZyBase
 
         /// \brief Converts a text to a null-terminated sequence of UTF-16 code units.
         ///
-        /// \note A broken byte becomes U+FFFD, and a fixed-capacity result fits at most `Capacity - 1` code units.
-        ///
-        /// \param Content The text to convert.
-        /// \return A sequence of UTF-16 code units, or an empty sequence when \p Content does not fit.
+        /// \param Content The text to convert, whose broken bytes become U+FFFD.
+        /// \return The sequence of UTF-16 code units, or an empty sequence when \p Content does not fit.
         template<UInt Capacity = 0>
         ZY_INLINE static constexpr Sequence<Wide, Capacity> Widen(Text Content)
         {

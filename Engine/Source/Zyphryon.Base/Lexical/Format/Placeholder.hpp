@@ -68,23 +68,18 @@ namespace ZyFormat
                 return;
             }
 
-            if (StrConsume(Specification, Cursor, '<')
-             || StrConsume(Specification, Cursor, '>')
-             || StrConsume(Specification, Cursor, '^'))
+            // Each of these is one character out of a few, or left out.
+            const auto Take = [&](Text Choices, Ref<Char> Output)
             {
-                Alignment = Specification[Cursor - 1];
-            }
+                if (Cursor < Specification.GetSize() && StrFind(Choices, Specification[Cursor]) != -1)
+                {
+                    Output = Specification[Cursor++];
+                }
+            };
 
-            if (StrConsume(Specification, Cursor, '+')
-             || StrConsume(Specification, Cursor, ' '))
-            {
-                Sign = Specification[Cursor - 1];
-            }
-
-            if (StrConsume(Specification, Cursor, '0'))
-            {
-                Padding = '0';
-            }
+            Take("<>^", Alignment);
+            Take("+ ", Sign);
+            Take("0", Padding);
 
             Width = StrExtractNumber<10, UInt8>(Specification, Cursor);
 

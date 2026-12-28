@@ -41,8 +41,6 @@ inline namespace ZyBase
 
         /// \brief Constructs an array from a list of values, forwarding each into the underlying storage.
         ///
-        /// \note One argument that is itself an array of this type is a copy, and is left to the copy constructor.
-        ///
         /// \param Parameters The values to initialize the array with, in order.
         template<typename... Arguments>
         ZY_INLINE constexpr Array(AnyRef<Arguments>... Parameters)
@@ -62,7 +60,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element.
+        /// \return The pointer to the first element.
         ZY_INLINE constexpr Ptr<Type> GetData()
         {
             return mData;
@@ -70,7 +68,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element.
+        /// \return The pointer to the first element.
         ZY_INLINE constexpr ConstPtr<Type> GetData() const
         {
             return mData;
@@ -78,7 +76,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the array.
         ///
-        /// \return A reference to the first element.
+        /// \return The reference to the first element.
         ZY_INLINE constexpr Ref<Type> GetFront()
         {
             return mData[0];
@@ -86,7 +84,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the array.
         ///
-        /// \return A read-only reference to the first element.
+        /// \return The read-only reference to the first element.
         ZY_INLINE constexpr ConstRef<Type> GetFront() const
         {
             return mData[0];
@@ -94,7 +92,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the array.
         ///
-        /// \return A reference to the last element.
+        /// \return The reference to the last element.
         ZY_INLINE constexpr Ref<Type> GetBack()
         {
             return mData[Count - 1];
@@ -102,7 +100,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the array.
         ///
-        /// \return A read-only reference to the last element.
+        /// \return The read-only reference to the last element.
         ZY_INLINE constexpr ConstRef<Type> GetBack() const
         {
             return mData[Count - 1];
@@ -153,7 +151,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A reference to the requested element.
+        /// \return The reference to the requested element.
         ZY_INLINE constexpr Ref<Type> operator[](UInt Index)
         {
             ZY_ASSERT(Index < Count, "Array index is out of bounds");
@@ -164,7 +162,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A read-only reference to the requested element.
+        /// \return The read-only reference to the requested element.
         ZY_INLINE constexpr ConstRef<Type> operator[](UInt Index) const
         {
             ZY_ASSERT(Index < Count, "Array index is out of bounds");

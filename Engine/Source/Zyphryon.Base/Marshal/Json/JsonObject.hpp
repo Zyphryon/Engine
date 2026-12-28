@@ -77,7 +77,7 @@ inline namespace ZyBase
 
         /// \brief Gets the underlying JSON value node.
         ///
-        /// \return A constant pointer to the JSON value node.
+        /// \return The constant pointer to the JSON value node.
         ZY_INLINE ConstPtr<JsonValue> GetNode() const
         {
             return mNode;
@@ -104,7 +104,7 @@ inline namespace ZyBase
         /// \brief Sets a boolean value for the specified key.
         ///
         /// \param Key   The key to associate with the value.
-        /// \param Value The boolean value to set.
+        /// \param Value `true` or `false` to set.
         ZY_INLINE void SetBool(Text Key, Bool Value)
         {
             mNode->GetObject().Assign(Key, Value);
@@ -113,8 +113,8 @@ inline namespace ZyBase
         /// \brief Gets the boolean value for the specified key.
         ///
         /// \param Key     The key to look up.
-        /// \param Default The value to return if the key is not found or the value is not a boolean.
-        /// \return The boolean value, or the default if the key is not found or the value is not a boolean.
+        /// \param Default `true` or `false` to return if the key is not found or the value is not a boolean.
+        /// \return `true` or `false` as the key holds it, or the default if it is not found or not a boolean.
         ZY_INLINE Bool GetBool(Text Key, Bool Default = false) const
         {
             const ConstPtr<JsonValue> Value = Find(Key);
@@ -192,19 +192,19 @@ inline namespace ZyBase
         /// \brief Sets an array value for the specified key and returns a wrapper for it.
         ///
         /// \param Key The key to associate with the array.
-        /// \return A JSON array wrapper for the newly created element.
+        /// \return The JSON array wrapper for the newly created element.
         JsonArray SetArray(Text Key);
 
         /// \brief Gets the array value for the specified key.
         ///
         /// \param Key The key to look up.
-        /// \return A JSON array wrapper, or a null wrapper if the key is not found or the value is not an array.
+        /// \return The JSON array wrapper, or a null wrapper if the key is not found or the value is not an array.
         JsonArray GetArray(Text Key) const;
 
         /// \brief Sets an object value for the specified key and returns a wrapper for it.
         ///
         /// \param Key The key to associate with the object.
-        /// \return A JSON object wrapper for the newly created element.
+        /// \return The JSON object wrapper for the newly created element.
         ZY_INLINE JsonObject SetObject(Text Key)
         {
             Ref<JsonValue> Value = mNode->GetObject().FindOrInsert(Key);
@@ -216,7 +216,7 @@ inline namespace ZyBase
         /// \brief Gets the object value for the specified key.
         ///
         /// \param Key The key to look up.
-        /// \return A JSON object wrapper, or a null wrapper if the key is not found or the value is not an object.
+        /// \return The JSON object wrapper, or a null wrapper if the key is not found or the value is not an object.
         ZY_INLINE JsonObject GetObject(Text Key) const
         {
             const Ptr<JsonValue> Value = Find(Key);

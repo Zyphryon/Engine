@@ -52,7 +52,7 @@ namespace ZyLog
 
 #if   defined(ZY_PLATFORM_WINDOWS) || defined(ZY_PLATFORM_LINUX) || defined(ZY_PLATFORM_MACOS)
 
-        static constexpr Text kPrefixes[] =
+        static constexpr Array<Text, 4> kPrefixes =
         {
             "\033[36m[DEBUG] ",
             "\033[37m[INFO] ",
@@ -66,7 +66,9 @@ namespace ZyLog
 
         String<4096> Output;
         Output.Append(kPrefixes[Level]);
-        Output.Append(Message.Slice(0, Min(Message.GetSize(), Output.GetCapacity() - Output.GetSize() - kSuffix.GetSize())));
+
+        const UInt Room = Output.GetCapacity() - Output.GetSize() - kSuffix.GetSize();
+        Output.Append(Message.Slice(0, Min(Message.GetSize(), Room)));
         Output.Append(kSuffix);
 
         fwrite(Output.GetData(), 1, Output.GetSize(), stdout);

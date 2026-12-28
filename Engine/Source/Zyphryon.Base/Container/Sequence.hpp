@@ -106,7 +106,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element, or `nullptr` when nothing is allocated.
+        /// \return The pointer to the first element, or `nullptr` when nothing is allocated.
         ZY_INLINE Ptr<Type> GetData()
         {
             return mData;
@@ -114,7 +114,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element, or `nullptr` when nothing is allocated.
+        /// \return The pointer to the first element, or `nullptr` when nothing is allocated.
         ZY_INLINE ConstPtr<Type> GetData() const
         {
             return mData;
@@ -146,7 +146,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the sequence.
         ///
-        /// \return A reference to the first element.
+        /// \return The reference to the first element.
         ZY_INLINE Ref<Type> GetFront()
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -156,7 +156,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the sequence.
         ///
-        /// \return A read-only reference to the first element.
+        /// \return The read-only reference to the first element.
         ZY_INLINE ConstRef<Type> GetFront() const
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -166,7 +166,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the sequence.
         ///
-        /// \return A reference to the last element.
+        /// \return The reference to the last element.
         ZY_INLINE Ref<Type> GetBack()
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -176,7 +176,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the sequence.
         ///
-        /// \return A read-only reference to the last element.
+        /// \return The read-only reference to the last element.
         ZY_INLINE ConstRef<Type> GetBack() const
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -187,7 +187,7 @@ inline namespace ZyBase
         /// \brief Constructs a new element at the end of the sequence.
         ///
         /// \param Parameters The arguments to forward to the element's constructor.
-        /// \return A reference to the newly appended element.
+        /// \return The reference to the newly appended element.
         template<typename... Arguments>
         ZY_INLINE Ref<Type> Append(AnyRef<Arguments>... Parameters)
         {
@@ -233,7 +233,7 @@ inline namespace ZyBase
         ///
         /// \param Index      The zero-based index where the element should be inserted.
         /// \param Parameters The arguments to forward to the element's constructor.
-        /// \return A reference to the inserted element.
+        /// \return The reference to the inserted element.
         template<typename... Arguments>
         ZY_INLINE Ref<Type> Insert(UInt Index, AnyRef<Arguments>... Parameters)
         {
@@ -402,8 +402,6 @@ inline namespace ZyBase
 
         /// \brief Removes every element for which \p Predicate returns `true`, shifting the survivors left.
         ///
-        /// \note Unlike \ref RemoveFastSomeIf the elements that stay keep the order they were in.
-        ///
         /// \param Predicate The unary predicate used to identify the elements to remove.
         /// \return The number of elements removed.
         template<typename Callable>
@@ -460,8 +458,6 @@ inline namespace ZyBase
 
         /// \brief Removes the element at the given index by swapping it with the last element.
         ///
-        /// \note Does not keep the order of the remaining elements.
-        ///
         /// \param Index The zero-based index of the element to remove.
         ZY_INLINE void RemoveFast(UInt Index)
         {
@@ -477,8 +473,6 @@ inline namespace ZyBase
         }
 
         /// \brief Removes the first element for which \p Predicate returns `true` by swapping it with the last element.
-        ///
-        /// \note Does not keep the order of the remaining elements.
         ///
         /// \param Predicate The unary predicate used to identify the element to remove.
         /// \return `true` if an element was found and removed, otherwise `false`.
@@ -497,8 +491,6 @@ inline namespace ZyBase
         }
 
         /// \brief Removes all elements for which \p Predicate returns `true` by swapping with the last element.
-        ///
-        /// \note Does not keep the order of the remaining elements.
         ///
         /// \param Predicate The unary predicate used to identify elements to remove.
         /// \return The number of elements removed.
@@ -756,7 +748,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents with a copy of \p Other.
         ///
         /// \param Other The sequence to copy from.
-        /// \return A reference to this sequence.
+        /// \return This sequence.
         ZY_INLINE Ref<Sequence> operator=(ConstRef<Sequence> Other)
         {
             if (this != AddressOf(Other))
@@ -772,7 +764,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents by taking ownership of \p Other's storage.
         ///
         /// \param Other The sequence to move from. Left empty after the operation.
-        /// \return A reference to this sequence.
+        /// \return This sequence.
         ZY_INLINE Ref<Sequence> operator=(AnyRef<Sequence> Other)
         {
             if (this != AddressOf(Other))
@@ -795,7 +787,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A reference to the requested element.
+        /// \return The reference to the requested element.
         ZY_INLINE Ref<Type> operator[](UInt Index)
         {
             ZY_ASSERT(Index < mSize, "Sequence index is out of bounds");
@@ -806,7 +798,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A read-only reference to the requested element.
+        /// \return The read-only reference to the requested element.
         ZY_INLINE ConstRef<Type> operator[](UInt Index) const
         {
             ZY_ASSERT(Index < mSize, "Sequence index is out of bounds");
@@ -913,7 +905,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element slot.
+        /// \return The pointer to the first element slot.
         ZY_INLINE constexpr Ptr<Type> GetData()
         {
             return mStorage.GetData();
@@ -921,7 +913,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the contiguous element storage.
         ///
-        /// \return A pointer to the first element slot.
+        /// \return The pointer to the first element slot.
         ZY_INLINE constexpr ConstPtr<Type> GetData() const
         {
             return mStorage.GetData();
@@ -961,7 +953,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the sequence.
         ///
-        /// \return A reference to the first element.
+        /// \return The reference to the first element.
         ZY_INLINE constexpr Ref<Type> GetFront()
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -971,7 +963,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the sequence.
         ///
-        /// \return A read-only reference to the first element.
+        /// \return The read-only reference to the first element.
         ZY_INLINE constexpr ConstRef<Type> GetFront() const
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -981,7 +973,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the sequence.
         ///
-        /// \return A reference to the last element.
+        /// \return The reference to the last element.
         ZY_INLINE constexpr Ref<Type> GetBack()
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -991,7 +983,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the sequence.
         ///
-        /// \return A read-only reference to the last element.
+        /// \return The read-only reference to the last element.
         ZY_INLINE constexpr ConstRef<Type> GetBack() const
         {
             ZY_ASSERT(mSize > 0, "Sequence is empty");
@@ -1002,7 +994,7 @@ inline namespace ZyBase
         /// \brief Constructs a new element at the end of the sequence.
         ///
         /// \param Parameters The arguments to forward to the element's constructor.
-        /// \return A reference to the newly appended element.
+        /// \return The reference to the newly appended element.
         template<typename... Arguments>
         ZY_INLINE constexpr Ref<Type> Append(AnyRef<Arguments>... Parameters)
         {
@@ -1131,8 +1123,6 @@ inline namespace ZyBase
 
         /// \brief Removes every element for which \p Predicate returns `true`, shifting the survivors left.
         ///
-        /// \note Unlike \ref RemoveFastSomeIf the elements that stay keep the order they were in.
-        ///
         /// \param Predicate The unary predicate used to identify the elements to remove.
         /// \return The number of elements removed.
         template<typename Callable>
@@ -1189,8 +1179,6 @@ inline namespace ZyBase
 
         /// \brief Removes the element at the given index by swapping it with the last element.
         ///
-        /// \note Does not keep the order of the remaining elements.
-        ///
         /// \param Index The zero-based index of the element to remove.
         ZY_INLINE constexpr void RemoveFast(UInt Index)
         {
@@ -1204,8 +1192,6 @@ inline namespace ZyBase
         }
 
         /// \brief Removes the first element for which \p Predicate returns `true` by swapping it with the last element.
-        ///
-        /// \note Does not keep the order of the remaining elements.
         ///
         /// \param Predicate The unary predicate used to identify the element to remove.
         /// \return `true` if an element was found and removed, otherwise `false`.
@@ -1224,8 +1210,6 @@ inline namespace ZyBase
         }
 
         /// \brief Removes all elements for which \p Predicate returns `true` by swapping with the last element.
-        ///
-        /// \note Does not keep the order of the remaining elements.
         ///
         /// \param Predicate The unary predicate used to identify elements to remove.
         /// \return The number of elements removed.
@@ -1435,7 +1419,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents with a copy of \p Other.
         ///
         /// \param Other The sequence to copy from.
-        /// \return A reference to this sequence.
+        /// \return This sequence.
         ZY_INLINE constexpr Ref<Sequence> operator=(ConstRef<Sequence> Other)
         {
             if (this != AddressOf(Other))
@@ -1450,7 +1434,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents by moving all elements from \p Other.
         ///
         /// \param Other The sequence to move from. Left empty after the operation.
-        /// \return A reference to this sequence.
+        /// \return This sequence.
         ZY_INLINE constexpr Ref<Sequence> operator=(AnyRef<Sequence> Other)
         {
             if (this != AddressOf(Other))
@@ -1467,7 +1451,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A reference to the requested element.
+        /// \return The reference to the requested element.
         ZY_INLINE constexpr Ref<Type> operator[](UInt Index)
         {
             ZY_ASSERT(Index < mSize, "Sequence index is out of bounds");
@@ -1478,7 +1462,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A read-only reference to the requested element.
+        /// \return The read-only reference to the requested element.
         ZY_INLINE constexpr ConstRef<Type> operator[](UInt Index) const
         {
             ZY_ASSERT(Index < mSize, "Sequence index is out of bounds");

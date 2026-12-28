@@ -90,10 +90,8 @@ inline namespace ZyBase
 
     /// \brief Returns the number of trailing zero bits in a non-zero \p Word.
     ///
-    /// \note The count equals the index of the lowest set bit.
-    ///
     /// \param Word The non-zero value to inspect.
-    /// \return The count of trailing zero bits in \p Word.
+    /// \return The count of trailing zero bits in \p Word, which is the index of its lowest set bit.
     template<typename Type>
     constexpr Type CountTrailingZeros(Type Word)
     {

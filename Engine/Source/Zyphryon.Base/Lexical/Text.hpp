@@ -76,7 +76,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the first character in the view.
         ///
-        /// \return A pointer to the character data, which may be `nullptr` for an empty view.
+        /// \return The pointer to the character data, which may be `nullptr` for an empty view.
         ZY_INLINE constexpr ConstPtr<Char> GetData() const
         {
             return mData;
@@ -84,7 +84,7 @@ inline namespace ZyBase
 
         /// \brief Gets the number of characters in the view.
         ///
-        /// \return A count of characters in the view.
+        /// \return The count of characters in the view.
         ZY_INLINE constexpr UInt GetSize() const
         {
             return mSize;
@@ -108,7 +108,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first character in the view.
         ///
-        /// \return A copy of the first character in the view.
+        /// \return The copy of the first character in the view.
         ZY_INLINE constexpr Char GetFront() const
         {
             ZY_ASSERT(mSize > 0, "Text view is empty");
@@ -118,7 +118,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last character in the view.
         ///
-        /// \return A copy of the last character in the view.
+        /// \return The copy of the last character in the view.
         ZY_INLINE constexpr Char GetBack() const
         {
             ZY_ASSERT(mSize > 0, "Text view is empty");
@@ -129,7 +129,7 @@ inline namespace ZyBase
         /// \brief Creates a subview of this text from the given offset to the end.
         ///
         /// \param Offset The starting position of the subview.
-        /// \return A new text view over the remaining characters, which is empty when the offset is the size.
+        /// \return The text view over the remaining characters, which is empty when the offset is the size.
         ZY_INLINE constexpr Text Slice(UInt Offset) const
         {
             ZY_ASSERT(Offset <= mSize, "Slice offset exceeds text size");
@@ -141,7 +141,7 @@ inline namespace ZyBase
         ///
         /// \param Offset The starting position of the subview.
         /// \param Count  The number of characters to include, where zero yields an empty view.
-        /// \return A new text view representing the subview.
+        /// \return The subview.
         ZY_INLINE constexpr Text Slice(UInt Offset, UInt Count) const
         {
             ZY_ASSERT(Offset + Count <= mSize, "Slice range exceeds text size");
@@ -151,7 +151,7 @@ inline namespace ZyBase
 
         /// \brief Computes a 64-bit hash of the text.
         ///
-        /// \return A 64-bit hash of the character data, or zero if the view is empty.
+        /// \return The 64-bit hash of the character data, or zero if the view is empty.
         ZY_INLINE constexpr UInt64 Hash() const
         {
             return (mSize > 0) ? ::Hash(mData, mSize) : 0;
@@ -160,7 +160,7 @@ inline namespace ZyBase
         /// \brief Accesses a character at the specified index.
         ///
         /// \param Index The zero-based index of the character.
-        /// \return A copy of the character at the specified index.
+        /// \return The copy of the character at the specified index.
         ZY_INLINE constexpr Char operator[](UInt Index) const
         {
             ZY_ASSERT(Index < mSize, "Text index is out of bounds");
@@ -190,7 +190,7 @@ inline namespace ZyBase
 
         /// \brief Gets an empty text view.
         ///
-        /// \return A text view representing an empty string.
+        /// \return The empty string.
         ZY_INLINE static constexpr Text Empty()
         {
             return Text();
@@ -209,7 +209,7 @@ inline namespace ZyBase
     ///
     /// \param Data The pointer to the first character of the string literal.
     /// \param Size The number of characters in the literal (excluding null terminator).
-    /// \return A \c Text view representing the string literal.
+    /// \return The \c Text view representing the string literal.
     consteval Text operator ""_Text(ConstPtr<Char> Data, size_t Size)
     {
         return Text(Data, Size);

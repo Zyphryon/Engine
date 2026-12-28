@@ -144,79 +144,79 @@ inline namespace ZyBase
         ///
         /// \param Path     The path to the directory to enumerate.
         /// \param Callback The callback function that will be called for each record found.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Enumerate(Text Path, AnyRef<OnEnumerate> Callback);
 
         /// \brief Creates a directory at the specified path.
         ///
         /// \param Path The path where the directory should be created.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Make(Text Path);
 
         /// \brief Creates a directory at the specified path, including all missing parent directories.
         ///
         /// \param Path The path where the directory hierarchy should be created.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result MakeAll(Text Path);
 
         /// \brief Ensures the parent directory of the given path exists, creating it if necessary.
         ///
         /// \param Path The file path whose parent directory should exist.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Ensure(Text Path);
 
         /// \brief Copies a file from the source path to the destination path.
         ///
         /// \param Source      The path of the file to be copied.
         /// \param Destination The path where the file should be copied to.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Copy(Text Source, Text Destination);
 
         /// \brief Recursively copies all files and directories from the source path to the destination path.
         ///
         /// \param Source      The path of the directory to be copied.
         /// \param Destination The path where the directory should be copied to.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result CopyAll(Text Source, Text Destination);
 
         /// \brief Renames a file or directory at the specified path.
         ///
         /// \param Source      The path of the file or directory to be renamed.
         /// \param Destination The new path for the file or directory.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Rename(Text Source, Text Destination);
 
         /// \brief Deletes the file or directory at the specified path.
         ///
         /// \param Path The path of the file or directory to be deleted.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Delete(Text Path);
 
         /// \brief Recursively deletes all files and directories at the specified path.
         ///
         /// \param Directory The path of the directory to be deleted.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result DeleteAll(Text Directory);
 
         /// \brief Reads the contents of a file into a binary blob.
         ///
         /// \param Path   The path of the file to be read.
         /// \param Output Receives the contents of the file.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Read(Text Path, Ref<Blob> Output);
 
         /// \brief Writes binary data to a file at the specified path.
         ///
         /// \param Path The path of the file to be written.
         /// \param Data The binary data to write to the file.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Write(Text Path, ConstSpan<Byte> Data);
 
         /// \brief Writes text to a file at the specified path.
         ///
         /// \param Path The path of the file to be written.
         /// \param Data The text to write to the file, whose bytes are written as they are.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         ZY_INLINE static Result Write(Text Path, Text Data)
         {
             return Write(Path, Data.GetBytes());
@@ -227,14 +227,14 @@ inline namespace ZyBase
         /// \param Path   The path of the file to be opened.
         /// \param Access The access the file is opened for.
         /// \param Output Receives the open file, left closed when the file could not be opened.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Open(Text Path, Access Access, Ref<Handle> Output);
 
         /// \brief Measures how large the file behind a handle currently is.
         ///
         /// \param Handle The handle to measure.
         /// \param Output Receives the size in bytes.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Tell(ConstRef<Handle> Handle, Ref<UInt64> Output);
 
         /// \brief Reads a range of an open file into the given buffer.
@@ -242,7 +242,7 @@ inline namespace ZyBase
         /// \param Handle      The handle to read from.
         /// \param Offset      The byte offset within the file at which the read begins.
         /// \param Destination Receives the bytes, as many as its size.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Read(ConstRef<Handle> Handle, UInt64 Offset, Span<Byte> Destination);
 
         /// \brief Writes a buffer into an open file at the given offset, extending it as needed.
@@ -250,7 +250,7 @@ inline namespace ZyBase
         /// \param Handle The handle to write to.
         /// \param Offset The byte offset within the file at which the write begins.
         /// \param Source The bytes to write.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Write(ConstRef<Handle> Handle, UInt64 Offset, ConstSpan<Byte> Source);
 
         /// \brief Closes an open file and resets the handle.
@@ -262,7 +262,7 @@ inline namespace ZyBase
         ///
         /// \param Path   The path of the file to lay out.
         /// \param Output Receives the view, left empty when the file could not be laid out or holds no bytes.
-        /// \return A \p Result indicating the success or failure of the operation.
+        /// \return The \p Result indicating the success or failure of the operation.
         static Result Map(Text Path, Ref<View> Output);
 
         /// \brief Takes a view out of memory, closes the file it was laid from and resets the view.

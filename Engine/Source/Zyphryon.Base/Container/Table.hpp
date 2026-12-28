@@ -102,7 +102,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the dense array of key-value pairs.
         ///
-        /// \return A pointer to the internal storage array containing all pairs.
+        /// \return The pointer to the internal storage array containing all pairs.
         ZY_INLINE Ptr<Pair> GetData()
         {
             return mEntries;
@@ -110,7 +110,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the dense array of key-value pairs.
         ///
-        /// \return A const pointer to the internal storage array containing all pairs.
+        /// \return The const pointer to the internal storage array containing all pairs.
         ZY_INLINE ConstPtr<Pair> GetData() const
         {
             return mEntries;
@@ -281,7 +281,7 @@ inline namespace ZyBase
         /// \brief Searches for a value associated with the given key.
         ///
         /// \param Needle The key to search for in the table.
-        /// \return A pointer to the value if found, `nullptr` otherwise.
+        /// \return The pointer to the value if found, `nullptr` otherwise.
         template<typename KeyType>
         ZY_INLINE Ptr<Value> Find(AnyRef<KeyType> Needle)
         {
@@ -292,7 +292,7 @@ inline namespace ZyBase
         /// \brief Searches for a value associated with the given key.
         ///
         /// \param Needle The key to search for in the table.
-        /// \return A const pointer to the value if found, `nullptr` otherwise.
+        /// \return The const pointer to the value if found, `nullptr` otherwise.
         template<typename KeyType>
         ZY_INLINE ConstPtr<Value> Find(AnyRef<KeyType> Needle) const
         {
@@ -325,7 +325,7 @@ inline namespace ZyBase
         /// \brief Finds the value for a key, or inserts a default-constructed value if the key is absent.
         ///
         /// \param Needle The key to search for or insert.
-        /// \return A reference to the value associated with the key.
+        /// \return The reference to the value associated with the key.
         template<typename KeyType = Key>
         ZY_INLINE Ref<Value> FindOrInsert(AnyRef<KeyType> Needle)
         {
@@ -355,7 +355,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents by copying all key-value pairs from \p Other.
         ///
         /// \param Other The table to copy from.
-        /// \return A reference to this table.
+        /// \return This table.
         ZY_INLINE Ref<Table> operator=(ConstRef<Table> Other)
         {
             if (this != AddressOf(Other))
@@ -368,7 +368,7 @@ inline namespace ZyBase
         /// \brief Replaces the contents by taking ownership of \p Other's storage.
         ///
         /// \param Other The table to move from. Left empty after the operation.
-        /// \return A reference to this table.
+        /// \return This table.
         ZY_INLINE Ref<Table> operator=(AnyRef<Table> Other)
         {
             if (this != AddressOf(Other))
@@ -485,7 +485,7 @@ inline namespace ZyBase
         /// \brief Computes the initial dist-and-fingerprint word for a given hash.
         ///
         /// \param Digest The full 64-bit hash value.
-        /// \return A 32-bit value with distance=1 in the upper bits and hash fingerprint in the lower 8 bits.
+        /// \return The 32-bit value with distance=1 in the upper bits and hash fingerprint in the lower 8 bits.
         ZY_INLINE static UInt32 Compute(UInt64 Digest)
         {
             return kIncrement | (static_cast<UInt32>(Digest >> 32u) & 0xFFu);

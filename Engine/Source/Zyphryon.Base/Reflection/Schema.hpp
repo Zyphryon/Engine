@@ -118,7 +118,7 @@ namespace ZyReflection
         /// \brief Finds a field by name.
         ///
         /// \param Name The name of the field to find.
-        /// \return A pointer to the field, or `nullptr` when the schema has no field by that name.
+        /// \return The pointer to the field, or `nullptr` when the schema has no field by that name.
         ZY_INLINE constexpr ConstPtr<Field> Find(Text Name) const
         {
             for (UInt Index = 0; Index < mFields.GetSize(); ++Index)
@@ -163,7 +163,8 @@ namespace ZyReflection
         {
             static_assert(IsDescribed<Type>, "The type has no ZyReflection::Describe of its own");
 
-            return Schema(ConstSpan<Field>(Describe<Type>::kFields), Detail::TagOf<Type>(), sizeof(Type), alignof(Type));
+            const ConstSpan<Field> Fields(Describe<Type>::kFields);
+            return Schema(Fields, Detail::TagOf<Type>(), sizeof(Type), alignof(Type));
         }
 
         /// \brief Gets the schema of the value a nested field steps into.

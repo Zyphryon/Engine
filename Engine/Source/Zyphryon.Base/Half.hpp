@@ -70,7 +70,7 @@ inline namespace ZyBase
 
         /// \brief Gets the largest finite value a half can hold.
         ///
-        /// \return 65504, the largest representable magnitude.
+        /// \return The largest representable magnitude, which is 65504.
         ZY_INLINE static constexpr Half Largest()
         {
             return FromBits(0x7BFF);

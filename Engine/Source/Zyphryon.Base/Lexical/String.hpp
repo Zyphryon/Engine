@@ -53,9 +53,7 @@ inline namespace ZyBase
 
         /// \brief Constructs a string filled to its capacity with one character.
         ///
-        /// \note A heap-backed string has no capacity yet and is left empty.
-        ///
-        /// \param Character The character to fill the string with.
+        /// \param Character The character to fill the string with, unless it is on the heap and has no capacity yet.
         ZY_INLINE constexpr String(Char Character)
         {
             Append(Character, GetCapacity());
@@ -89,7 +87,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the mutable character data.
         ///
-        /// \return A pointer to the first character, which a terminator always follows.
+        /// \return The pointer to the first character, which a terminator always follows.
         ZY_INLINE constexpr Ptr<Char> GetData()
         {
             if constexpr (Capacity == 0)
@@ -104,7 +102,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the const character data.
         ///
-        /// \return A read-only pointer to the first character, which a terminator always follows.
+        /// \return The read-only pointer to the first character, which a terminator always follows.
         ZY_INLINE constexpr ConstPtr<Char> GetData() const
         {
             if constexpr (Capacity == 0)
@@ -119,7 +117,7 @@ inline namespace ZyBase
 
         /// \brief Gets the number of characters in the string.
         ///
-        /// \return A count of characters currently in the string.
+        /// \return The count of characters currently in the string.
         ZY_INLINE constexpr UInt GetSize() const
         {
             return mBuffer.GetSize();
@@ -127,7 +125,7 @@ inline namespace ZyBase
 
         /// \brief Gets the maximum number of characters the string can hold without reallocation.
         ///
-        /// \return A maximum character count the string can hold without reallocation.
+        /// \return The maximum character count the string can hold without reallocation.
         ZY_INLINE constexpr UInt GetCapacity() const
         {
             if constexpr (Capacity > 0)
@@ -158,7 +156,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the string.
         ///
-        /// \return A reference to the first element.
+        /// \return The reference to the first element.
         ZY_INLINE constexpr Ref<Char> GetFront()
         {
             return mBuffer.GetFront();
@@ -166,7 +164,7 @@ inline namespace ZyBase
 
         /// \brief Gets the first element in the string.
         ///
-        /// \return A read-only reference to the first element.
+        /// \return The read-only reference to the first element.
         ZY_INLINE constexpr ConstRef<Char> GetFront() const
         {
             return mBuffer.GetFront();
@@ -174,7 +172,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the string.
         ///
-        /// \return A reference to the last element.
+        /// \return The reference to the last element.
         ZY_INLINE constexpr Ref<Char> GetBack()
         {
             return mBuffer.GetBack();
@@ -182,7 +180,7 @@ inline namespace ZyBase
 
         /// \brief Gets the last element in the string.
         ///
-        /// \return A read-only reference to the last element.
+        /// \return The read-only reference to the last element.
         ZY_INLINE constexpr ConstRef<Char> GetBack() const
         {
             return mBuffer.GetBack();
@@ -444,7 +442,7 @@ inline namespace ZyBase
         ///
         /// \param Search  The character to search for.
         /// \param Replace The character to replace with.
-        /// \return A count of characters that were replaced.
+        /// \return The count of characters that were replaced.
         ZY_INLINE constexpr UInt Replace(Char Search, Char Replace)
         {
             UInt Count = 0;
@@ -475,7 +473,7 @@ inline namespace ZyBase
         /// \brief Creates a subview of this string from the given offset to the end.
         ///
         /// \param Offset The starting position of the subview.
-        /// \return A new text view over the remaining characters, which is empty when the offset is the size.
+        /// \return The text view over the remaining characters, which is empty when the offset is the size.
         ZY_INLINE constexpr Text Slice(UInt Offset) const
         {
             return Text(* this).Slice(Offset);
@@ -485,7 +483,7 @@ inline namespace ZyBase
         ///
         /// \param Offset The starting position of the subview.
         /// \param Count  The number of characters to include, where zero yields an empty view.
-        /// \return A new text view representing the subview.
+        /// \return The subview.
         ZY_INLINE constexpr Text Slice(UInt Offset, UInt Count) const
         {
             return Text(* this).Slice(Offset, Count);
@@ -505,7 +503,7 @@ inline namespace ZyBase
 
         /// \brief Computes a 64-bit hash of the string.
         ///
-        /// \return A 64-bit hash of the characters, or zero if the string is empty.
+        /// \return The 64-bit hash of the characters, or zero if the string is empty.
         ZY_INLINE constexpr UInt64 Hash() const
         {
             return Text(* this).Hash();
@@ -514,7 +512,7 @@ inline namespace ZyBase
         /// \brief Accesses a character at the specified index.
         ///
         /// \param Index The zero-based index of the character.
-        /// \return A reference to the character at the specified index.
+        /// \return The reference to the character at the specified index.
         ZY_INLINE constexpr Ref<Char> operator[](UInt Index)
         {
             return mBuffer[Index];
@@ -523,7 +521,7 @@ inline namespace ZyBase
         /// \brief Accesses a character at the specified index.
         ///
         /// \param Index The zero-based index of the character.
-        /// \return A copy of the character at the specified index.
+        /// \return The copy of the character at the specified index.
         ZY_INLINE constexpr Char operator[](UInt Index) const
         {
             return mBuffer[Index];
@@ -596,7 +594,7 @@ inline namespace ZyBase
         /// \brief Assigns a single character to the string, replacing its entire contents.
         ///
         /// \param Character The character to assign.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator=(Char Character)
         {
             mBuffer.Clear();
@@ -609,7 +607,7 @@ inline namespace ZyBase
         /// \brief Assigns text to the string, replacing its entire contents.
         ///
         /// \param Content The text to assign.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator=(Text Content)
         {
             Assign(Content);
@@ -619,7 +617,7 @@ inline namespace ZyBase
         /// \brief Assigns a string literal to the string, replacing its entire contents.
         ///
         /// \param Literal The string literal to assign.
-        /// \return A reference to this string.
+        /// \return This string.
         template<UInt Count>
         ZY_INLINE constexpr Ref<String> operator=(const Char (& Literal)[Count])
         {
@@ -630,7 +628,7 @@ inline namespace ZyBase
         /// \brief Copy assignment operator that replaces the contents with another string.
         ///
         /// \param Other The string to copy from.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator=(ConstRef<String> Other)
         {
             if (this != AddressOf(Other))
@@ -643,7 +641,7 @@ inline namespace ZyBase
         /// \brief Move assignment operator that transfers the contents from another string.
         ///
         /// \param Other The string to move from, left empty after the transfer.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator=(AnyRef<String> Other)
         {
             mBuffer = Move(Other.mBuffer);
@@ -654,7 +652,7 @@ inline namespace ZyBase
         /// \brief Appends a character to the end of the string.
         ///
         /// \param Character The character to append.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator+=(Char Character)
         {
             Append(Character);
@@ -664,7 +662,7 @@ inline namespace ZyBase
         /// \brief Appends text to the end of the string.
         ///
         /// \param Content The text to append.
-        /// \return A reference to this string.
+        /// \return This string.
         ZY_INLINE constexpr Ref<String> operator+=(Text Content)
         {
             Append(Content);
@@ -676,7 +674,7 @@ inline namespace ZyBase
         /// \brief Converts a UTF-16 sequence to a UTF-8 text sequence.
         ///
         /// \param Content The UTF-16 sequence to convert.
-        /// \return A sequence of UTF-8 bytes representing the converted text.
+        /// \return The sequence of UTF-8 bytes representing the converted text.
         ZY_INLINE static constexpr String ConvertFromUTF16(ConstSpan<Wide> Content)
         {
             String Result(Content.GetSize());
@@ -690,12 +688,11 @@ inline namespace ZyBase
                 {
                     Codepoint = 0xFFFD;
 
-                    if (Unit <= 0xDBFF &&
-                        Index < Content.GetSize() &&
-                        Content[Index] >= 0xDC00 &&
-                        Content[Index] <= 0xDFFF)
+                    const UInt32 Next = Index < Content.GetSize() ? Content[Index] : 0;
+
+                    if (Unit <= 0xDBFF && Next >= 0xDC00 && Next <= 0xDFFF)
                     {
-                        Codepoint = 0x10000 + ((static_cast<UInt32>(Unit - 0xD800) << 10) | (Content[Index] - 0xDC00));
+                        Codepoint = 0x10000 + ((static_cast<UInt32>(Unit - 0xD800) << 10) | (Next - 0xDC00));
                         ++Index;
                     }
                 }
@@ -708,7 +705,7 @@ inline namespace ZyBase
         /// \brief Creates a string from a text written with escapes for the codepoints that have no key.
         ///
         /// \param Content The text as it was written, where `\\uXXXX` and `\\U########` each name a codepoint.
-        /// \return A string holding what every escape named, and everything else exactly as it stood.
+        /// \return The string holding what every escape named, and everything else exactly as it was.
         ZY_INLINE static constexpr String Unescape(Text Content)
         {
             String Buffer(Content.GetSize());
@@ -729,7 +726,7 @@ inline namespace ZyBase
                 UInt         Read      = 0;
                 const UInt32 Codepoint = StrExtractNumber<16, UInt32>(Hex, Read);
 
-                // An escape that was never finished is the writer's own text, and is left exactly as it stood.
+                // An escape that was never finished is the writer's own text, and is left exactly as it was.
                 if (Read < Digits)
                 {
                     Buffer.Append(Letter);
@@ -747,7 +744,7 @@ inline namespace ZyBase
         /// \param Left      The text to appear before the delimiter.
         /// \param Delimiter The character to insert between the two pieces of text.
         /// \param Right     The text to appear after the delimiter.
-        /// \return A new string containing the joined text.
+        /// \return The string containing the joined text.
         ZY_INLINE static constexpr String Join(Text Left, Char Delimiter, Text Right)
         {
             String Buffer(Left.GetSize() + 1 + Right.GetSize());
@@ -763,7 +760,7 @@ inline namespace ZyBase
         ///
         /// \param Pattern    The format pattern string.
         /// \param Parameters The arguments to format into the pattern.
-        /// \return A string with the formatted text.
+        /// \return The string with the formatted text.
         template<typename... Arguments>
         ZY_INLINE static String Print(Text Pattern, AnyRef<Arguments>... Parameters)
         {
@@ -777,9 +774,7 @@ inline namespace ZyBase
         /// \brief The terminator a heap-backed string that owns no storage shows as its data, which is never written.
         static constexpr Char kTerminator = '\0';
 
-        /// \brief Ensures the underlying buffer is null-terminated at \ref GetData().
-        ///
-        /// \note Must be called after any operation that changes the size.
+        /// \brief Ends the underlying buffer in a null character, needed after any operation that changes the size.
         ZY_INLINE constexpr void Seal()
         {
             const UInt Size = mBuffer.GetSize();
@@ -864,7 +859,7 @@ inline namespace ZyBase
     ///
     /// \param Left  The string that comes first.
     /// \param Right The text that follows it.
-    /// \return A new string holding both.
+    /// \return The string holding both.
     template<UInt Capacity>
     constexpr String<Capacity> operator+(ConstRef<String<Capacity>> Left, Text Right)
     {
@@ -880,7 +875,7 @@ inline namespace ZyBase
     ///
     /// \param Left  The text that comes first.
     /// \param Right The string that follows it.
-    /// \return A new string holding both.
+    /// \return The string holding both.
     template<UInt Capacity>
     constexpr String<Capacity> operator+(Text Left, ConstRef<String<Capacity>> Right)
     {

@@ -22,9 +22,7 @@
 
 inline namespace ZyBase
 {
-    /// \brief Represents a parsed command line, exposed as named switches plus ordered operands.
-    ///
-    /// \note A switch is written as `--name`, `--name=value`, `--name value`, or `--no-name`.
+    /// \brief Represents a command line of operands and `--name`, `--name=value`, `--name value`, `--no-name` switches.
     class ZY_API Environment final
     {
     public:
@@ -61,11 +59,9 @@ inline namespace ZyBase
 
         /// \brief Gets a switch as a boolean.
         ///
-        /// \note A valueless switch reads as `true`, and its negated spelling reads as `false`.
-        ///
         /// \param Name    The switch name, without its leading dashes.
-        /// \param Default The value returned when the switch is absent.
-        /// \return The switch's value, or \p Default when the switch is absent.
+        /// \param Default `true` to read an absent switch as on, `false` as off.
+        /// \return `true` when the switch has no value or a true one, `false` when it is negated or has a false one.
         ZY_INLINE Bool GetBool(Text Name, Bool Default) const
         {
             const ConstPtr<Switch> Entry = Find(Name);
@@ -125,7 +121,7 @@ inline namespace ZyBase
 
         /// \brief Gets the operands, in the order they appeared.
         ///
-        /// \return A view over every argument that was not a switch.
+        /// \return The view over every argument that was not a switch.
         ZY_INLINE ConstSpan<Text> GetOperands() const
         {
             return mOperands;
@@ -145,10 +141,8 @@ inline namespace ZyBase
 
         /// \brief Finds the last switch declared under the given name.
         ///
-        /// \note Later occurrences win, so a wrapper script can append overrides to a base command line.
-        ///
         /// \param Name The switch name, without its leading dashes.
-        /// \return A pointer to the matching switch, or `nullptr` when the switch is absent.
+        /// \return The pointer to the matching switch, or `nullptr` when the switch is absent.
         ConstPtr<Switch> Find(Text Name) const;
 
     private:

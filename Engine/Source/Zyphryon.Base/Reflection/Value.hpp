@@ -91,7 +91,7 @@ namespace ZyReflection
         /// \brief Gets the value as the type it was written from.
         ///
         /// \tparam Type The type the value was written from, spelled by the caller because `Base` cannot name it.
-        /// \return A copy of the value read as \p Type.
+        /// \return The copy of the value read as \p Type.
         template<typename Type>
         ZY_INLINE Type Get() const
             requires (IsTriviallyCopyable<Type> && IsDefaultConstructible<Type>)
@@ -105,7 +105,7 @@ namespace ZyReflection
 
         /// \brief Gets the value of a `Kind::Boolean`.
         ///
-        /// \return The boolean the value carries.
+        /// \return `true` or `false` as the value carries it.
         ZY_INLINE Bool GetBoolean() const
         {
             return Get<Bool>();
@@ -197,8 +197,8 @@ namespace ZyReflection
 
         /// \brief Creates a value carrying a yes or no.
         ///
-        /// \param Content The boolean to carry.
-        /// \return A value of `Kind::Boolean`.
+        /// \param Content `true` or `false` to carry.
+        /// \return The value of `Kind::Boolean`.
         ZY_INLINE static Value FromBoolean(Bool Content)
         {
             return Value(Kind::Boolean, Content);
@@ -208,7 +208,7 @@ namespace ZyReflection
         ///
         /// \param Tag     The kind the number stands for, which is a plain number or an enumerator.
         /// \param Content The number to carry.
-        /// \return A value of \p Tag.
+        /// \return The value of \p Tag.
         ZY_INLINE static Value FromInteger(Kind Tag, SInt64 Content)
         {
             ZY_ASSERT(Tag == Kind::Integer || Tag == Kind::Enumeration, "Kind is not a whole number");
@@ -219,7 +219,7 @@ namespace ZyReflection
         /// \brief Creates a value carrying a real number.
         ///
         /// \param Content The number to carry.
-        /// \return A value of `Kind::Real`.
+        /// \return The value of `Kind::Real`.
         ZY_INLINE static Value FromReal(Real64 Content)
         {
             return Value(Kind::Real, Content);
@@ -228,7 +228,7 @@ namespace ZyReflection
         /// \brief Creates a value borrowing a run of characters.
         ///
         /// \param Content The characters to borrow, which must outlive the value.
-        /// \return A value of `Kind::Text`.
+        /// \return The value of `Kind::Text`.
         ZY_INLINE static Value FromText(Text Content)
         {
             return Value(Kind::Text, Content);
@@ -238,7 +238,7 @@ namespace ZyReflection
         ///
         /// \param Tag     The kind the address stands for, described by fields of its own or only by a tag.
         /// \param Content The address of the value, which must outlive the value carrying it.
-        /// \return A value of \p Tag.
+        /// \return The value of \p Tag.
         ZY_INLINE static Value FromAddress(Kind Tag, Ptr<void> Content)
         {
             ZY_ASSERT(Tag == Kind::Structure || Tag == Kind::Opaque || Tag == Kind::List,
@@ -250,7 +250,7 @@ namespace ZyReflection
         /// \brief Creates a value carrying a type `Base` cannot name, as the bytes that type measures.
         ///
         /// \param Content The value to carry.
-        /// \return A value of `Kind::Foreign`.
+        /// \return The value of `Kind::Foreign`.
         template<typename Type>
         ZY_INLINE static Value FromForeign(ConstRef<Type> Content)
         {

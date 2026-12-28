@@ -20,7 +20,7 @@
 
 namespace ZyReflection
 {
-    /// \brief Represents one editable value of a type: what it is called, what it carries, and how it is reached.
+    /// \brief Represents one editable value of a type, with what it is called, what it carries and how it is reached.
     class Field final
     {
     public:
@@ -292,7 +292,7 @@ namespace ZyReflection
         ///
         /// \param Minimum The lowest value the field takes.
         /// \param Maximum The highest value the field takes.
-        /// \return A copy of the field, bounded.
+        /// \return The copy of the field, bounded.
         ZY_INLINE constexpr Field Between(Real32 Minimum, Real32 Maximum) const
         {
             ZY_ASSERT(HasLimit(), "Only a number is bounded");
@@ -306,7 +306,7 @@ namespace ZyReflection
         /// \brief Sets how far a number moves at a time.
         ///
         /// \param Step The distance one move covers.
-        /// \return A copy of the field, stepped.
+        /// \return The copy of the field, stepped.
         ZY_INLINE constexpr Field Stepped(Real32 Step) const
         {
             ZY_ASSERT(HasLimit(), "Only a number is stepped");
@@ -318,7 +318,7 @@ namespace ZyReflection
 
         /// \brief States that a whole number stands for a set of bits rather than a quantity.
         ///
-        /// \return A copy of the field, masked.
+        /// \return The copy of the field, masked.
         ZY_INLINE constexpr Field Masked() const
         {
             ZY_ASSERT(mKind == Kind::Integer, "Only a whole number stands for a set of bits");
@@ -330,7 +330,7 @@ namespace ZyReflection
 
         /// \brief Asks that the owner be told after the field is written.
         ///
-        /// \return A copy of the field, notifying.
+        /// \return The copy of the field, notifying.
         ZY_INLINE constexpr Field Notifying() const
         {
             Field Result = * this;
@@ -340,7 +340,7 @@ namespace ZyReflection
 
         /// \brief Forbids writing the field, though it could be written.
         ///
-        /// \return A copy of the field, frozen.
+        /// \return The copy of the field, frozen.
         ZY_INLINE constexpr Field Frozen() const
         {
             Field Result = * this;
@@ -355,7 +355,7 @@ namespace ZyReflection
         /// \tparam Getter The data member, or the getter, the value is read through.
         /// \tparam Setter The setter the value is written through, left out for a data member or a read-only value.
         /// \param  Name   The name the value is shown under, taken as an array so only a lasting one can be given.
-        /// \return A field describing that value.
+        /// \return The field describing that value.
         template<auto Getter, auto Setter = nullptr, UInt Count>
         ZY_INLINE static constexpr Field Property(const Char (& Name)[Count])
         {
@@ -383,7 +383,7 @@ namespace ZyReflection
         /// \tparam Getter The data member, or the getter, the value is reached through.
         /// \tparam Setter The setter run over the value once the walk has edited it, left out for a data member.
         /// \param  Name   The name the value is shown under, taken as an array so only a lasting one can be given.
-        /// \return A field describing that value.
+        /// \return The field describing that value.
         template<auto Getter, auto Setter = nullptr, UInt Count>
         ZY_INLINE static constexpr Field Nested(const Char (& Name)[Count])
         {
@@ -407,7 +407,7 @@ namespace ZyReflection
         /// \tparam Setter The setter run over the value once it has been edited, left out for a data member.
         /// \param  Name   The name the value is shown under, taken as an array so only a lasting one can be given.
         /// \param  Tag    The tag naming who understands the value, taken the same way and for the same reason.
-        /// \return A field describing that value.
+        /// \return The field describing that value.
         template<auto Getter, auto Setter = nullptr, UInt Count, UInt Length>
         ZY_INLINE static constexpr Field Custom(const Char (& Name)[Count], const Char (& Tag)[Length])
         {
@@ -425,7 +425,7 @@ namespace ZyReflection
         /// \tparam Setter The setter it is written through, left out for a data member or a read-only value.
         /// \param  Name   The name the value is shown under, taken as an array so only a lasting one can be given.
         /// \param  Filter The values the tool offers to pick from, taken the same way and for the same reason.
-        /// \return A field describing that name or identifier.
+        /// \return The field describing that name or identifier.
         template<auto Getter, auto Setter = nullptr, UInt Count, UInt Length>
         ZY_INLINE static constexpr Field Asset(const Char (& Name)[Count], const Char (& Filter)[Length])
         {
@@ -449,7 +449,7 @@ namespace ZyReflection
         ///
         /// \tparam Getter The data member, or the getter, the run is reached through.
         /// \param  Name   The name the run is shown under, taken as an array so only a lasting one can be given.
-        /// \return A field describing that run.
+        /// \return The field describing that run.
         template<auto Getter, UInt Count>
         ZY_INLINE static constexpr Field List(const Char (& Name)[Count])
         {
@@ -630,7 +630,7 @@ namespace ZyReflection
         ///
         /// \param Name The name of the field, which outlives it.
         /// \param Slot The bounds, options, fields or tag the kind needs.
-        /// \return A field describing the value the accessors reach.
+        /// \return The field describing the value the accessors reach.
         template<auto Getter, auto Setter, Kind Tag, Bool Flat = false, Trait Extras = Trait { }>
         ZY_INLINE static constexpr Field Compose(Text Name, Extra Slot)
         {
@@ -693,8 +693,6 @@ namespace ZyReflection
         }
 
         /// \brief Finds where a value lies inside an instance, whether it is held or handed back by reference.
-        ///
-        /// \note The instance is mutable, so the constness of a getter is its word about the value, not the value's.
         ///
         /// \param Instance The raw pointer to the instance the field belongs to.
         /// \return The address of the value inside the instance.

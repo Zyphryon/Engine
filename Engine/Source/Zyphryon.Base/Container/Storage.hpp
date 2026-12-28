@@ -44,7 +44,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous element storage.
         ///
-        /// \return A non-owning pointer to the first slot.
+        /// \return The non-owning pointer to the first slot.
         ZY_INLINE constexpr Ptr<Type> GetData()
         {
             return mBlock.mData;
@@ -52,7 +52,7 @@ inline namespace ZyBase
 
         /// \brief Gets a const pointer to the contiguous element storage.
         ///
-        /// \return A non-owning const pointer to the first slot.
+        /// \return The non-owning const pointer to the first slot.
         ZY_INLINE constexpr ConstPtr<Type> GetData() const
         {
             return mBlock.mData;
@@ -61,7 +61,7 @@ inline namespace ZyBase
         /// \brief Gets a pointer to the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning pointer to the slot.
+        /// \return The non-owning pointer to the slot.
         ZY_INLINE constexpr Ptr<Type> GetAddress(UInt Index)
         {
             return AddressOf(mBlock.mData[Index]);
@@ -70,7 +70,7 @@ inline namespace ZyBase
         /// \brief Gets a const pointer to the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning const pointer to the slot.
+        /// \return The non-owning const pointer to the slot.
         ZY_INLINE constexpr ConstPtr<Type> GetAddress(UInt Index) const
         {
             return AddressOf(mBlock.mData[Index]);
@@ -79,7 +79,7 @@ inline namespace ZyBase
         /// \brief Gets a reference to the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning reference to the slot.
+        /// \return The non-owning reference to the slot.
         ZY_INLINE constexpr Ref<Type> GetValue(UInt Index)
         {
             return mBlock.mData[Index];
@@ -88,7 +88,7 @@ inline namespace ZyBase
         /// \brief Gets a const reference to the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning const reference to the slot.
+        /// \return The non-owning const reference to the slot.
         ZY_INLINE constexpr ConstRef<Type> GetValue(UInt Index) const
         {
             return mBlock.mData[Index];
@@ -98,7 +98,7 @@ inline namespace ZyBase
         ///
         /// \param Index      The zero-based index of the slot to construct.
         /// \param Parameters The arguments forwarded to construct the value.
-        /// \return A non-owning reference to the constructed value.
+        /// \return The non-owning reference to the constructed value.
         template<typename... Arguments>
         ZY_INLINE constexpr Ref<Type> Construct(UInt Index, AnyRef<Arguments>... Parameters)
         {
@@ -291,7 +291,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning reference to the slot.
+        /// \return The non-owning reference to the slot.
         ZY_INLINE constexpr Ref<Type> operator[](UInt Index)
         {
             return mBlock.mData[Index];
@@ -300,7 +300,7 @@ inline namespace ZyBase
         /// \brief Gets the element at the specified index.
         ///
         /// \param Index The zero-based index of the slot.
-        /// \return A non-owning const reference to the slot.
+        /// \return The non-owning const reference to the slot.
         ZY_INLINE constexpr ConstRef<Type> operator[](UInt Index) const
         {
             return mBlock.mData[Index];

@@ -56,8 +56,6 @@ namespace ZyEnum
 #define ZY_DEFINE_BITWISE_FRIEND_ENUM(Enum) ZY_DEFINE_BITWISE_ENUM_TYPE(Enum, friend)
 
     /// \brief Provides the customization point for the range of underlying values probed when reflecting \p Type.
-    ///
-    /// \note Specialize this trait for a specific enum if it ever needs a wider or negative range.
     template<IsEnum Type>
     struct Range
     {
@@ -439,7 +437,7 @@ namespace ZyEnum
     /// \brief Converts an enum value to its string representation.
     ///
     /// \param Value The enum value to convert.
-    /// \return A \c Text view of the string name corresponding to the enum value, or empty if not found.
+    /// \return The \c Text view of the string name corresponding to the enum value, or empty if not found.
     template<IsEnum Type>
     constexpr Text GetName(Type Value)
     {
@@ -459,7 +457,7 @@ namespace ZyEnum
 
     /// \brief Gets all declared values of an enum type.
     ///
-    /// \return A range of all declared values in \p Type.
+    /// \return The range of all declared values in \p Type.
     template<IsEnum Type>
     constexpr auto GetValues()
     {
@@ -503,7 +501,7 @@ namespace ZyEnum
     ///
     /// \param Name    The string name of the enum value.
     /// \param Default The default value to return if the name is not found.
-    /// \return An enum value corresponding to \p Name, or \p Default if not found.
+    /// \return The enum value corresponding to \p Name, or \p Default if not found.
     template<IsEnum Type>
     constexpr Type Cast(Text Name, Type Default)
     {
@@ -515,7 +513,7 @@ namespace ZyEnum
     /// \brief Converts an enum value to its underlying integer type.
     ///
     /// \param Value The enum value to convert.
-    /// \return A value as the underlying integer type of \p Type.
+    /// \return The value as the underlying integer type of \p Type.
     template<IsEnum Type>
     constexpr auto Cast(Type Value)
     {

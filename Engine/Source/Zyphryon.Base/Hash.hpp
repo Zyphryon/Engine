@@ -48,7 +48,7 @@ inline namespace ZyBase
                 Low  = Low * High;
                 High = Result;
 #elif defined(__SIZEOF_INT128__)
-                const unsigned __int128 Product = static_cast<unsigned __int128>(Low) * static_cast<unsigned __int128>(High);
+                const unsigned __int128 Product = static_cast<unsigned __int128>(Low) * High;
                 Low  = static_cast<UInt64>(Product);
                 High = static_cast<UInt64>(Product >> 64);
 #else
@@ -118,6 +118,10 @@ inline namespace ZyBase
     /// \return The 64-bit hash of the given byte range.
     constexpr UInt64 Hash(ConstPtr<Char> Data, UInt Size)
     {
+        using Detail::Mix;
+        using Detail::Mum;
+        using Detail::Read;
+
         static constexpr UInt64 kSecret[] =
         {
             0x2D358DCCAA6C78A5ULL,
@@ -132,10 +136,10 @@ inline namespace ZyBase
 
         if (Size == 0)
         {
-            return Detail::Mix(kSecret[2], kSecret[1]);
+            return Mix(kSecret[2], kSecret[1]);
         }
 
-        UInt64 Seed = Detail::Mix(kSecret[2], kSecret[1]);
+        UInt64 Seed = Mix(kSecret[2], kSecret[1]);
         UInt64 A    = 0;
         UInt64 B    = 0;
 
@@ -147,13 +151,13 @@ inline namespace ZyBase
 
                 if (Size >= 8)
                 {
-                    A = Detail::Read<UInt64>(Data);
-                    B = Detail::Read<UInt64>(Data + Size - 8);
+                    A = Read<UInt64>(Data);
+                    B = Read<UInt64>(Data + Size - 8);
                 }
                 else
                 {
-                    A = Detail::Read<UInt32>(Data);
-                    B = Detail::Read<UInt32>(Data + Size - 4);
+                    A = Read<UInt32>(Data);
+                    B = Read<UInt32>(Data + Size - 4);
                 }
             }
             else
@@ -170,13 +174,13 @@ inline namespace ZyBase
                 UInt64 S1 = Seed, S2 = Seed, S3 = Seed, S4 = Seed, S5 = Seed, S6 = Seed;
                 do
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data)      ^ kSecret[0], Detail::Read<UInt64>(Data + 8)   ^ Seed);
-                    S1   = Detail::Mix(Detail::Read<UInt64>(Data + 16) ^ kSecret[1], Detail::Read<UInt64>(Data + 24)  ^ S1);
-                    S2   = Detail::Mix(Detail::Read<UInt64>(Data + 32) ^ kSecret[2], Detail::Read<UInt64>(Data + 40)  ^ S2);
-                    S3   = Detail::Mix(Detail::Read<UInt64>(Data + 48) ^ kSecret[3], Detail::Read<UInt64>(Data + 56)  ^ S3);
-                    S4   = Detail::Mix(Detail::Read<UInt64>(Data + 64) ^ kSecret[4], Detail::Read<UInt64>(Data + 72)  ^ S4);
-                    S5   = Detail::Mix(Detail::Read<UInt64>(Data + 80) ^ kSecret[5], Detail::Read<UInt64>(Data + 88)  ^ S5);
-                    S6   = Detail::Mix(Detail::Read<UInt64>(Data + 96) ^ kSecret[6], Detail::Read<UInt64>(Data + 104) ^ S6);
+                    Seed = Mix(Read<UInt64>(Data)      ^ kSecret[0], Read<UInt64>(Data + 8)   ^ Seed);
+                    S1   = Mix(Read<UInt64>(Data + 16) ^ kSecret[1], Read<UInt64>(Data + 24)  ^ S1);
+                    S2   = Mix(Read<UInt64>(Data + 32) ^ kSecret[2], Read<UInt64>(Data + 40)  ^ S2);
+                    S3   = Mix(Read<UInt64>(Data + 48) ^ kSecret[3], Read<UInt64>(Data + 56)  ^ S3);
+                    S4   = Mix(Read<UInt64>(Data + 64) ^ kSecret[4], Read<UInt64>(Data + 72)  ^ S4);
+                    S5   = Mix(Read<UInt64>(Data + 80) ^ kSecret[5], Read<UInt64>(Data + 88)  ^ S5);
+                    S6   = Mix(Read<UInt64>(Data + 96) ^ kSecret[6], Read<UInt64>(Data + 104) ^ S6);
                     Data += 112;
                     Size -= 112;
                 }
@@ -187,39 +191,39 @@ inline namespace ZyBase
 
             if (Size > 16)
             {
-                Seed = Detail::Mix(Detail::Read<UInt64>(Data) ^ kSecret[2], Detail::Read<UInt64>(Data + 8) ^ Seed);
+                Seed = Mix(Read<UInt64>(Data) ^ kSecret[2], Read<UInt64>(Data + 8) ^ Seed);
 
                 if (Size > 32)
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data + 16) ^ kSecret[2], Detail::Read<UInt64>(Data + 24) ^ Seed);
+                    Seed = Mix(Read<UInt64>(Data + 16) ^ kSecret[2], Read<UInt64>(Data + 24) ^ Seed);
                 }
                 if (Size > 48)
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data + 32) ^ kSecret[1], Detail::Read<UInt64>(Data + 40) ^ Seed);
+                    Seed = Mix(Read<UInt64>(Data + 32) ^ kSecret[1], Read<UInt64>(Data + 40) ^ Seed);
                 }
                 if (Size > 64)
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data + 48) ^ kSecret[1], Detail::Read<UInt64>(Data + 56) ^ Seed);
+                    Seed = Mix(Read<UInt64>(Data + 48) ^ kSecret[1], Read<UInt64>(Data + 56) ^ Seed);
                 }
                 if (Size > 80)
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data + 64) ^ kSecret[2], Detail::Read<UInt64>(Data + 72) ^ Seed);
+                    Seed = Mix(Read<UInt64>(Data + 64) ^ kSecret[2], Read<UInt64>(Data + 72) ^ Seed);
                 }
                 if (Size > 96)
                 {
-                    Seed = Detail::Mix(Detail::Read<UInt64>(Data + 80) ^ kSecret[1], Detail::Read<UInt64>(Data + 88) ^ Seed);
+                    Seed = Mix(Read<UInt64>(Data + 80) ^ kSecret[1], Read<UInt64>(Data + 88) ^ Seed);
                 }
             }
 
-            A = Detail::Read<UInt64>(Data + Size - 16) ^ Size;
-            B = Detail::Read<UInt64>(Data + Size - 8);
+            A = Read<UInt64>(Data + Size - 16) ^ Size;
+            B = Read<UInt64>(Data + Size - 8);
         }
 
         A ^= kSecret[1];
         B ^= Seed;
-        Detail::Mum(A, B);
+        Mum(A, B);
 
-        return Detail::Mix(A ^ kSecret[7], B ^ kSecret[1] ^ Size);
+        return Mix(A ^ kSecret[7], B ^ kSecret[1] ^ Size);
     }
 
     /// \brief Computes a hash for types implementing the Hashable concept.
@@ -264,9 +268,7 @@ inline namespace ZyBase
 
     /// \brief Combines the hash values of multiple parameters into a single hash value.
     ///
-    /// \note Swapping two parameters changes the result.
-    ///
-    /// \param Parameters The parameters to hash and combine.
+    /// \param Parameters The parameters to hash and combine, whose order changes the result.
     /// \return The combined 64-bit hash of all parameters.
     template<typename... Arguments>
     constexpr UInt64 HashCombine(AnyRef<Arguments>... Parameters)

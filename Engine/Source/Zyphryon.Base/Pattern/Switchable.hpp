@@ -50,8 +50,6 @@ inline namespace ZyBase
 
         /// \brief Registers a named factory for the given implementation.
         ///
-        /// \note The priority only decides the fallback, so naming an implementation always overrules it.
-        ///
         /// \param Name     The unique name identifying the implementation.
         /// \param Factory  The factory function that creates implementation instances.
         /// \param Priority The rank the implementation is preferred by when no name is requested.
@@ -79,9 +77,7 @@ inline namespace ZyBase
 
         /// \brief Gets the name of the implementation that stands in when none is requested.
         ///
-        /// \note Equal priorities are settled by name, so one build always resolves to the same implementation.
-        ///
-        /// \return The name of the highest-priority implementation, or an empty name if none is registered.
+        /// \return The name of the highest-priority implementation, the first by name among equals, or an empty name.
         ZY_INLINE Name GetDefault() const
         {
             Name     Result;
@@ -90,13 +86,12 @@ inline namespace ZyBase
             for (UInt Index = 0, Limit = mRegistry.GetSize(); Index < Limit; ++Index)
             {
                 ConstRef<Record> Candidate = mRegistry.GetData()[Index];
+                const Priority   Offer     = Candidate.Second.Priority;
 
-                if (Result.IsEmpty()
-                    || Candidate.Second.Priority > Rank
-                    || (Candidate.Second.Priority == Rank && Candidate.First < Result))
+                if (Result.IsEmpty() || Offer > Rank || (Offer == Rank && Candidate.First < Result))
                 {
                     Result = Candidate.First;
-                    Rank   = Candidate.Second.Priority;
+                    Rank   = Offer;
                 }
             }
             return Result;
@@ -107,7 +102,7 @@ inline namespace ZyBase
         /// \brief Instantiates the implementation registered under the given name.
         ///
         /// \param Name The name of the factory to invoke, or empty to take \ref GetDefault().
-        /// \return A unique pointer to the new instance, or empty if no factory was found.
+        /// \return The unique pointer to the new instance, or empty if no factory was found.
         ZY_INLINE Unique<Interface> Switch(Text Name)
         {
             const Ptr<Entry> Candidate = Name.IsEmpty() ? mRegistry.Find(GetDefault()) : mRegistry.Find(Name);

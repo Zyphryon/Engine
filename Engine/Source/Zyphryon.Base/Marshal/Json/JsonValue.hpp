@@ -41,7 +41,7 @@ inline namespace ZyBase
 
         /// \brief Constructs a JSON boolean value.
         ///
-        /// \param Value The boolean value to store.
+        /// \param Value `true` or `false` to store.
         ZY_INLINE JsonValue(Bool Value)
             : mData { Value }
         {
@@ -114,7 +114,7 @@ inline namespace ZyBase
 
         /// \brief Gets the boolean value.
         ///
-        /// \return The stored boolean value.
+        /// \return `true` or `false` as stored.
         ZY_INLINE Bool GetBool() const
         {
             return mData.Get<Bool>();
@@ -140,7 +140,7 @@ inline namespace ZyBase
 
         /// \brief Gets the array value.
         ///
-        /// \return A reference to the stored array.
+        /// \return The reference to the stored array.
         ZY_INLINE Ref<Array> GetArray()
         {
             return mData.Get<Array>();
@@ -148,7 +148,7 @@ inline namespace ZyBase
 
         /// \brief Gets the array value.
         ///
-        /// \return A constant reference to the stored array.
+        /// \return The constant reference to the stored array.
         ZY_INLINE ConstRef<Array> GetArray() const
         {
             return mData.Get<Array>();
@@ -156,7 +156,7 @@ inline namespace ZyBase
 
         /// \brief Gets the object value.
         ///
-        /// \return A reference to the stored object.
+        /// \return The reference to the stored object.
         ZY_INLINE Ref<Object> GetObject()
         {
             return mData.Get<Object>();
@@ -164,7 +164,7 @@ inline namespace ZyBase
 
         /// \brief Gets the object value.
         ///
-        /// \return A constant reference to the stored object.
+        /// \return The constant reference to the stored object.
         ZY_INLINE ConstRef<Object> GetObject() const
         {
             return mData.Get<Object>();
@@ -172,7 +172,7 @@ inline namespace ZyBase
 
         /// \brief Sets the value to a boolean.
         ///
-        /// \param Value The boolean value to set.
+        /// \param Value `true` or `false` to set.
         ZY_INLINE void SetBoolean(Bool Value)
         {
             mData.Emplace<Bool>(Value);
@@ -198,7 +198,7 @@ inline namespace ZyBase
 
         /// \brief Sets the value to an empty array and returns a reference to it.
         ///
-        /// \return A reference to the newly created empty array.
+        /// \return The reference to the newly created empty array.
         ZY_INLINE Ref<Array> SetArray()
         {
             return mData.Emplace<Array>();
@@ -206,7 +206,7 @@ inline namespace ZyBase
 
         /// \brief Sets the value to an empty object and returns a reference to it.
         ///
-        /// \return A reference to the newly created empty object.
+        /// \return The reference to the newly created empty object.
         ZY_INLINE Ref<Object> SetObject()
         {
             return mData.Emplace<Object>();

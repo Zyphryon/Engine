@@ -142,7 +142,7 @@ inline namespace ZyBase
         /// \brief Move-assigns a blob by transferring ownership from \p Other.
         ///
         /// \param Other The source blob, left empty after the transfer.
-        /// \return A reference to this blob.
+        /// \return This blob.
         ZY_INLINE Ref<Blob> operator=(AnyRef<Blob> Other)
         {
             if (this != AddressOf(Other))
@@ -185,7 +185,7 @@ inline namespace ZyBase
         /// \brief Creates a blob that allocates a new buffer for the specified number of elements of \p Type.
         ///
         /// \param Count The number of elements to allocate in the buffer.
-        /// \return A blob that owns a new buffer of the specified size, with a deleter that releases the memory.
+        /// \return The blob that owns a new buffer of the specified size, with a deleter that releases the memory.
         template<typename Type>
         ZY_INLINE static Blob Allocate(UInt Count)
         {
@@ -200,7 +200,7 @@ inline namespace ZyBase
         /// \brief Creates a blob that owns a copy of an existing buffer.
         ///
         /// \param Span The constant span referencing the buffer to copy.
-        /// \return A blob that owns a new buffer holding the same bytes, with a deleter that releases the memory.
+        /// \return The blob that owns a new buffer holding the same bytes, with a deleter that releases the memory.
         template<typename Type>
         ZY_INLINE static Blob Copy(ConstSpan<Type> Span)
         {
@@ -213,7 +213,7 @@ inline namespace ZyBase
         ///
         /// \param Data  The pointer to the first element of the buffer.
         /// \param Count The number of elements in the buffer.
-        /// \return A blob that references the existing buffer without owning it.
+        /// \return The blob that references the existing buffer without owning it.
         template<typename Type>
         ZY_INLINE static Blob Borrow(ConstPtr<Type> Data, UInt Count)
         {
@@ -225,7 +225,7 @@ inline namespace ZyBase
         /// \brief Creates a blob that borrows an existing buffer without taking ownership.
         ///
         /// \param Span The constant span referencing the buffer to borrow.
-        /// \return A blob that references the existing buffer without owning it.
+        /// \return The blob that references the existing buffer without owning it.
         template<typename Type>
         ZY_INLINE static Blob Borrow(ConstSpan<Type> Span)
         {

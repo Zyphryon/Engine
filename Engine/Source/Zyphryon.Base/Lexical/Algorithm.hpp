@@ -40,7 +40,7 @@ inline namespace ZyBase
     /// \brief Converts a null-terminated string to a text view.
     ///
     /// \param Value The null-terminated string to convert.
-    /// \return A Text view referencing the input string.
+    /// \return The Text view referencing the input string.
     constexpr Text StrConvert(ConstPtr<Char> Value)
     {
         return Text(Value, StrLength(Value));
@@ -49,7 +49,7 @@ inline namespace ZyBase
     /// \brief Converts a null-terminated wide string to a span of wide characters.
     ///
     /// \param Value The null-terminated wide string to convert.
-    /// \return A span view referencing the input wide string.
+    /// \return The span view referencing the input wide string.
     constexpr ConstSpan<Wide> StrConvert(ConstPtr<Wide> Value)
     {
         return ConstSpan(Value, StrLength(Value));
@@ -59,7 +59,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The character to count.
-    /// \return A count of how many times \p Search appears in \p Value.
+    /// \return The count of how many times \p Search appears in \p Value.
     constexpr UInt StrCount(Text Value, Char Search)
     {
         return Count(Value.GetData(), Value.GetSize(), Search);
@@ -99,7 +99,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The character to look for.
-    /// \return A zero-based index of the first match, or `-1` if not found.
+    /// \return The zero-based index of the first match, or `-1` if not found.
     constexpr SInt StrFind(Text Value, Char Search)
     {
         const ConstPtr<Char> Result = Find(Value.GetData(), Value.GetSize(), Search);
@@ -110,7 +110,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The substring to look for.
-    /// \return A zero-based index of the first match, or `-1` if not found.
+    /// \return The zero-based index of the first match, or `-1` if not found.
     constexpr SInt StrFind(Text Value, Text Search)
     {
         if (Search.IsEmpty())
@@ -147,7 +147,7 @@ inline namespace ZyBase
     /// \param Value  The text to search within.
     /// \param Search The set of characters to look for.
     /// \param Start  The starting position to search from.
-    /// \return A zero-based index of the first match, or `-1` if not found.
+    /// \return The zero-based index of the first match, or `-1` if not found.
     constexpr SInt StrFindAny(Text Value, Text Search, UInt Start = 0)
     {
         if (Search.IsEmpty() || Start >= Value.GetSize())
@@ -177,7 +177,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The character to look for.
-    /// \return A zero-based index of the last match, or `-1` if not found.
+    /// \return The zero-based index of the last match, or `-1` if not found.
     constexpr SInt StrFindLast(Text Value, Char Search)
     {
         const ConstPtr<Char> Result = FindLast(Value.GetData(), Value.GetSize(), Search);
@@ -188,7 +188,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The substring to look for.
-    /// \return A zero-based index of the last match, or `-1` if not found.
+    /// \return The zero-based index of the last match, or `-1` if not found.
     constexpr SInt StrFindLast(Text Value, Text Search)
     {
         if (Search.IsEmpty())
@@ -227,7 +227,7 @@ inline namespace ZyBase
     /// \brief Returns a sub-view with leading spaces and tabs removed.
     ///
     /// \param Value The text to trim.
-    /// \return A sub-view of \p Value with no leading spaces and tabs.
+    /// \return The sub-view of \p Value with no leading spaces and tabs.
     constexpr Text StrTrimLeft(Text Value)
     {
         UInt Start = 0;
@@ -242,7 +242,7 @@ inline namespace ZyBase
     /// \brief Returns a sub-view with trailing spaces and tabs removed.
     ///
     /// \param Value The text to trim.
-    /// \return A sub-view of \p Value with no trailing spaces and tabs.
+    /// \return The sub-view of \p Value with no trailing spaces and tabs.
     constexpr Text StrTrimRight(Text Value)
     {
         UInt End = Value.GetSize();
@@ -257,7 +257,7 @@ inline namespace ZyBase
     /// \brief Returns a sub-view with spaces and tabs at both ends removed.
     ///
     /// \param Value The text to trim.
-    /// \return A sub-view of \p Value with no spaces and tabs at both ends.
+    /// \return The sub-view of \p Value with no spaces and tabs at both ends.
     constexpr Text StrTrim(Text Value)
     {
         return StrTrimRight(StrTrimLeft(Value));
@@ -267,7 +267,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to trim.
     /// \param Character The character to strip from the front.
-    /// \return A sub-view of \p Value that no longer begins with \p Character.
+    /// \return The sub-view of \p Value that no longer begins with \p Character.
     constexpr Text StrTrimLeft(Text Value, Char Character)
     {
         UInt Start = 0;
@@ -283,7 +283,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to trim.
     /// \param Character The character to strip from the back.
-    /// \return A sub-view of \p Value that no longer ends with \p Character.
+    /// \return The sub-view of \p Value that no longer ends with \p Character.
     constexpr Text StrTrimRight(Text Value, Char Character)
     {
         UInt End = Value.GetSize();
@@ -299,7 +299,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to trim.
     /// \param Character The character to strip from both ends.
-    /// \return A sub-view of \p Value that neither begins nor ends with \p Character.
+    /// \return The sub-view of \p Value that neither begins nor ends with \p Character.
     constexpr Text StrTrim(Text Value, Char Character)
     {
         return StrTrimRight(StrTrimLeft(Value, Character), Character);
@@ -319,7 +319,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to split.
     /// \param Delimiter The character at which to split.
-    /// \return A sub-view of \p Value before the first \p Delimiter, or an empty view if not found.
+    /// \return The sub-view of \p Value before the first \p Delimiter, or an empty view if not found.
     constexpr Text StrBefore(Text Value, Char Delimiter)
     {
         const SInt Index = StrFind(Value, Delimiter);
@@ -330,7 +330,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to split.
     /// \param Search The substring to search for.
-    /// \return A sub-view of \p Value before the first \p Search, or an empty view if not found.
+    /// \return The sub-view of \p Value before the first \p Search, or an empty view if not found.
     constexpr Text StrBefore(Text Value, Text Search)
     {
         const SInt Index = StrFind(Value, Search);
@@ -341,7 +341,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to split.
     /// \param Delimiter The character at which to split.
-    /// \return A sub-view of \p Value before the last \p Delimiter, or an empty view if not found.
+    /// \return The sub-view of \p Value before the last \p Delimiter, or an empty view if not found.
     constexpr Text StrBeforeLast(Text Value, Char Delimiter)
     {
         const SInt Index = StrFindLast(Value, Delimiter);
@@ -352,7 +352,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to split.
     /// \param Search The substring to search for.
-    /// \return A sub-view of \p Value before the last \p Search, or an empty view if not found.
+    /// \return The sub-view of \p Value before the last \p Search, or an empty view if not found.
     constexpr Text StrBeforeLast(Text Value, Text Search)
     {
         const SInt Index = StrFindLast(Value, Search);
@@ -363,7 +363,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to split.
     /// \param Delimiter The character at which to split.
-    /// \return A sub-view of \p Value after the first \p Delimiter, or an empty view if not found.
+    /// \return The sub-view of \p Value after the first \p Delimiter, or an empty view if not found.
     constexpr Text StrAfter(Text Value, Char Delimiter)
     {
         const SInt Index = StrFind(Value, Delimiter);
@@ -374,7 +374,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to split.
     /// \param Search The substring to search for.
-    /// \return A sub-view of \p Value after the first \p Search, or an empty view if not found.
+    /// \return The sub-view of \p Value after the first \p Search, or an empty view if not found.
     constexpr Text StrAfter(Text Value, Text Search)
     {
         const SInt Index = StrFind(Value, Search);
@@ -385,7 +385,7 @@ inline namespace ZyBase
     ///
     /// \param Value     The text to split.
     /// \param Delimiter The character at which to split.
-    /// \return A sub-view of \p Value after the last \p Delimiter, or an empty view if not found.
+    /// \return The sub-view of \p Value after the last \p Delimiter, or an empty view if not found.
     constexpr Text StrAfterLast(Text Value, Char Delimiter)
     {
         const SInt Index = StrFindLast(Value, Delimiter);
@@ -396,7 +396,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to split.
     /// \param Search The substring to search for.
-    /// \return A sub-view of \p Value after the last \p Search, or an empty view if not found.
+    /// \return The sub-view of \p Value after the last \p Search, or an empty view if not found.
     constexpr Text StrAfterLast(Text Value, Text Search)
     {
         const SInt Index = StrFindLast(Value, Search);
@@ -425,7 +425,7 @@ inline namespace ZyBase
     ///
     /// \param Left  The text on the left of the comparison.
     /// \param Right The text on the right of the comparison.
-    /// \return A negative value when \p Left is read first, a positive one when \p Right is, zero when alike.
+    /// \return The negative value when \p Left is read first, a positive one when \p Right is, zero when alike.
     constexpr SInt32 StrCompare(Text Left, Text Right)
     {
         const UInt Length = Min(Left.GetSize(), Right.GetSize());
@@ -449,7 +449,7 @@ inline namespace ZyBase
     ///
     /// \param Left  The text on the left of the comparison.
     /// \param Right The text on the right of the comparison.
-    /// \return A negative value when \p Left is read first, a positive one when \p Right is, zero when alike.
+    /// \return The negative value when \p Left is read first, a positive one when \p Right is, zero when alike.
     constexpr SInt32 StrCompareCaseInsensitive(Text Left, Text Right)
     {
         const UInt Length = Min(Left.GetSize(), Right.GetSize());
@@ -508,7 +508,7 @@ inline namespace ZyBase
     ///
     /// \param Value  The text to search within.
     /// \param Search The substring to look for.
-    /// \return A zero-based index of the first match, or `-1` if not found.
+    /// \return The zero-based index of the first match, or `-1` if not found.
     constexpr SInt StrFindCaseInsensitive(Text Value, Text Search)
     {
         if (Search.IsEmpty())
@@ -542,11 +542,9 @@ inline namespace ZyBase
 
     /// \brief Invokes \p Callback with a `Text` view for each token in \p Value delimited by \p Delimiter.
     ///
-    /// \note A callback returning `false` stops the walk; one returning nothing is read as asking for every token.
-    ///
     /// \param Value     The text to split.
     /// \param Delimiter The character used as the token boundary.
-    /// \param Callback  The callable invoked with each token, taking a single `Text` and returning `Bool` or nothing.
+    /// \param Callback  The callable invoked with each token, which may return `false` to stop the walk.
     template<typename Callable>
     constexpr void StrSplit(Text Value, Char Delimiter, AnyRef<Callable> Callback)
     {
@@ -720,10 +718,8 @@ inline namespace ZyBase
 
     /// \brief Extracts an integral number from the text at the current cursor position.
     ///
-    /// \note A leading minus sign is read only for signed types.
-    ///
     /// \tparam Base   The numeric base to use for parsing.
-    /// \tparam Type   The integral type to extract.
+    /// \tparam Type   The integral type to extract, reading a leading minus sign only when signed.
     /// \param Content The text to parse from.
     /// \param Cursor  The current position, advanced past the consumed digits, or left alone when none is read.
     /// \return The extracted integral value, or `0` when no digit is read.
@@ -863,11 +859,9 @@ inline namespace ZyBase
 
     /// \brief Extracts a boolean value from the text at the current cursor position.
     ///
-    /// \note Recognizes `0`, `1`, `true` and `false` in any case.
-    ///
     /// \param Content The text to parse from.
     /// \param Cursor  The current position, advanced past the consumed characters if matched, or left alone otherwise.
-    /// \return The extracted boolean value, or `false` if no match is found.
+    /// \return `true` for `1` or `true` in any case, `false` for `0`, `false` or no match at all.
     constexpr Bool StrExtractBool(Text Content, Ref<UInt> Cursor)
     {
         const UInt Start = Cursor;

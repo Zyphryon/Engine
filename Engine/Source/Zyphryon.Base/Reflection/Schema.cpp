@@ -135,7 +135,9 @@ namespace ZyReflection
     {
         const auto Bounded = [](ConstRef<Field> Each, Real64 Number)
         {
-            return Each.GetMinimum() >= Each.GetMaximum() || (Number >= Each.GetMinimum() && Number <= Each.GetMaximum());
+            const Real64 Minimum = Each.GetMinimum();
+            const Real64 Maximum = Each.GetMaximum();
+            return Minimum >= Maximum || (Number >= Minimum && Number <= Maximum);
         };
 
         for (ConstRef<Field> Each : GetFields())

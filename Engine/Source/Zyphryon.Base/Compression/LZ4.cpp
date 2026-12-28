@@ -432,9 +432,9 @@ inline namespace ZyBase
                     Match = Later;
                 }
 
-                while (Position > static_cast<UInt32>(Anchor - Origin)
-                    && Match > 0
-                    && Origin[Position - 1] == Origin[Match - 1])
+                const UInt32 Floor = static_cast<UInt32>(Anchor - Origin);
+
+                while (Position > Floor && Match > 0 && Origin[Position - 1] == Origin[Match - 1])
                 {
                     --Position;
                     --Match;

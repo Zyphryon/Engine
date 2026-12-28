@@ -98,7 +98,7 @@ inline namespace ZyBase
         /// \brief Copy assignment operator that shares ownership from another retainer of the same type.
         ///
         /// \param Other The retainer to copy from.
-        /// \return A reference to this retainer.
+        /// \return This retainer.
         ZY_INLINE Ref<Retainer> operator=(ConstRef<Retainer> Other)
         {
             if (mInstance != Other.mInstance)
@@ -113,7 +113,7 @@ inline namespace ZyBase
         /// \brief Move assignment operator that transfers ownership from another retainer of the same type.
         ///
         /// \param Other The retainer to move from, left empty after the transfer.
-        /// \return A reference to this retainer.
+        /// \return This retainer.
         ZY_INLINE Ref<Retainer> operator=(AnyRef<Retainer> Other)
         {
             if (this != AddressOf(Other))
@@ -126,7 +126,7 @@ inline namespace ZyBase
 
         /// \brief Dereferences the retainer to access the managed instance.
         ///
-        /// \return A reference to the managed instance.
+        /// \return The reference to the managed instance.
         ZY_INLINE Ref<Type> operator*() const
         {
             return * mInstance;
@@ -134,7 +134,7 @@ inline namespace ZyBase
 
         /// \brief Accesses members of the managed instance through the retainer.
         ///
-        /// \return A pointer to the managed instance.
+        /// \return The pointer to the managed instance.
         ZY_INLINE Ptr<Type> operator->() const
         {
             return mInstance;
@@ -184,7 +184,7 @@ inline namespace ZyBase
 
         /// \brief Converts the retainer to a raw pointer.
         ///
-        /// \return A pointer to the managed instance, or `nullptr` if empty.
+        /// \return The pointer to the managed instance, or `nullptr` if empty.
         ZY_INLINE explicit operator Ptr<Type>() const
         {
             return mInstance;
@@ -192,7 +192,7 @@ inline namespace ZyBase
 
         /// \brief Converts the retainer to a raw reference.
         ///
-        /// \return A reference to the managed instance.
+        /// \return The reference to the managed instance.
         ZY_INLINE explicit operator Ref<Type>() const
         {
             return * mInstance;
@@ -224,7 +224,7 @@ inline namespace ZyBase
         /// \brief Creates a new retainer managing a newly heap-allocated instance constructed with the given arguments.
         ///
         /// \param Parameters The arguments to forward to the constructor of the managed type.
-        /// \return A retainer managing the newly created instance.
+        /// \return The retainer managing the newly created instance.
         template<typename... Arguments>
         ZY_INLINE static Retainer Create(AnyRef<Arguments>... Parameters)
         {
@@ -234,7 +234,7 @@ inline namespace ZyBase
         /// \brief Downcasts a retainer of a base type to a retainer of a derived type.
         ///
         /// \param Other The retainer of the base type to downcast.
-        /// \return A retainer managing the same instance, cast to the derived type.
+        /// \return The retainer managing the same instance, cast to the derived type.
         template<typename Base>
         ZY_INLINE static Retainer Cast(ConstRef<Retainer<Base>> Other)
             requires IsDerived<Base, Type>
@@ -250,9 +250,7 @@ inline namespace ZyBase
         Ptr<Type> mInstance;
     };
 
-    /// \brief Represents a non-owning view of a Retainer for parameters, which never touches the count.
-    ///
-    /// \note It must not outlive the retainer it views.
+    /// \brief Represents a non-owning view of a Retainer for parameters, which never touches the count nor outlives it.
     template<typename Type>
     using ConstRetainer = ConstRef<Retainer<Type>>;
 }

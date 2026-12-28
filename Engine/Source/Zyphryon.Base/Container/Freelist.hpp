@@ -50,9 +50,7 @@ inline namespace ZyBase
         {
         }
 
-        /// \brief Resets all slots to the free state.
-        ///
-        /// \note Epochs carry over, since a key minted before the reset must not match a slot handed out after.
+        /// \brief Resets all slots to the free state, keeping their epochs so no older key matches a later slot.
         ZY_INLINE constexpr void Clear()
         {
             mMask.Reset();
@@ -103,7 +101,7 @@ inline namespace ZyBase
 
         /// \brief Allocates the next available slot.
         ///
-        /// \return A key naming the newly allocated slot at its new epoch.
+        /// \return The key naming the newly allocated slot at its new epoch.
         ZY_INLINE constexpr Key Allocate()
         {
             UInt Found = mMask.FindFirstClear(mHead);
@@ -126,7 +124,7 @@ inline namespace ZyBase
         /// \brief Acquires a specific slot.
         ///
         /// \param Index The slot to acquire, counted from one.
-        /// \return A key naming that slot at its new epoch.
+        /// \return The key naming that slot at its new epoch.
         ZY_INLINE constexpr Key Acquire(Slot Index)
         {
             ZY_ASSERT(Index > 0 && Index <= Capacity, "Attempted to acquire invalid slot");

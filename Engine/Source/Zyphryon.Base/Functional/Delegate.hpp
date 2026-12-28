@@ -198,7 +198,8 @@ inline namespace ZyBase
         /// \return `true` if the delegate is bound to the specified function, otherwise `false`.
         ZY_INLINE Bool IsBoundTo(Return (* Function)(Arguments...)) const
         {
-            return (mExecute == AddressOf(InvokeFunction)) && (* reinterpret_cast<Return(* const *)(Arguments...)>(mStorage) == Function);
+            return mExecute == AddressOf(InvokeFunction)
+                && * reinterpret_cast<Return(* const *)(Arguments...)>(mStorage) == Function;
         }
 
         /// \brief Checks whether the delegate is bound to the specified member function and object instance.
@@ -209,7 +210,8 @@ inline namespace ZyBase
         template<auto Method, typename Type>
         ZY_INLINE Bool IsBoundTo(ConstPtr<Type> Object) const
         {
-            return (mExecute == AddressOf(InvokeMethod<Method, Type>)) && (* reinterpret_cast<Ptr<Type> const *>(mStorage) == Object);
+            return mExecute == AddressOf(InvokeMethod<Method, Type>)
+                && * reinterpret_cast<Ptr<Type> const *>(mStorage) == Object;
         }
 
         /// \brief Invokes the bound function once and then resets the delegate to an empty state.
@@ -228,7 +230,7 @@ inline namespace ZyBase
         /// \brief Copies another delegate into this one.
         ///
         /// \param Other The other delegate to copy from.
-        /// \return A reference to this delegate.
+        /// \return This delegate.
         ZY_INLINE Ref<Delegate> operator=(ConstRef<Delegate> Other)
         {
             if (this != AddressOf(Other))
@@ -245,7 +247,7 @@ inline namespace ZyBase
         /// \brief Moves another delegate into this one, leaving it empty.
         ///
         /// \param Other The other delegate to move from.
-        /// \return A reference to this delegate.
+        /// \return This delegate.
         ZY_INLINE Ref<Delegate> operator=(AnyRef<Delegate> Other)
         {
             if (this != AddressOf(Other))
@@ -286,7 +288,7 @@ inline namespace ZyBase
         /// \brief Creates a delegate bound to a free function or static member function.
         ///
         /// \tparam Function The function pointer to bind.
-        /// \return A delegate bound to the specified function.
+        /// \return The delegate bound to the specified function.
         template<auto Function>
         ZY_INLINE static constexpr Delegate Create()
         {
@@ -296,7 +298,7 @@ inline namespace ZyBase
         /// \brief Creates a delegate bound to a function pointer.
         ///
         /// \param Function The function pointer to bind.
-        /// \return A delegate bound to the specified function.
+        /// \return The delegate bound to the specified function.
         ZY_INLINE static constexpr Delegate Create(Return (* Function)(Arguments...))
         {
             return Delegate(Function);
@@ -306,7 +308,7 @@ inline namespace ZyBase
         ///
         /// \tparam Method The member function pointer to bind.
         /// \param  Object The object instance to bind the method to.
-        /// \return A delegate bound to the specified method and object.
+        /// \return The delegate bound to the specified method and object.
         template<auto Method, typename Type>
         ZY_INLINE static constexpr Delegate Create(Ptr<Type> Object)
         {
@@ -316,7 +318,7 @@ inline namespace ZyBase
         /// \brief Creates a delegate bound to a lambda or callable object.
         ///
         /// \param Object The lambda or callable object to bind.
-        /// \return A delegate bound to the specified callable.
+        /// \return The delegate bound to the specified callable.
         template<typename Callable>
         ZY_INLINE static constexpr Delegate Create(AnyRef<Callable> Object)
             requires (!IsAnyOf<StripAll<Callable>, Delegate>)
@@ -445,7 +447,7 @@ inline namespace ZyBase
         /// \param Action The operation to perform.
         /// \param Target The buffer to copy or move into, or to compare.
         /// \param Source The buffer to copy or move from, or to compare against.
-        /// \return `false` when the compared callables differ, `true` otherwise.
+        /// \return `true` when it is done, `false` when the compared callables differ.
         template<UInt Size>
         ZY_INLINE static Bool ManagePlain(Operation Action, Ptr<void> Target, ConstPtr<void> Source)
         {
@@ -465,7 +467,7 @@ inline namespace ZyBase
         /// \param Action The operation to perform.
         /// \param Target The buffer to copy or move into, or whose callable is released or compared.
         /// \param Source The buffer to copy or move from, or to compare against.
-        /// \return `false` when an uncopyable callable is copied or the compared callables differ, `true` otherwise.
+        /// \return `true` when it is done, `false` when an uncopyable callable is copied or the compared ones differ.
         template<typename Callable>
         ZY_INLINE static Bool ManageStack(Operation Action, Ptr<void> Target, ConstPtr<void> Source)
         {
@@ -506,7 +508,7 @@ inline namespace ZyBase
         /// \param Action The operation to perform.
         /// \param Target The buffer to copy or move into, or whose callable is released or compared.
         /// \param Source The buffer to copy or move from, or to compare against.
-        /// \return `false` when an uncopyable callable is copied or the compared callables differ, `true` otherwise.
+        /// \return `true` when it is done, `false` when an uncopyable callable is copied or the compared ones differ.
         template<typename Callable>
         ZY_INLINE static Bool ManageHeap(Operation Action, Ptr<void> Target, ConstPtr<void> Source)
         {
@@ -621,7 +623,7 @@ inline namespace ZyBase
         /// \brief Copies another delegate into this one.
         ///
         /// \param Other The other delegate to copy from.
-        /// \return A reference to this delegate.
+        /// \return This delegate.
         ZY_INLINE Ref<Delegate> operator=(ConstRef<Delegate> Other)
         {
             mExecute = Other.mExecute;
@@ -631,7 +633,7 @@ inline namespace ZyBase
         /// \brief Moves another delegate into this one, leaving it empty.
         ///
         /// \param Other The other delegate to move from.
-        /// \return A reference to this delegate.
+        /// \return This delegate.
         ZY_INLINE Ref<Delegate> operator=(AnyRef<Delegate> Other)
         {
             mExecute = Exchange(Other.mExecute, AddressOf(InvokeEmpty));
@@ -660,7 +662,7 @@ inline namespace ZyBase
         /// \brief Creates a delegate bound to a free function or static member function.
         ///
         /// \tparam Function The function pointer to bind.
-        /// \return A delegate bound to the specified function.
+        /// \return The delegate bound to the specified function.
         template<auto Function>
         ZY_INLINE static constexpr Delegate Create()
         {

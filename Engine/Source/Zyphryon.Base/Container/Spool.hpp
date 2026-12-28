@@ -39,7 +39,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the element the cursor stands on.
         ///
-        /// \return A pointer to the first element left, which is past the end when none are.
+        /// \return The pointer to the first element left, which is past the end when none are.
         ZY_INLINE constexpr ConstPtr<Type> GetData() const
         {
             return mItems.GetData() + mTaken;
@@ -107,7 +107,7 @@ inline namespace ZyBase
         /// \brief Constructs a new element at the end of the spool.
         ///
         /// \param Parameters The arguments to forward to the element's constructor.
-        /// \return A reference to the newly appended element.
+        /// \return The reference to the newly appended element.
         template<typename... Arguments>
         ZY_INLINE constexpr Ref<Type> Append(AnyRef<Arguments>... Parameters)
         {

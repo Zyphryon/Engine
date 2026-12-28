@@ -85,7 +85,7 @@ inline namespace ZyBase
 
         /// \brief Releases ownership of the managed instance without deleting it.
         ///
-        /// \return A pointer to the previously managed instance, or `nullptr` if the unique was empty.
+        /// \return The pointer to the previously managed instance, or `nullptr` if the unique was empty.
         ZY_INLINE Ptr<Type> Release()
         {
             return Exchange(mInstance, nullptr);
@@ -93,7 +93,7 @@ inline namespace ZyBase
 
         /// \brief Deletes the currently managed instance and leaves the unique empty.
         ///
-        /// \return A reference to this unique.
+        /// \return This unique.
         ZY_INLINE Ref<Unique> operator=(Null)
         {
             Reset();
@@ -103,7 +103,7 @@ inline namespace ZyBase
         /// \brief Move assignment operator that transfers ownership from another unique of the same type.
         ///
         /// \param Other The unique to move from, left empty after the transfer.
-        /// \return A reference to this unique.
+        /// \return This unique.
         ZY_INLINE Ref<Unique> operator=(AnyRef<Unique> Other)
         {
             if (this != AddressOf(Other))
@@ -117,7 +117,7 @@ inline namespace ZyBase
 
         /// \brief Accesses members of the managed instance through the unique.
         ///
-        /// \return A pointer to the managed instance.
+        /// \return The pointer to the managed instance.
         ZY_INLINE Ptr<Type> operator->() const
         {
             return mInstance;
@@ -125,7 +125,7 @@ inline namespace ZyBase
 
         /// \brief Dereferences the unique to access the managed instance.
         ///
-        /// \return A reference to the managed instance.
+        /// \return The reference to the managed instance.
         ZY_INLINE Ref<Type> operator*() const
         {
             return (* mInstance);
@@ -160,7 +160,7 @@ inline namespace ZyBase
         /// \brief Creates a new unique managing a newly heap-allocated instance constructed with the given arguments.
         ///
         /// \param Parameters The arguments to forward to the constructor of the managed type.
-        /// \return A unique managing the newly created instance.
+        /// \return The unique managing the newly created instance.
         template<typename... Arguments>
         ZY_INLINE static Unique Create(AnyRef<Arguments>... Parameters)
         {

@@ -65,7 +65,7 @@ inline namespace ZyBase
 
         /// \brief Transfers ownership of the written data to a new blob.
         ///
-        /// \return A blob containing the written data.
+        /// \return The blob containing the written data.
         ZY_INLINE Blob Detach()
         {
             Blob Memory(mData, mSize, [](Ptr<Byte> Data)
@@ -82,7 +82,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the contiguous buffer storage.
         ///
-        /// \return A pointer to the first byte, or `nullptr` when empty.
+        /// \return The pointer to the first byte, or `nullptr` when empty.
         ZY_INLINE Ptr<Byte> GetData()
         {
             return mData;
@@ -90,7 +90,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the contiguous buffer storage.
         ///
-        /// \return A pointer to the first byte, or `nullptr` when empty.
+        /// \return The pointer to the first byte, or `nullptr` when empty.
         ZY_INLINE ConstPtr<Byte> GetData() const
         {
             return mData;
@@ -263,7 +263,7 @@ inline namespace ZyBase
         /// \brief Move-assigns a writer by transferring ownership from \p Other.
         ///
         /// \param Other The source writer, left empty after the transfer.
-        /// \return A reference to this writer.
+        /// \return This writer.
         ZY_INLINE Ref<Writer> operator=(AnyRef<Writer> Other)
         {
             if (this != AddressOf(Other))

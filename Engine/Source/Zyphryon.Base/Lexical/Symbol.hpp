@@ -38,7 +38,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the symbol's character data.
         ///
-        /// \return A pointer to the first character (includes null terminator at index GetSize()).
+        /// \return The pointer to the first character (includes null terminator at index GetSize()).
         ZY_INLINE constexpr ConstPtr<Char> GetData() const
         {
             return _mData;
@@ -70,7 +70,7 @@ inline namespace ZyBase
 
         /// \brief Computes a 64-bit hash of the symbol.
         ///
-        /// \return A 64-bit hash of the character data.
+        /// \return The 64-bit hash of the character data.
         ZY_INLINE constexpr UInt64 Hash() const
         {
             return ::Hash(_mData, GetSize());
@@ -125,7 +125,7 @@ inline namespace ZyBase
 
         /// \brief Converts the symbol to a text view.
         ///
-        /// \return A text view referencing the symbol's character data (excluding null terminator).
+        /// \return The text view referencing the symbol's character data (excluding null terminator).
         ZY_INLINE constexpr explicit operator Text() const
         {
             return Text(_mData, GetSize());

@@ -31,7 +31,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the dense array of keys.
         ///
-        /// \return A pointer to the internal storage array containing all keys.
+        /// \return The pointer to the internal storage array containing all keys.
         ZY_INLINE Ptr<Key> GetData()
         {
             const Ptr<typename Table<Key, Empty>::Pair> Entries = mTable.GetData();
@@ -40,7 +40,7 @@ inline namespace ZyBase
 
         /// \brief Gets a read-only pointer to the dense array of keys.
         ///
-        /// \return A const pointer to the internal storage array containing all keys.
+        /// \return The const pointer to the internal storage array containing all keys.
         ZY_INLINE ConstPtr<Key> GetData() const
         {
             const ConstPtr<typename Table<Key, Empty>::Pair> Entries = mTable.GetData();

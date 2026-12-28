@@ -88,7 +88,7 @@ inline namespace ZyBase
 
         /// \brief Gets a reference to the active value as type \p Type.
         ///
-        /// \return A reference to the value.
+        /// \return The reference to the value.
         template<typename Type>
         ZY_INLINE Ref<Type> Get()
             requires IsAnyOf<Type, Types...>
@@ -100,7 +100,7 @@ inline namespace ZyBase
 
         /// \brief Gets a constant reference to the active value as type \p Type.
         ///
-        /// \return A constant reference to the value.
+        /// \return The constant reference to the value.
         template<typename Type>
         ZY_INLINE ConstRef<Type> Get() const
             requires IsAnyOf<Type, Types...>
@@ -112,7 +112,7 @@ inline namespace ZyBase
 
         /// \brief Gets a pointer to the active value if it is of type \p Type.
         ///
-        /// \return A pointer to the value, or `nullptr` if the variant does not hold \p Type.
+        /// \return The pointer to the value, or `nullptr` if the variant does not hold \p Type.
         template<typename Type>
         ZY_INLINE Ptr<Type> TryGet()
             requires IsAnyOf<Type, Types...>
@@ -122,7 +122,7 @@ inline namespace ZyBase
 
         /// \brief Gets a constant pointer to the active value if it is of type \p Type.
         ///
-        /// \return A constant pointer to the value, or `nullptr` if the variant does not hold \p Type.
+        /// \return The constant pointer to the value, or `nullptr` if the variant does not hold \p Type.
         template<typename Type>
         ZY_INLINE ConstPtr<Type> TryGet() const
             requires IsAnyOf<Type, Types...>
@@ -141,7 +141,7 @@ inline namespace ZyBase
         /// \brief Constructs a value of type \p Type in-place, replacing the current value.
         ///
         /// \param Parameters The constructor arguments for \p Type.
-        /// \return A reference to the newly constructed value.
+        /// \return The reference to the newly constructed value.
         template<typename Type, typename... Arguments>
         ZY_INLINE Ref<Type> Emplace(AnyRef<Arguments>... Parameters)
             requires IsAnyOf<Type, Types...>
@@ -194,7 +194,7 @@ inline namespace ZyBase
         /// \brief Assigns a new value to the variant, replacing the current one.
         ///
         /// \param Value The value to store.
-        /// \return A reference to this variant.
+        /// \return This variant.
         template<typename Type>
         ZY_INLINE Ref<Variant> operator=(AnyRef<Type> Value)
             requires IsAnyOf<StripAll<Type>, Types...>
@@ -206,7 +206,7 @@ inline namespace ZyBase
         /// \brief Assigns from another variant by copying its active value.
         ///
         /// \param Other The variant to copy from.
-        /// \return A reference to this variant.
+        /// \return This variant.
         ZY_INLINE Ref<Variant> operator=(ConstRef<Variant> Other)
         {
             if (this != AddressOf(Other))
@@ -227,7 +227,7 @@ inline namespace ZyBase
         /// \brief Assigns from another variant by moving its active value.
         ///
         /// \param Other The variant to move from. Left empty after the operation.
-        /// \return A reference to this variant.
+        /// \return This variant.
         ZY_INLINE Ref<Variant> operator=(AnyRef<Variant> Other)
         {
             if (this != AddressOf(Other))

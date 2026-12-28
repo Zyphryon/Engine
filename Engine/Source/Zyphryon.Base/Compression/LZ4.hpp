@@ -38,20 +38,16 @@ inline namespace ZyBase
 
     /// \brief Encodes a buffer into a single LZ4 block.
     ///
-    /// \note The encoder performs no bounds checks, so sizing `Destination` below `LZ4Bound` is undefined behaviour.
-    ///
     /// \param Source      The uncompressed input bytes.
-    /// \param Destination Receives the compressed bytes.
+    /// \param Destination Receives the compressed bytes, with room for at least `LZ4Bound` of them.
     /// \param Capacity    The capacity of the output buffer, in bytes.
     /// \return The number of compressed bytes written.
     ZY_API UInt32 LZ4Encode(ConstSpan<Byte> Source, Ptr<Byte> Destination, UInt32 Capacity);
 
     /// \brief Encodes a buffer into a single LZ4 block, searching much harder for matches.
     ///
-    /// \note The encoder performs no bounds checks, so sizing `Destination` below `LZ4Bound` is undefined behaviour.
-    ///
     /// \param Source      The uncompressed input bytes.
-    /// \param Destination Receives the compressed bytes.
+    /// \param Destination Receives the compressed bytes, with room for at least `LZ4Bound` of them.
     /// \param Capacity    The capacity of the output buffer, in bytes.
     /// \param Level       The search depth along each chain, clamped to [`kLZ4LevelMin`, `kLZ4LevelMax`].
     /// \return The number of compressed bytes written.

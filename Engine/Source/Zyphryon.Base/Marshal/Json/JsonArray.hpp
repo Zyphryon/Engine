@@ -77,7 +77,7 @@ inline namespace ZyBase
 
         /// \brief Appends a boolean value to the array.
         ///
-        /// \param Value The boolean value to append.
+        /// \param Value `true` or `false` to append.
         ZY_INLINE void AddBool(Bool Value)
         {
             mNode->GetArray().Append(Value);
@@ -86,8 +86,8 @@ inline namespace ZyBase
         /// \brief Gets the boolean value at the specified index.
         ///
         /// \param Index   The zero-based index of the element.
-        /// \param Default The value to return if the element is not a boolean.
-        /// \return The boolean value, or the default if the element is not a boolean.
+        /// \param Default `true` or `false` to return if the element is not a boolean.
+        /// \return `true` or `false` as the element holds it, or the default if it is not a boolean.
         ZY_INLINE Bool GetBool(UInt Index, Bool Default = false) const
         {
             const ConstPtr<JsonValue> Value = Find(Index);
@@ -161,7 +161,7 @@ inline namespace ZyBase
 
         /// \brief Appends a new array to the array and returns a wrapper for it.
         ///
-        /// \return A JSON array wrapper for the newly created element.
+        /// \return The JSON array wrapper for the newly created element.
         ZY_INLINE JsonArray AddArray()
         {
             Ref<JsonValue> Value = mNode->GetArray().Append();
@@ -173,7 +173,7 @@ inline namespace ZyBase
         /// \brief Gets the array value at the specified index.
         ///
         /// \param Index The zero-based index of the element.
-        /// \return A JSON array wrapper, or a null wrapper if the element is not an array.
+        /// \return The JSON array wrapper, or a null wrapper if the element is not an array.
         ZY_INLINE JsonArray GetArray(UInt Index) const
         {
             const Ptr<JsonValue> Value = Find(Index);
@@ -183,13 +183,13 @@ inline namespace ZyBase
 
         /// \brief Appends a new object to the array and returns a wrapper for it.
         ///
-        /// \return A JSON object wrapper for the newly created element.
+        /// \return The JSON object wrapper for the newly created element.
         JsonObject AddObject();
 
         /// \brief Gets the object value at the specified index.
         ///
         /// \param Index The zero-based index of the element.
-        /// \return A JSON object wrapper, or a null wrapper if the element is not an object.
+        /// \return The JSON object wrapper, or a null wrapper if the element is not an object.
         JsonObject GetObject(UInt Index) const;
 
         /// \brief Gets a string representation of this object.
