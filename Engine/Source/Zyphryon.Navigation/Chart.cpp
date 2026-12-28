@@ -258,6 +258,44 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Bool Chart::Walk(IntVector2 Anchor, Ref<UInt32> Polygon, Vector2 From, Vector2 Into) const
+    {
+        for (UInt32 Before = kNowhere, Step = 0; Step < kStride; ++Step)
+        {
+            Bool   Inside = true;
+            UInt32 Onto   = kNowhere;
+
+            Visit(Anchor, Polygon, [&](UInt32 Next, Vector2 Left, Vector2 Right)
+            {
+                if (Vector2::Cross(Left, Right, Into) > 0.0f)
+                {
+                    Inside = false;
+
+                    // The line leaves through an open side whose ends lie on either side of it.
+                    if (Next != Before && Next != kNowhere)
+                    {
+                        if (Vector2::Cross(From, Into, Left) >= 0.0f && Vector2::Cross(From, Into, Right) <= 0.0f)
+                        {
+                            Onto = Next;
+                        }
+                    }
+                }
+            });
+
+            if (Inside || Onto == kNowhere)
+            {
+                return Inside;
+            }
+
+            Before  = Polygon;
+            Polygon = Onto;
+        }
+        return false;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Chart::Mend(UInt32 Slot)
     {
         ConstRef<Tile> Held = mTiles[Slot];

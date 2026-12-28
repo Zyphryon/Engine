@@ -115,12 +115,11 @@ namespace ZyNavigation
 
         /// \brief Checks whether a body may walk straight from one spot to another without leaving the floor.
         ///
-        /// \param Work   The finder whose buffers the walk uses, one of the caller's own.
         /// \param Anchor The tile both spots are counted from, whose corner is the origin.
         /// \param From   The spot walked from in world units from the anchor, which picks the floor that is walked.
         /// \param Into   The spot walked to in world units from the anchor, whose height is not read.
-        /// \return `true` if nothing is in the straight way, `false` when a wall is or the start is off the floor.
-        Bool IsClear(Ref<Finder> Work, IntVector2 Anchor, Vector3 From, Vector3 Into) const;
+        /// \return `true` if the way is clear, `false` when a wall is in it, it is too long or it starts off the floor.
+        Bool IsClear(IntVector2 Anchor, Vector3 From, Vector3 Into) const;
 
         /// \brief Finds a way between two spots, as the corners to walk straight between.
         ///

@@ -111,10 +111,7 @@ namespace ZyNavigation
     private:
 
         /// \brief The weight of the estimate to the goal, just under one so a tie goes to the polygon closer to it.
-        static constexpr Real32 kGuess  = 0.999f;
-
-        /// \brief The most polygons a glide crosses in a straight line before it searches the walls nearby.
-        static constexpr UInt32 kStride = 64;
+        static constexpr Real32 kGuess = 0.999f;
 
         /// \brief Represents the search state of one polygon.
         struct Node final

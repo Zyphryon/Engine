@@ -149,6 +149,15 @@ namespace ZyNavigation
         /// \return The floor height in height steps, interpolated from the polygon's corners.
         Real32 GetHeight(IntVector2 Anchor, UInt32 Polygon, Vector2 Spot) const;
 
+        /// \brief Walks a straight line over the floor, polygon by polygon, on the floor it starts on.
+        ///
+        /// \param Anchor  The tile both ends are counted from, whose corner is cell zero.
+        /// \param Polygon The polygon the line starts on, moved to the last one it reaches.
+        /// \param From    The position the line starts at, in cells from the anchor.
+        /// \param Into    The position the line ends at, in cells from the anchor.
+        /// \return `true` when the line ends on the last polygon, `false` when a wall stops it or it crosses too many.
+        Bool Walk(IntVector2 Anchor, Ref<UInt32> Polygon, Vector2 From, Vector2 Into) const;
+
         /// \brief Invokes an action for every side of a polygon, once per polygon past it, with the side's two ends.
         ///
         /// \param Anchor  The tile the ends are counted from, whose corner is cell zero.
@@ -286,6 +295,9 @@ namespace ZyNavigation
             IntVector2( 1,  0),
             IntVector2( 0, -1)
         };
+
+        /// \brief The most polygons a straight line crosses before it is given up as blocked.
+        static constexpr UInt32 kStride = 64;
 
         /// \brief Renumbers the polygons from a slot on and relinks that tile with the four tiles beside it.
         ///

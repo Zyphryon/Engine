@@ -122,23 +122,22 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Atlas::IsClear(Ref<Finder> Work, IntVector2 Anchor, Vector3 From, Vector3 Into) const
+    Bool Atlas::IsClear(IntVector2 Anchor, Vector3 From, Vector3 Into) const
     {
-        Vector3       Start = ToChart(From);
-        const Vector2 Goal  = ToChart(Into).GetXZ();
-
-        const UInt32 Polygon = mChart.Snap(Anchor, Start, 1.0f);
+        Vector3       Start   = ToChart(From);
+        const Vector3 Goal    = ToChart(Into);
+        UInt32        Polygon = mChart.Snap(Anchor, Start, 1.0f);
 
         if (Polygon == Chart::kNowhere)
         {
             return false;
         }
 
-        // The walk slides along whatever wall it meets, so it only ends on the goal when nothing was in the way.
-        Vector3 Stop;
-        Work.Glide(mChart, Anchor, Polygon, Start.GetXZ(), Goal, Stop);
+        mChart.Walk(Anchor, Polygon, Start.GetXZ(), Goal.GetXZ());
 
-        return Stop.GetXZ().GetDistanceSquared(Goal) <= 0.0001f;
+        // The goal lies on the last polygon reached, or at most a hair past its edge, when nothing was in the way.
+        const Vector3 Nearest = mChart.GetNearest(Anchor, Polygon, Goal);
+        return Nearest.GetXZ().GetDistanceSquared(Goal.GetXZ()) <= 0.0001f;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

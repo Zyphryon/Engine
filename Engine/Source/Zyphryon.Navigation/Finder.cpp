@@ -285,37 +285,11 @@ namespace ZyNavigation
         Vector2         Into,
         Ref<Vector3>    Stop)
     {
-        // Walk the straight line first, polygon by polygon, which keeps the point on the floor it started on.
-        for (UInt32 At = Polygon, Before = Chart::kNowhere, Step = 0; At != Chart::kNowhere && Step < kStride; ++Step)
+        // Walk the straight line first, which keeps the point on the floor it started on.
+        if (UInt32 At = Polygon; Map.Walk(Anchor, At, From, Into))
         {
-            Bool   Inside = true;
-            UInt32 Onto   = Chart::kNowhere;
-
-            Map.Visit(Anchor, At, [&](UInt32 Next, Vector2 Left, Vector2 Right)
-            {
-                if (Vector2::Cross(Left, Right, Into) > 0.0f)
-                {
-                    Inside = false;
-
-                    // The line leaves through the side whose ends lie on either side of it.
-                    if (Next != Before)
-                    {
-                        if (Vector2::Cross(From, Into, Left) >= 0.0f && Vector2::Cross(From, Into, Right) <= 0.0f)
-                        {
-                            Onto = Next;
-                        }
-                    }
-                }
-            });
-
-            if (Inside)
-            {
-                Stop = Vector3::FromXZ(Into, Map.GetHeight(Anchor, At, Into));
-                return At;
-            }
-
-            Before = At;
-            At     = Onto;
+            Stop = Vector3::FromXZ(Into, Map.GetHeight(Anchor, At, Into));
+            return At;
         }
 
         Begin(Map);
