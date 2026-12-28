@@ -45,7 +45,7 @@ namespace ZyAudio
         /// \param Handle   The pre-allocated playback handle.
         /// \param Category The submix category the voice is routed through.
         /// \param Decoder  The decoder whose ownership transfers to the mixer on success.
-        /// \param Stride   The number of samples per frame, from one to the capacity of \ref mDecode.
+        /// \param Stride   The number of samples per frame, from one to \ref kMixerStride.
         /// \param Volume   The playback volume (0.0 = silent, 1.0 = full volume).
         /// \param Emitter  The spatial configuration of the source, or `nullptr` for a non-spatial playback.
         /// \param Position The source's world-space position, read by a spatial playback alone.
@@ -276,19 +276,12 @@ namespace ZyAudio
         /// \param Frames The number of frames to mix.
         void Mix(Ref<Voice> Voice, UInt32 Frames);
 
-        /// \brief Reads one block into the mixer's planar scratch buffers (audio thread).
+        /// \brief Reads one block into the planar scratch buffers, folding spatial voices to mono (audio thread).
         ///
         /// \param Voice  The voice to read from.
         /// \param Frames The number of frames to read, at most \ref kMixerBlock.
         /// \return The number of frames read, fewer than \p Frames once the stream ended.
         UInt32 Read(Ref<Voice> Voice, UInt32 Frames);
-
-        /// \brief Splits stereo frames in groups of four, folding spatial voices to mono.
-        ///
-        /// \param Frames  The number of stereo frames in \ref mDecode.
-        /// \param Spatial `true` to average the pair into the left buffer, `false` to keep both channels.
-        /// \return The number of frames processed, leaving up to three for \ref Read.
-        UInt32 Split(UInt32 Frames, Bool Spatial);
 
         /// \brief Reads or skips frames across loop boundaries (audio thread).
         ///

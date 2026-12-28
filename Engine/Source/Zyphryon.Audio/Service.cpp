@@ -365,14 +365,14 @@ namespace ZyAudio
         Real32 Weakest = Mixer::Rank(Category, Gain);
         Object Victim;
 
-        for (Object::Slot Slot = 1; Slot <= mInstances.GetTop(); ++Slot)
+        mInstances.ForEach([&](Object::Slot Slot)
         {
             if (const Real32 Rank = mMixer.GetRank(Slot); Rank > 0.0f && Rank < Weakest)
             {
                 Weakest = Rank;
                 Victim  = mInstances.GetKey(Slot);
             }
-        }
+        });
 
         if (!Victim)
         {

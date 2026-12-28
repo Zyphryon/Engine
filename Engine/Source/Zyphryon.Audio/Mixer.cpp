@@ -141,7 +141,7 @@ namespace ZyAudio
         Vector3           Position,
         Vector3           Forward)
     {
-        if (Stride == 0 || Stride > mDecode.GetSize())
+        if (Stride == 0 || Stride > kMixerStride)
         {
             return false;
         }
@@ -455,56 +455,14 @@ namespace ZyAudio
 
     UInt32 Mixer::Read(Ref<Voice> Voice, UInt32 Frames)
     {
-        const UInt32 Stride = Voice.Stride;
-
-        if (Stride == 1)
+        if (Voice.Stride == 1)
         {
             return Advance(Voice, Frames, mScratchLeft.GetData());
         }
 
-        // Stereo fits in one block. Wider sources can take several passes through the decode buffer.
-        const UInt32 Capacity = static_cast<UInt32>(mDecode.GetSize()) / Stride;
+        const UInt32 Count = Advance(Voice, Frames, mDecode.GetData());
 
-        UInt32 Done = 0;
-
-        while (Done < Frames)
-        {
-            const UInt32 Request = Min(Frames - Done, Capacity);
-            const UInt32 Count   = Advance(Voice, Request, mDecode.GetData());
-
-            UInt32 Frame = (Stride == 2 ? Split(Count, Voice.Spatial) : 0);
-
-            for (; Frame < Count; ++Frame)
-            {
-                const UInt32 Base = Frame * Stride;
-
-                if (Voice.Spatial)
-                {
-                    mScratchLeft[Done + Frame] = 0.5f * (mDecode[Base] + mDecode[Base + 1]);
-                }
-                else
-                {
-                    mScratchLeft[Done + Frame]  = mDecode[Base];
-                    mScratchRight[Done + Frame] = mDecode[Base + 1];
-                }
-            }
-            Done += Count;
-
-            if (Count < Request)
-            {
-                break;
-            }
-        }
-        return Done;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    UInt32 Mixer::Split(UInt32 Frames, Bool Spatial)
-    {
-        const UInt32 Count = Frames & ~3u;
-
+        // The last group is split whole, since the buffers hold it and nothing past the frames read is mixed.
         for (UInt32 Frame = 0; Frame < Count; Frame += 4)
         {
             const Vector4 First(mDecode.GetData() + Frame * 2);
@@ -512,7 +470,7 @@ namespace ZyAudio
             const Vector4 Left  = Vector4::Shuffle<0, 2, 0, 2>(First, Second);
             const Vector4 Right = Vector4::Shuffle<1, 3, 1, 3>(First, Second);
 
-            if (Spatial)
+            if (Voice.Spatial)
             {
                 ((Left + Right) * Vector4(0.5f)).Store(mScratchLeft.GetData() + Frame);
             }
