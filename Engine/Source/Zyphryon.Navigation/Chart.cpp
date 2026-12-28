@@ -25,7 +25,7 @@ namespace ZyNavigation
     {
         mSpan     = static_cast<Real32>(Span);
         mRise     = Rise;
-        mCheapest = 1.0f;
+        mCheapest = kMaximum<Real32>;
         mCount    = 0;
 
         mCosts.Fill(1.0f);
@@ -100,12 +100,15 @@ namespace ZyNavigation
         ZY_ASSERT(Cost > 0.0f, "An area costs something to cross");
 
         mCosts[Area] = Cost;
-        mCheapest    = Cost;
+        mCheapest    = kMaximum<Real32>;
 
-        // The cheapest cost is found again, since the old cheapest may have risen.
-        for (const Real32 Each : mCosts)
+        // Only the areas laid count, since a cheap cost no ground carries would leave the estimate too weak to aim by.
+        for (ConstRef<Tile> Held : mTiles)
         {
-            mCheapest = Min(mCheapest, Each);
+            for (ConstRef<Mesh::Polygon> Each : Held.Floor.GetPolygons())
+            {
+                mCheapest = Min(mCheapest, mCosts[Each.Area]);
+            }
         }
     }
 
@@ -343,6 +346,8 @@ namespace ZyNavigation
         for (UInt32 Index = 0; Index < Count; ++Index)
         {
             ConstRef<Mesh::Polygon> Each = Held.Floor.GetPolygon(Index);
+
+            mCheapest = Min(mCheapest, mCosts[Each.Area]);
 
             UInt16 LowX  = Mesh::kNone;
             UInt16 LowZ  = Mesh::kNone;

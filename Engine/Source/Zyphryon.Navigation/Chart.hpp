@@ -42,7 +42,7 @@ namespace ZyNavigation
         ZY_INLINE Chart()
             : mSpan     { 1 },
               mRise     { 0 },
-              mCheapest { 1 },
+              mCheapest { kMaximum<Real32> },
               mCount    { 0 }
         {
             mCosts.Fill(1.0f);
@@ -117,9 +117,9 @@ namespace ZyNavigation
             return mTiles[Polygon >> 16].First + (Polygon & 0xFFFF);
         }
 
-        /// \brief Gets the cheapest area cost, which a search estimates the remaining path with.
+        /// \brief Gets the cost a search estimates the remaining path with, the cheapest of any polygon laid.
         ///
-        /// \return The cost of one cell of the cheapest area, at most one.
+        /// \return The cost of one cell, never above that of a polygon laid, or the largest value before any is.
         ZY_INLINE Real32 GetCheapest() const
         {
             return mCheapest;
@@ -304,7 +304,7 @@ namespace ZyNavigation
         /// \param Slot The slot of the tile that was added or removed.
         void Mend(UInt32 Slot);
 
-        /// \brief Builds the bucket lookup of a tile and gathers its gates.
+        /// \brief Builds the bucket lookup of a tile, gathers its gates and lowers the cheapest cost to its areas.
         ///
         /// \param Held The tile to build, with its mesh already set.
         void Lay(Ref<Tile> Held);
