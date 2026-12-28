@@ -92,7 +92,7 @@ namespace ZyContent
             {
                 mKey = mResource->GetKey();
             }
-            
+
             Archive.Serialize(mKey);
         }
 

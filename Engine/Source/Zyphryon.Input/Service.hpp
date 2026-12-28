@@ -240,9 +240,7 @@ namespace ZyInput
 
         /// \brief Gets the touch points resting on the surface this frame.
         ///
-        /// \note A point that landed and left inside one frame is still listed, so a quick tap is never missed.
-        ///
-        /// \return The points, in no particular order.
+        /// \return The points in no particular order, holding also one that landed and left inside the frame.
         ZY_INLINE ConstSpan<Touch::Point> GetTouchPoints() const
         {
             return mTouch.GetPoints();

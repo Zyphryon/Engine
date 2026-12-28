@@ -40,10 +40,8 @@ namespace ZyInput
 
         /// \brief Adds a value to an action for the next update, defining the action if it is new.
         ///
-        /// \note The next \ref Update reads the value once and drops it.
-        ///
         /// \param Action The name of the action.
-        /// \param Value  The value to add, summed with the bindings the way a mouse axis is.
+        /// \param Value  The value to add, summed with the bindings the way a mouse axis is, then dropped.
         void Feed(Text Action, Real32 Value);
 
         /// \brief Removes every action and binding.
@@ -57,9 +55,7 @@ namespace ZyInput
 
         /// \brief Replaces the bindings of every defined action the document names.
         ///
-        /// \note Actions the document leaves out keep their bindings, and names matching no action are ignored.
-        ///
-        /// \param Root The object holding one array of bindings per action name.
+        /// \param Root The object holding one array of bindings per action name, where names of no action are ignored.
         void Load(JsonObject Root);
 
         /// \brief Writes the bindings of every action.

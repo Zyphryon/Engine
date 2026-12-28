@@ -153,13 +153,12 @@ namespace ZyRuntime
         {
             LOG_I("Kernel: Creating platform service");
             Platform = Register<ZyPlatform::Service>();
-            if (!Platform->Initialize(
-                mStartup.GetWindow().Monitor,
-                mStartup.GetWindow().Title,
-                mStartup.GetWindow().Width,
-                mStartup.GetWindow().Height,
-                mStartup.GetWindow().Borderless,
-                mStartup.GetWindow().Fullscreen))
+
+            ConstRef<Startup::Window> Window = mStartup.GetWindow();
+            const Bool                Opened = Platform->Initialize(
+                Window.Monitor, Window.Title, Window.Width, Window.Height, Window.Borderless, Window.Fullscreen);
+
+            if (!Opened)
             {
                 LOG_E("Kernel: Failed to initialize platform service");
                 return false;
@@ -199,7 +198,7 @@ namespace ZyRuntime
 
         Retainer<ZyGraphic::Service>  Graphic;
         Retainer<ZyAudio::Service>    Audio;
-        
+
         if (Shown)
         {
             LOG_I("Kernel: Creating graphic service");
@@ -238,7 +237,7 @@ namespace ZyRuntime
             Config.ColorFormat = mStartup.GetGraphic().ColorFormat;
             Config.DepthFormat = mStartup.GetGraphic().DepthFormat;
 
-            // A surface the kernel picks starts without HDR, which the display check after startup turns on when the display has it.
+            // A surface the kernel picks starts without HDR, which the check after startup turns on where shown.
             if (Config.ColorFormat == ZyGraphic::TextureFormat::Unspecified)
             {
                 Config.ColorFormat = ZyGraphic::TextureFormat::RGBA8UIntNorm_sRGB;

@@ -146,10 +146,8 @@ namespace ZyAudio
 
         /// \brief Subscribes to end-of-playback notifications for a playback handle.
         ///
-        /// \note A superseded playback reports before \ref Play returns, since the slot changes hands there.
-        ///
         /// \param Handle   The playback handle to monitor.
-        /// \param Callback The callback to invoke when the playback ends.
+        /// \param Callback The callback to invoke when the playback ends, or before \ref Play returns when superseded.
         void Subscribe(Object Handle, Callback Callback);
 
         /// \brief Unsubscribes from completion notifications for a playback handle.

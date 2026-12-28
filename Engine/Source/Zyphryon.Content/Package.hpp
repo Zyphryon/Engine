@@ -56,7 +56,7 @@ namespace ZyContent
         ///
         /// \param Path The path of the package file.
         /// \param Key  The key the package was packed under.
-        /// \return `true` if the package is open, `false` if the file is missing, is not a package or bears another seal.
+        /// \return `true` if the package is open, `false` if the file is missing, no package or bears another seal.
         Bool Open(Text Path, Signer Key = Signer());
 
         /// \brief Closes the package and forgets its index, leaving the blobs it lent as good as they were.
@@ -96,7 +96,7 @@ namespace ZyContent
         /// \brief Reads a file that matches its checksum, from any thread, lent where it lies unless it is hidden.
         ///
         /// \param Entry  The entry of the file, taken from this package.
-        /// \param Output Receives the bytes, which must not be written to, or nothing when they are not the ones packed.
+        /// \param Output Receives the bytes, never to be written to, or nothing when they are not the ones packed.
         /// \return The result of the read, \ref Filesystem::Result::Invalid when the bytes fail their checksum.
         Filesystem::Result Read(ConstRef<Entry> Entry, Ref<Blob> Output) const;
 

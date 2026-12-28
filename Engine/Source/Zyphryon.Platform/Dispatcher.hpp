@@ -179,8 +179,6 @@ namespace ZyPlatform
 
         /// \brief Queues a touch movement event.
         ///
-        /// \note How far it moved is worked out by the surface, which alone remembers where the touch was.
-        ///
         /// \param ID The identity of the touch that moved.
         /// \param X  The absolute X position of the touch.
         /// \param Y  The absolute Y position of the touch.

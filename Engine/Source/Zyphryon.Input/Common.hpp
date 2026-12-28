@@ -194,9 +194,7 @@ namespace ZyInput
         /// The data the event carries, read through the member its kind names.
         union
         {
-            /// \brief Holds the data for \ref Type::KeyType.
-            ///
-            /// \note The text is a view into the poller's buffer, not a copy.
+            /// \brief Holds the data for \ref Type::KeyType, whose text is a view into the poller's buffer.
             struct
             {
                 Text Content; ///< The text typed, as UTF-8.

@@ -171,7 +171,7 @@ namespace ZyContent
                 if (Type::GetCache().Remove(Asset->GetKey()))
                 {
                     OnAssetDelete(* Asset);
-                } 
+                }
             }
         }
 

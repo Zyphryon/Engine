@@ -21,7 +21,7 @@
 
 namespace ZyAudio
 {
-    /// \brief Represents the engine's software audio mixer: voices, submixes, spatialization, and effects.
+    /// \brief Represents the engine's software audio mixer of voices, submixes, spatialization and effects.
     class ZY_API Mixer final
     {
     public:
@@ -117,10 +117,8 @@ namespace ZyAudio
 
         /// \brief Gets the rank a slot's voice mixed at during the last block (game thread).
         ///
-        /// \note A slot that has not mixed since it was filled reads `0`, naming a voice not yet heard.
-        ///
         /// \param Slot The slot to read, counted from one.
-        /// \return The voice's rank as of the last block.
+        /// \return The voice's rank as of the last block, or `0` when the slot has not mixed since it was filled.
         ZY_INLINE Real32 GetRank(Object::Slot Slot) const
         {
             ZY_ASSERT(Slot > 0 && Slot <= kMaxInstances, "Slot must name a voice");
@@ -180,9 +178,7 @@ namespace ZyAudio
 
         /// \brief Ranks a voice from its category and the gain it reaches the listener at.
         ///
-        /// \note A category floor outranks any gain, so music is never pushed out and a footstep never takes dialogue.
-        ///
-        /// \param Category The submix category the voice is routed through.
+        /// \param Category The submix category the voice is routed through, whose floor outranks any gain.
         /// \param Gain     The post-attenuation linear gain (range [0, 1]).
         /// \return The rank, where a larger value names a voice worth keeping over a smaller one.
         ZY_INLINE static constexpr Real32 Rank(Category Category, Real32 Gain)

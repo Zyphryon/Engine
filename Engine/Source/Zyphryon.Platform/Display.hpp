@@ -31,10 +31,8 @@ namespace ZyPlatform
 
         /// \brief Gets a monitor by its name.
         ///
-        /// \note A display server may report no primary monitor, in which case the first one stands in for it.
-        ///
         /// \param Name The name of the monitor to retrieve, or empty for the primary monitor.
-        /// \return A reference to the monitor if found, otherwise the primary monitor.
+        /// \return The reference to the monitor if found, otherwise the primary one, or the first when none is primary.
         ZY_INLINE ConstRef<Monitor> GetMonitor(Text Name) const
         {
             ZY_ASSERT(!mMonitors.IsEmpty(), "The display has no monitor to choose from");

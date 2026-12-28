@@ -73,16 +73,16 @@ namespace ZyAudio::Codec
     private:
 
         /// \brief The step index adjustment each nibble applies, as defined by IMA ADPCM.
-        static constexpr SInt32 kStepIndex[16] =
+        static constexpr Array<SInt32, 16> kStepIndex =
         {
             -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8
         };
 
         /// \brief The largest index the step table accepts.
-        static constexpr SInt32 kStepLimit     = 88;
+        static constexpr SInt32 kStepLimit = 88;
 
         /// \brief The quantizer step each index selects, as defined by IMA ADPCM.
-        static constexpr SInt32 kStepTable[89] =
+        static constexpr Array<SInt32, 89> kStepTable =
         {
             7,     8,     9,     10,    11,    12,    13,    14,    16,    17,
             19,    21,    23,    25,    28,    31,    34,    37,    41,    45,

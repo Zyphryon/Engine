@@ -71,7 +71,7 @@ namespace ZyPlatform
             Input->Process(mEvents);
         }
         mEvents.Clear();
-        
+
         mDispatcher.Reset();
     }
 
@@ -100,6 +100,7 @@ namespace ZyPlatform
 
         const SInt32 PositionX = Area.GetX() + (Area.GetWidth() - static_cast<SInt32>(Width)) / 2;
         const SInt32 PositionY = Area.GetY() + (Area.GetHeight() - static_cast<SInt32>(Height)) / 2;
-        return mWindow.Initialize(Title, PositionX, PositionY, Width, Height, Monitor.GetScale(), Borderless, Fullscreen);
+        return mWindow.Initialize(
+            Title, PositionX, PositionY, Width, Height, Monitor.GetScale(), Borderless, Fullscreen);
     }
 }

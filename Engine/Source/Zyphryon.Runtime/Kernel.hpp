@@ -23,7 +23,7 @@
 
 namespace ZyRuntime
 {
-    /// \brief Represents the application itself, bringing the services up, running the frame loop and tearing them down.
+    /// \brief Represents the application itself, bringing up the services, running the frame loop and ending them.
     class ZY_API Kernel : public ZyEngine::Subsystem::Host
     {
     public:
@@ -43,8 +43,6 @@ namespace ZyRuntime
         void Save(JsonObject Root);
 
         /// \brief Parses the command line, configures the application, and runs it to completion.
-        ///
-        /// \note Invoked by \ref ZY_APPLICATION, so an application never calls this itself.
         ///
         /// \param Count     The number of entries in \p Arguments.
         /// \param Arguments The argument vector, as handed to the platform entry point.
@@ -97,7 +95,7 @@ namespace ZyRuntime
         {
         }
 
-        /// \brief Called when the window starts on another display or its display changes mode, while the kernel picks the format.
+        /// \brief Called when the window's display changes or changes mode, while the kernel picks the format.
         ///
         /// \param White The brightness the display shows white at in nits, or zero when the image is not shown in HDR.
         virtual void OnDisplay(Real32 White)

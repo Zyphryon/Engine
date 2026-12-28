@@ -34,7 +34,7 @@ namespace ZyPlatform
 
         /// \brief Constructs a cursor from its pixels.
         ///
-        /// \param Data   The pixels row by row from the top, each red, green, blue and alpha bytes, alpha not premultiplied.
+        /// \param Data   The pixels by row from the top, as red, green, blue and alpha bytes, not premultiplied.
         /// \param Width  The width of the picture in pixels.
         /// \param Height The height of the picture in pixels.
         /// \param Spot   The point that stands at the pointer's position, in pixels from the top-left corner.
@@ -49,7 +49,7 @@ namespace ZyPlatform
 
         /// \brief Gets the pixels of the cursor.
         ///
-        /// \return The pixels row by row from the top, each red, green, blue and alpha bytes, alpha not premultiplied.
+        /// \return The pixels by row from the top, as red, green, blue and alpha bytes, not premultiplied.
         ZY_INLINE ConstSpan<Byte> GetData() const
         {
             return mData;

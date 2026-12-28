@@ -385,7 +385,8 @@ namespace ZyAudio
         }
 
         // Publishes what the voice is worth this block, so the game thread can weigh a newcomer against it.
-        mRanks[Voice.Handle.GetSlot() - 1].store(Rank(Voice.Category, Max(TargetLeft, TargetRight)), std::memory_order_relaxed);
+        const Real32 Worth = Rank(Voice.Category, Max(TargetLeft, TargetRight));
+        mRanks[Voice.Handle.GetSlot() - 1].store(Worth, std::memory_order_relaxed);
 
         if (!Voice.Primed)
         {

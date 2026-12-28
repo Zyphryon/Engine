@@ -55,7 +55,7 @@ namespace ZyPlatform
 
         /// \brief Gets the display managed by the platform service.
         ///
-        /// \return A reference to the display.
+        /// \return The reference to the display.
         ZY_INLINE Ref<Display> GetDisplay()
         {
             return mDisplay;
@@ -63,7 +63,7 @@ namespace ZyPlatform
 
         /// \brief Gets the primary window managed by the platform service.
         ///
-        /// \return A reference to the primary window.
+        /// \return The reference to the primary window.
         ZY_INLINE Ref<Window> GetWindow()
         {
             return mWindow;
