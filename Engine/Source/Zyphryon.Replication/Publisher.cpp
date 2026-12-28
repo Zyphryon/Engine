@@ -392,11 +392,7 @@ namespace ZyReplication
         if (Tracking.Key != 0)
         {
             Ref<Channel> Target = GetChannel(Tracking.Key);
-
-            if (Tracking.Root)
-            {
-                Target.Members.Erase(Actor.GetID());
-            }
+            Target.Members.Erase(Actor.GetID());
 
             if (!Persistent && !Orphaned && Target.Subscribers > 0)
             {
@@ -487,23 +483,10 @@ namespace ZyReplication
         else if (Tracking->Parent != Parent || Tracking->Root != Root || Tracking->Reenter)
         {
             // Reattached under the same key or owned anew, arriving again is an upsert that sets it whole.
-            Ref<Channel> Target = GetChannel(Key);
-
-            if (Tracking->Root != Root)
-            {
-                if (Root)
-                {
-                    Target.Members.Insert(Actor.GetID());
-                }
-                else
-                {
-                    Target.Members.Erase(Actor.GetID());
-                }
-                Tracking->Root = Root;
-            }
             Tracking->Parent = Parent;
+            Tracking->Root   = Root;
 
-            Reveal(Target, Actor, * Tracking);
+            Reveal(GetChannel(Key), Actor, * Tracking);
         }
     }
 
@@ -512,17 +495,13 @@ namespace ZyReplication
 
     void Publisher::Arrive(ZyScene::Entity Actor, Ref<Tracker> Tracking, UInt64 Key, UInt64 Parent)
     {
+        // A child is a member of its root's channel, which is the one it travels in.
         Ref<Channel> Target = GetChannel(Key);
+        Target.Members.Insert(Actor.GetID());
 
-        // A channel's members are its roots, while a child travels in its root's channel.
         Tracking.Key    = Key;
         Tracking.Parent = Parent;
         Tracking.Root   = IsRoot(Actor);
-
-        if (Tracking.Root)
-        {
-            Target.Members.Insert(Actor.GetID());
-        }
 
         // Peers load a persistent replica themselves, so only its divergence travels.
         if ((Tracking.Identifier & kPersistent) == 0)
@@ -549,6 +528,7 @@ namespace ZyReplication
             Below->Key    = Key;
             Below->Parent = GetParentOf(Child);
             Below->Root   = false;
+            Target.Members.Insert(Child.GetID());
 
             // A persistent child is loaded by the peer, so it only goes back in line for its divergence.
             if (Persistent)
@@ -568,17 +548,13 @@ namespace ZyReplication
     void Publisher::Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key)
     {
         Ref<Channel> Old = GetChannel(Tracking.Key);
+        Old.Members.Erase(Actor.GetID());
 
         if (Old.Subscribers > 0)
         {
             Ref<Writer> Output = Open(Old.Stream, Opcode::Forget);
             Output.WriteUInt(Tracking.Identifier);
             Output.WriteUInt(Key);
-        }
-
-        if (Tracking.Root)
-        {
-            Old.Members.Erase(Actor.GetID());
         }
     }
 
@@ -663,7 +639,6 @@ namespace ZyReplication
                 if (Peer->Keys.Contains(Key))
                 {
                     Catchup(Key);
-                    WriteOwned(* Peer, Key);
                 }
             }
         });
@@ -764,28 +739,32 @@ namespace ZyReplication
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    ConstRef<Publisher::Block> Publisher::Catchup(UInt64 Key)
+    void Publisher::Catchup(UInt64 Key)
     {
         Ref<Channel> Target = GetChannel(Key);
 
         // Built once per tick, and a channel holding nothing costs nothing to build again.
         if (Target.Catchup.Bytes.GetSize() > 0)
         {
-            return Target.Catchup;
+            return;
         }
+
+        const Mask Shared = mManifest.GetSharedMask();
+        const Mask Owned  = mManifest.GetOwnerMask();
 
         if (Key == kGlobal)
         {
-            WriteUpdate(Target.Catchup, 0, mScene.GetWorld(), mManifest.GetSharedMask(), Mask(), Mask());
+            WriteUpdate(Target.Catchup, 0, mScene.GetWorld(), Shared, Mask(), Mask());
         }
 
-        const auto Arrival = [this, &Target](ZyScene::Entity Actor)
+        for (const UInt64 Member : Target.Members)
         {
-            const Ptr<Tracker> Tracking = Track(Actor);
+            const ZyScene::Entity Actor    = mScene.GetEntity(Member);
+            const Ptr<Tracker>    Tracking = Track(Actor);
 
             if (Tracking == nullptr)
             {
-                return;
+                continue;
             }
 
             // Both sides hold a persistent replica from disk, so only what departed from disk is said.
@@ -793,50 +772,18 @@ namespace ZyReplication
             {
                 WriteEnter(Target.Catchup, Actor, * Tracking);
             }
-            else if (const Mask Wanted = Tracking->Diverged & mManifest.GetSharedMask(); Wanted.Any())
+            else if (const Mask Wanted = Tracking->Diverged & Shared; Wanted.Any())
             {
                 WriteUpdate(Target.Catchup, Tracking->Identifier, Actor, Wanted, Mask(), Mask());
             }
-        };
 
-        for (const UInt64 Member : Target.Members)
-        {
-            const ZyScene::Entity Actor = mScene.GetEntity(Member);
+            // Its owner alone receives the rest, while it is one of the peers that start seeing the key.
+            const Ptr<Session> Owner = Owned.Any() ? FindOwner(Actor, Key) : nullptr;
 
-            Arrival(Actor);
-            Descend(Actor, Arrival);
-        }
-        return Target.Catchup;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::WriteOwned(Ref<Session> Peer, UInt64 Key)
-    {
-        const Mask Owned = mManifest.GetOwnerMask();
-
-        if (Owned.None())
-        {
-            return;
-        }
-
-        const auto Endow = [this, &Peer, Owned](ZyScene::Entity Actor)
-        {
-            const Ptr<Tracker> Tracking = Track(Actor);
-
-            if (Tracking && GetOwner(Actor) == Peer.Link.GetValue())
+            if (Owner && Owner->Fresh.Contains(Key))
             {
-                WriteUpdate(Peer.Private, Tracking->Identifier, Actor, Owned, Mask(), Mask());
+                WriteUpdate(Owner->Private, Tracking->Identifier, Actor, Owned, Mask(), Mask());
             }
-        };
-
-        for (const UInt64 Member : GetChannel(Key).Members)
-        {
-            const ZyScene::Entity Actor = mScene.GetEntity(Member);
-
-            Endow(Actor);
-            Descend(Actor, Endow);
         }
     }
 

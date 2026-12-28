@@ -149,14 +149,14 @@ namespace ZyReplication
             /// `true` when the replica has to arrive whole again, as it does after changing owner, `false` otherwise.
             Bool   Reenter    = false;
 
-            /// `true` when the replica stands under a key of its own, a member of its channel, `false` for a child.
+            /// `true` when the replica stands under a key of its own, `false` for a child under its root's.
             Bool   Root       = false;
 
             /// `true` when its locus landed or was told changed since its last publish, `false` while it held still.
             Bool   Moved      = false;
         };
 
-        /// \brief Represents one interest key's traffic for a tick and the roots standing under it.
+        /// \brief Represents one interest key's traffic for a tick and the replicas standing under it.
         struct Channel final
         {
             /// The messages written for this key during the tick, which every subscriber reads.
@@ -165,7 +165,7 @@ namespace ZyReplication
             /// The whole of what stands under the key, built once per tick for the peers that start seeing it.
             Block       Catchup;
 
-            /// The roots standing under the key, by their identifier in the world.
+            /// The replicas standing under the key, roots and children alike, by their identifier in the world.
             Bag<UInt64> Members;
 
             /// The number of peers that see the key.
@@ -280,7 +280,7 @@ namespace ZyReplication
 
         /// \brief Takes a replica out of the key it was under, telling that key's peers where it went.
         ///
-        /// \param Actor    The entity leaving, dropped from the old key's members when it is a root.
+        /// \param Actor    The entity leaving, dropped from the old key's members.
         /// \param Tracking The tracker of the entity, still holding the key it leaves.
         /// \param Key      The interest key it moves under, which peers that also watch it keep the replica in.
         void Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key);
@@ -328,17 +328,10 @@ namespace ZyReplication
         /// \param Heartbeat `true` to send a frame even when it carries nothing, `false` otherwise.
         void Assemble(Ref<Session> Peer, ConstRef<ZyScene::Clock> Time, Bool Heartbeat);
 
-        /// \brief Gets the whole of what stands under a key, built once per tick.
+        /// \brief Builds a key's catch-up once per tick, with the owner's part to each owner starting to see it.
         ///
         /// \param Key The interest key, or \ref kGlobal for the world's singletons.
-        /// \return The messages of the catch-up.
-        ConstRef<Block> Catchup(UInt64 Key);
-
-        /// \brief Writes the owner part of every replica a peer owns under a key into its private stream.
-        ///
-        /// \param Peer The session that started seeing the key.
-        /// \param Key  The interest key the replicas stand under.
-        void WriteOwned(Ref<Session> Peer, UInt64 Key);
+        void Catchup(UInt64 Key);
 
         /// \brief Writes a replica whole, with everything its key's subscribers receive.
         ///
