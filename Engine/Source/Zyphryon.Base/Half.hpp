@@ -92,45 +92,27 @@ inline namespace ZyBase
         /// \return The binary16 bit pattern nearest to \p Value.
         ZY_INLINE static constexpr UInt16 Encode(Real32 Value)
         {
-            const UInt32 Bits     = CastBit<UInt32>(Value);
-            const UInt32 Sign     = (Bits >> 16) & 0x8000u;
-            const UInt32 Biased   = (Bits >> 23) & 0x00FFu;
-            const UInt32 Mantissa = Bits & 0x007FFFFFu;
+            const UInt32 Bits      = CastBit<UInt32>(Value);
+            const UInt32 Sign      = (Bits >> 16) & 0x8000u;
+            const UInt32 Magnitude = Bits & 0x7FFFFFFFu;
 
-            const SInt32 Exponent = static_cast<SInt32>(Biased) - 112;
-
-            if (Exponent <= 0)
+            if (Magnitude > 0x7F800000u)
             {
-                if (Exponent < -10)
-                {
-                    return static_cast<UInt16>(Sign);
-                }
-
-                const UInt32 Shift = static_cast<UInt32>(14 - Exponent);
-                const UInt32 Whole = Mantissa | 0x00800000u;
-
-                UInt32       Kept      = Whole >> Shift;
-                const UInt32 Remainder = Whole & ((1u << Shift) - 1u);
-                const UInt32 Halfway   = 1u << (Shift - 1);
-
-                if (Remainder > Halfway || (Remainder == Halfway && (Kept & 1u)))
-                {
-                    ++Kept;
-                }
-                return static_cast<UInt16>(Sign | Kept);
+                return static_cast<UInt16>(Sign | 0x7E00u);
             }
 
-            if (Exponent >= 31)
+            // From 65520 on a value would round up into infinity, so it is held at the largest finite value.
+            if (Magnitude >= 0x477FF000u)
             {
-                if (Biased == 0x00FFu)
-                {
-                    return static_cast<UInt16>(Sign | 0x7C00u | (Mantissa ? 0x0200u : 0u));
-                }
-                return static_cast<UInt16>(Sign | 0x7BFFu);
+                return static_cast<UInt16>(Sign | (Magnitude == 0x7F800000u ? 0x7C00u : 0x7BFFu));
             }
 
-            const UInt32 Rounded = Mantissa + 0x00000FFFu + ((Mantissa >> 13) & 1u);
-            return static_cast<UInt16>(Sign | ((static_cast<UInt32>(Exponent) << 10) + (Rounded >> 13)));
+            // Added to 0.5, a subnormal lands in the low bits of the sum, rounded by the addition itself.
+            if (Magnitude < 0x38800000u)
+            {
+                return static_cast<UInt16>(Sign | (CastBit<UInt32>(CastBit<Real32>(Magnitude) + 0.5f) - 0x3F000000u));
+            }
+            return static_cast<UInt16>(Sign | ((Magnitude - 0x38000000u + 0x0FFFu + ((Magnitude >> 13) & 1u)) >> 13));
         }
 
         /// \brief Widens a binary16 bit pattern into a single-precision value.
