@@ -27,11 +27,14 @@ namespace ZyReplication
           mManifest { Table },
           mListener { Listener },
           mHeld     { 0 },
+          mTurn     { 0 },
+          mSince    { kMaximum<UInt64> },
           mLanded   { Scene },
           mIdentity { 0 },
           mSection  { kGlobal },
           mAccepted { false },
-          mRejected { false }
+          mRejected { false },
+          mSwept    { false }
     {
         mRoots = mScene.Query<const Locus, const Replica>();
 
@@ -103,6 +106,7 @@ namespace ZyReplication
         mScene.GetWorld().Get<ZyScene::Clock>()->Follow(ZyScene::Clock(Time, 0.0, Multiplier));
 
         mSection = kGlobal;
+        mSwept   = false;
 
         while (Input.GetAvailable() > 0 && !mRejected)
         {
@@ -179,7 +183,7 @@ namespace ZyReplication
             Actor.Add<Remote>();
         }
 
-        Release(Identifier);
+        Release(Identifier, 0);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -195,31 +199,19 @@ namespace ZyReplication
             mRejected = true;
             return;
         }
-        mPending.FindOrInsert(Under).Append(mSection, Identifier, Code, Blob::Copy(Bytes));
-    }
+        mPending.FindOrInsert(Under).Append(mSection, Identifier, ++mTurn, Code, Blob::Copy(Bytes));
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Subscriber::IsHeld(UInt64 Identifier) const
-    {
-        for (ConstRef<Table<UInt64, Sequence<Pending>>::Pair> Group : mPending)
+        // An arrival carries its replica whole, so the last one held takes the place of any before it.
+        if (Code == Opcode::Enter)
         {
-            for (ConstRef<Pending> Item : Group.Second)
-            {
-                if (Item.Code == Opcode::Enter && Item.Identifier == Identifier)
-                {
-                    return true;
-                }
-            }
+            mArrivals.Assign(Identifier, mTurn);
         }
-        return false;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Subscriber::Release(UInt64 Identifier)
+    void Subscriber::Release(UInt64 Identifier, UInt64 Since)
     {
         if (mPending.IsEmpty() && mReleases.IsEmpty())
         {
@@ -227,7 +219,7 @@ namespace ZyReplication
         }
 
         // A replayed arrival releases its own children, which join the list instead of nesting another call.
-        mReleases.Append(Identifier);
+        mReleases.Append(Identifier, Since);
 
         if (mReleases.GetSize() > 1)
         {
@@ -239,20 +231,22 @@ namespace ZyReplication
 
         for (UInt Index = 0; Index < mReleases.GetSize() && !mRejected; ++Index)
         {
+            const Landing     Next = mReleases[Index];
             Sequence<Pending> Items;
 
-            if (!mPending.Extract(mReleases[Index], Items))
+            if (!mPending.Extract(Next.Identifier, Items))
             {
                 continue;
             }
 
-            const ZyScene::Entity Actor = Find(mReleases[Index]);
+            const ZyScene::Entity Actor = Find(Next.Identifier);
 
             for (ConstRef<Pending> Item : Items)
             {
-                mHeld -= GetCost(Item.Data.GetSize());
+                // An older update is in the arrival already, save the owner's part, which no arrival carries.
+                const Bool Older = Item.Code == Opcode::Update && Item.Key != kPrivate && Item.Turn < Next.Since;
 
-                if (!Actor.IsAlive() || mRejected)
+                if (!Discount(Item) || Older || !Actor.IsAlive() || mRejected)
                 {
                     continue;
                 }
@@ -266,6 +260,7 @@ namespace ZyReplication
                 else
                 {
                     mSection = Item.Key;
+                    mSince   = Item.Turn;
 
                     Reader Input(Bytes);
                     OnEnter(Input);
@@ -274,6 +269,7 @@ namespace ZyReplication
         }
         mReleases.Clear();
         mSection = Section;
+        mSince   = kMaximum<UInt64>;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -346,10 +342,10 @@ namespace ZyReplication
             return;
         }
 
-        // Nothing but a greeting is read before one was accepted.
-        if (!mAccepted && Code != static_cast<UInt8>(Opcode::Hello))
+        // A greeting is read once, ahead of everything else.
+        if (mAccepted == (Code == static_cast<UInt8>(Opcode::Hello)))
         {
-            LOG_E("Replication: A message arrived before the greeting, so the publisher is refused");
+            LOG_E("Replication: A message arrived ahead of the greeting or greeted again, so the publisher is refused");
             mRejected = true;
             return;
         }
@@ -372,14 +368,15 @@ namespace ZyReplication
         }
 
         // A greeting starts the session over, so whatever an earlier one left goes.
-        Clear(kGlobal);
+        mKeys.Clear();
+        Clear(true);
 
         mReplicas.EraseIf([](UInt64 Identifier, Ref<ZyScene::Entity> Actor)
         {
             return (Identifier & kPersistent) == 0 || !Actor.IsAlive();
         });
-        mKeys.Clear();
         mPending.Clear();
+        mArrivals.Clear();
         mHeld = 0;
 
         mAccepted = true;
@@ -391,14 +388,36 @@ namespace ZyReplication
 
     void Subscriber::OnLeave(Ref<Reader> Input)
     {
-        const UInt64 Key = Input.ReadUInt<UInt64>();
-
-        mKeys.Erase(Key);
-        Clear(Key);
-
-        Drop([Key](UInt64, ConstRef<Pending> Item)
+        // The keys left come one behind the other, so one coming later would only sweep the world again.
+        if (mSwept)
         {
-            return Item.Key == Key;
+            LOG_E("Replication: A key was left behind the others of its frame, so the publisher is refused");
+            mRejected = true;
+            return;
+        }
+        mKeys.Erase(Input.ReadUInt<UInt64>());
+
+        if (Input.Peek<UInt8>() == static_cast<UInt8>(Opcode::Leave))
+        {
+            return;
+        }
+
+        // The last of them takes out what waits or stands under them all.
+        mSwept = true;
+        Clear(false);
+
+        mPending.EraseIf([this](UInt64, Ref<Sequence<Pending>> Items)
+        {
+            Items.RemoveSomeIf([this](ConstRef<Pending> Item)
+            {
+                if (mKeys.Contains(Item.Key))
+                {
+                    return false;
+                }
+                Discount(Item);
+                return true;
+            });
+            return Items.IsEmpty();
         });
     }
 
@@ -408,10 +427,12 @@ namespace ZyReplication
     void Subscriber::OnSection(Ref<Reader> Input)
     {
         mSection = Input.ReadUInt<UInt64>();
+        mKeys.Insert(mSection);
 
-        if (mSection != kGlobal && mSection != kPrivate)
+        if (mKeys.GetSize() > kMaxKeys)
         {
-            mKeys.Insert(mSection);
+            LOG_E("Replication: More keys are named than a side ever sees, so the publisher is refused");
+            mRejected = true;
         }
     }
 
@@ -455,6 +476,9 @@ namespace ZyReplication
             return;
         }
 
+        // Arriving now, it takes the place of an arrival held before it, which would move it back.
+        mArrivals.Erase(Identifier);
+
         ZyScene::Entity Actor = Find(Identifier);
         const Bool      Known = Actor.IsAlive();
 
@@ -485,11 +509,13 @@ namespace ZyReplication
         else
         {
             // A replica attached beneath itself would make the hierarchy a loop no walk up it ever leaves.
+            UInt32 Depth = 0;
+
             for (ZyScene::Entity Up = Above; Up.IsAlive(); Up = Up.GetParent())
             {
-                if (Up.GetID() == Actor.GetID())
+                if (Up.GetID() == Actor.GetID() || ++Depth > kMaxDepth)
                 {
-                    LOG_E("Replication: Replica {0} was attached beneath itself, so the publisher is refused",
+                    LOG_E("Replication: Replica {0} hangs beneath itself or too deep, so the publisher is refused",
                         Identifier);
                     mRejected = true;
                     return;
@@ -519,7 +545,7 @@ namespace ZyReplication
         });
 
         // Children that came before it arrive now.
-        Release(Identifier);
+        Release(Identifier, mSince);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -543,7 +569,7 @@ namespace ZyReplication
         {
             Apply(Actor, Set, Actor.Has<Possessed>() ? mManifest.GetOthersMask() : Mask());
         }
-        else if ((Identifier & kPersistent) || IsHeld(Identifier))
+        else if ((Identifier & kPersistent) || mArrivals.Contains(Identifier))
         {
             // Held under the section it came in, until the cell or the arrival lands or that key is left.
             Hold(Identifier, Identifier, Opcode::Update, Set);
@@ -574,11 +600,16 @@ namespace ZyReplication
             return;
         }
 
-        // What waited for it goes, and so does its own arrival, held under a parent not loaded yet.
-        Drop([Identifier](UInt64 Under, ConstRef<Pending> Item)
+        // What waited for it goes, and its own arrival, held under a parent not loaded yet, counts no more.
+        mArrivals.Erase(Identifier);
+
+        if (Sequence<Pending> Items; mPending.Extract(Identifier, Items))
         {
-            return Under == Identifier || Item.Identifier == Identifier;
-        });
+            for (ConstRef<Pending> Item : Items)
+            {
+                Discount(Item);
+            }
+        }
 
         if (Actor.IsAlive())
         {
@@ -643,11 +674,11 @@ namespace ZyReplication
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Subscriber::Clear(UInt64 Key)
+    void Subscriber::Clear(Bool Played)
     {
         Sequence<ZyScene::Entity> Doomed;
 
-        mRoots.Run([&Doomed, Key](ZyScene::Entity Actor, ConstRef<Locus> Place, ConstRef<Replica> Record)
+        mRoots.Run([this, &Doomed, Played](ZyScene::Entity Actor, ConstRef<Locus> Place, ConstRef<Replica> Record)
         {
             // A child goes with its parent, save beneath a persistent parent, which stays from disk without it.
             const ConstPtr<Replica> Above = Actor.GetParent().Get<const Replica>();
@@ -658,7 +689,7 @@ namespace ZyReplication
             }
 
             // What this side plays outlives the keys around it, since it arrives under the next key it stands under.
-            if (Key != kGlobal && Actor.Has<Possessed>())
+            if (!Played && Actor.Has<Possessed>())
             {
                 return;
             }
@@ -672,7 +703,7 @@ namespace ZyReplication
                 Current = Held ? Held->GetKey() : 0;
             }
 
-            if (Current != 0 && (Key == kGlobal || Current == Key))
+            if (Current != 0 && !mKeys.Contains(Current))
             {
                 Doomed.Append(Actor);
             }

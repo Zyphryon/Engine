@@ -62,6 +62,9 @@ namespace ZyReplication
             /// The identifier of the replica the message is about, the one updated or the child arriving.
             UInt64 Identifier;
 
+            /// The number of messages held up to it, which tells an older one from a newer.
+            UInt64 Turn;
+
             /// The message, an update of the replica or the arrival of a child beneath it.
             Opcode Code;
 
@@ -69,11 +72,27 @@ namespace ZyReplication
             Blob   Data;
         };
 
+        /// \brief Represents a replica this side now holds, whose waiting messages are applied next.
+        struct Landing final
+        {
+            /// The identifier the replica travels under.
+            UInt64 Identifier;
+
+            /// The turn of the arrival it came with, which holds every older update already, or zero for none.
+            UInt64 Since;
+        };
+
         /// The largest frame a packed one may unpack to, which is the largest the network carries.
         static constexpr UInt32 kMaxUnpacked = 1024 * 1024;
 
         /// The most bytes held for replicas this side does not hold yet, past which the publisher is refused.
         static constexpr UInt32 kMaxHeld     = 4 * kMaxUnpacked;
+
+        /// The most replicas one already held is attached beneath, past which the publisher is refused.
+        static constexpr UInt32 kMaxDepth    = 256;
+
+        /// The most keys this side sees at once, past which the publisher is refused.
+        static constexpr UInt32 kMaxKeys     = 64 * 1024;
 
         /// \brief Takes in one persistent replica, applying the messages that waited for it.
         ///
@@ -89,36 +108,20 @@ namespace ZyReplication
         /// \param Bytes      The bytes of the message after its opcode, or of the update's set.
         void Hold(UInt64 Under, UInt64 Identifier, Opcode Code, ConstSpan<Byte> Bytes);
 
-        /// \brief Checks whether an arrival of a replica waits, so the updates after it wait too.
-        ///
-        /// \param Identifier The identifier the replica travels under.
-        /// \return `true` if its arrival is held, `false` otherwise.
-        Bool IsHeld(UInt64 Identifier) const;
-
         /// \brief Applies the messages that waited for a replica this side now holds, from one list instead of nesting.
         ///
         /// \param Identifier The identifier the replica travels under, already found by \ref Find.
-        void Release(UInt64 Identifier);
+        /// \param Since      The turn of the arrival it came with, or zero for a replica loaded from disk.
+        void Release(UInt64 Identifier, UInt64 Since);
 
-        /// \brief Drops the held messages one test picks, counting their bytes off.
+        /// \brief Counts a held message off, as it is replayed or dropped.
         ///
-        /// \param Picks The test, given the identifier waited for and the message.
-        template<typename Callable>
-        void Drop(AnyRef<Callable> Picks)
+        /// \param Item The message, still holding its bytes.
+        /// \return `true` if it still counts, `false` for an arrival a later one or a forget made void.
+        ZY_INLINE Bool Discount(ConstRef<Pending> Item)
         {
-            mPending.EraseIf([this, &Picks](UInt64 Under, Ref<Sequence<Pending>> Items)
-            {
-                Items.RemoveSomeIf([this, &Picks, Under](ConstRef<Pending> Item)
-                {
-                    if (!Picks(Under, Item))
-                    {
-                        return false;
-                    }
-                    mHeld -= GetCost(Item.Data.GetSize());
-                    return true;
-                });
-                return Items.IsEmpty();
-            });
+            mHeld -= GetCost(Item.Data.GetSize());
+            return Item.Code != Opcode::Enter || mArrivals.Erase(Item.Identifier, Item.Turn);
         }
 
         /// \brief Unpacks a frame packed with LZ4 and applies it, refusing the publisher when it does not unpack whole.
@@ -136,7 +139,7 @@ namespace ZyReplication
         /// \param Input The frame, after the opcode.
         void OnHello(Ref<Reader> Input);
 
-        /// \brief Drops every runtime replica under a key this side no longer sees.
+        /// \brief Lets go of a key this side no longer sees, sweeping the world once behind the last of a frame.
         ///
         /// \param Input The frame, after the opcode.
         void OnLeave(Ref<Reader> Input);
@@ -172,10 +175,10 @@ namespace ZyReplication
         /// \param Peer  The key the owner is known by, or zero for nobody.
         void Claim(ZyScene::Entity Actor, UInt64 Peer);
 
-        /// \brief Destroys every runtime root under a key, or every runtime root for \ref kGlobal.
+        /// \brief Destroys every runtime root under a key this side does not see.
         ///
-        /// \param Key The interest key left, or \ref kGlobal for all of them.
-        void Clear(UInt64 Key);
+        /// \param Played `true` to destroy what this side plays too, `false` to keep it for its next key.
+        void Clear(Bool Played);
 
         /// \brief Destroys a replica, letting go of its identifier.
         ///
@@ -224,8 +227,11 @@ namespace ZyReplication
         Table<UInt64, ZyScene::Entity>         mReplicas;
         Bag<UInt64>                            mKeys;
         Table<UInt64, Sequence<Pending>>       mPending;
+        Table<UInt64, UInt64>                  mArrivals;
         UInt                                   mHeld;
-        Sequence<UInt64>                       mReleases;
+        UInt64                                 mTurn;
+        UInt64                                 mSince;
+        Sequence<Landing>                      mReleases;
         ZyScene::Cursor<ZyScene::Set<Replica>> mLanded;
         ZyScene::Query                         mRoots;
         Sequence<Byte>                         mUnpacked;
@@ -233,5 +239,6 @@ namespace ZyReplication
         UInt64                                 mSection;
         Bool                                   mAccepted;
         Bool                                   mRejected;
+        Bool                                   mSwept;
     };
 }
