@@ -64,37 +64,32 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 Walk::Sort(Ref<Storage> Owner, Ref<Selection> State)
+    void Walk::Sort(Ref<Storage> Owner, Ref<Selection> State)
     {
-        Ref<Sequence<UInt64>> Rows   = State.Gathered;
-        Ref<Sequence<UInt32>> Starts = State.Offsets;
-
-        // The last order holds while every row holds the same entity and nothing was linked or unlinked anywhere.
+        // The last order holds while no row was put in or taken out and nothing was linked or unlinked anywhere.
         if (IsSorted(Owner, State))
         {
-            return static_cast<UInt32>(Rows.GetSize() / 2);
+            return;
         }
 
-        Rows.Clear();
-        State.Depths.Clear();
-        State.Snapshot.Clear();
-        State.Sizes.Clear();
+        Ref<Sequence<UInt32>> Starts = State.Offsets;
+
         Starts.Clear();
+        State.Depths.Clear();
+        State.Gathered.Clear();
+        State.Versions.Clear();
 
         // Siblings sit side by side, so a run of them climbs once for its depth.
         UInt32 Above = ~0u;
         UInt32 Depth = 0;
 
-        for (UInt32 Match = 0; Match < State.Chunks.GetSize(); ++Match)
+        for (const Ptr<Chunk> Target : State.Chunks)
         {
-            ConstRef<Chunk> Target = * State.Chunks[Match];
+            State.Versions.Append(Target->GetVersion());
 
-            State.Sizes.Append(Target.GetSize());
-
-            for (UInt32 Row = 0; Row < Target.GetSize(); ++Row)
+            for (UInt32 Row = 0; Row < Target->GetSize(); ++Row)
             {
-                const Handle Actor  = Target.GetHandle(Row);
-                const UInt32 Parent = Owner.mDirectory.GetParent(Actor.GetIndex());
+                const UInt32 Parent = Owner.mDirectory.GetParent(Target->GetHandle(Row).GetIndex());
 
                 if (Parent != Above)
                 {
@@ -105,36 +100,30 @@ namespace ZyScene
                     {
                         ++Depth;
                     }
-
-                    if (Depth >= Starts.GetSize())
-                    {
-                        Starts.Advance(Depth + 1 - Starts.GetSize());
-                    }
+                    Starts.Expand(Depth + 1);
                 }
                 ++Starts[Depth];
                 State.Depths.Append(Depth);
-                State.Snapshot.Append(Actor);
-
-                // The match in the high half and the row in the low one, as following the rows reads them.
-                Rows.Append(static_cast<UInt64>(Match) << 32 | Row);
             }
         }
 
-        // A counting sort, which keeps storage order within a depth, laid out behind the rows it sorts.
+        // A counting sort, which keeps storage order within a depth and leaves where each depth ends.
         for (UInt32 Level = 0, Total = 0; Level < Starts.GetSize(); ++Level)
         {
             Total += Exchange(Starts[Level], Total);
         }
 
-        const UInt32 Count = static_cast<UInt32>(Rows.GetSize());
-        Rows.Advance(Count);
+        State.Gathered.Advance(State.Depths.GetSize());
 
-        for (UInt32 Index = 0; Index < Count; ++Index)
+        for (UInt32 Match = 0, Index = 0; Match < State.Chunks.GetSize(); ++Match)
         {
-            Rows[Count + Starts[State.Depths[Index]]++] = Rows[Index];
+            for (UInt32 Row = 0; Row < State.Chunks[Match]->GetSize(); ++Row, ++Index)
+            {
+                // The match in the high half and the row in the low one, as following the rows reads them.
+                State.Gathered[Starts[State.Depths[Index]]++] = static_cast<UInt64>(Match) << 32 | Row;
+            }
         }
         State.Links = Owner.mDirectory.GetLinks();
-        return Count;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -142,38 +131,16 @@ namespace ZyScene
 
     Bool Walk::IsSorted(Ref<Storage> Owner, ConstRef<Selection> State)
     {
-        if (State.Links != Owner.mDirectory.GetLinks())
+        if (State.Links != Owner.mDirectory.GetLinks() || State.Versions.GetSize() != State.Chunks.GetSize())
         {
             return false;
         }
-        if (State.Snapshot.GetSize() != State.Count() || State.Sizes.GetSize() != State.Chunks.GetSize())
-        {
-            return false;
-        }
-
-        // Every row of every match against the entity it held then, a page at a time.
-        ConstPtr<Handle> Expected = State.Snapshot.GetData();
 
         for (UInt32 Match = 0; Match < State.Chunks.GetSize(); ++Match)
         {
-            const Ptr<Chunk> Target = State.Chunks[Match];
-
-            // A row moved into the match before keeps the snapshot equal, so each match must keep its size too.
-            if (Target->GetSize() != State.Sizes[Match])
+            if (State.Chunks[Match]->GetVersion() != State.Versions[Match])
             {
                 return false;
-            }
-
-            for (UInt32 Row = 0; Row < Target->GetSize();)
-            {
-                const UInt32 Run = Min(Target->GetRows() - Target->GetPlace(Row), Target->GetSize() - Row);
-
-                if (!Compare(Target->GetHandles(Row) + Target->GetPlace(Row), Expected, Run))
-                {
-                    return false;
-                }
-                Expected += Run;
-                Row      += Run;
             }
         }
         return true;

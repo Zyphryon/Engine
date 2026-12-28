@@ -160,7 +160,7 @@ namespace ZyScene
             return Target.Sources[Position - Target.First];
         }
 
-        /// \brief Sets the tick of the last walk that marked pages of a component, which tells its readers to scan.
+        /// \brief Sets the tick of the last walk that marked a component, which tells its readers to scan.
         ///
         /// \param Identifier The identifier of the component, which some reader watches for changes.
         /// \param Tick       The tick to set, never zero.
@@ -169,7 +169,7 @@ namespace ZyScene
             mLists[GetListIndex(Identifier, Pull::Changed)]->Stamp = Tick;
         }
 
-        /// \brief Gets the tick of the last walk that marked pages of the component a reader watches.
+        /// \brief Gets the tick of the last walk that marked the component a reader watches.
         ///
         /// \param Subscription The handle of the subscription, which reads changes.
         /// \return The tick, or zero when no walk ever marked any.
@@ -197,7 +197,7 @@ namespace ZyScene
             /// The number of readers of the list.
             UInt32              Subscribers = 0;
 
-            /// The tick of the last walk that marked pages of the component, kept by a list of changes, zero until one.
+            /// The tick of the last walk that marked the component, kept by a list of changes, zero until one.
             UInt32              Stamp       = 0;
 
             /// The position of the first entry held, counted from the list's first ever.

@@ -580,7 +580,7 @@ namespace ZyScene
             return true;
         }
 
-        /// \brief Marks the pages of the components a walk declared it writes, before its waiting changes move any row.
+        /// \brief Marks the components a walk declared it writes, before its waiting changes move any row.
         ///
         /// \param Owner The storage the query belongs to.
         /// \param State The query just walked.
@@ -817,8 +817,8 @@ namespace ZyScene
 
             Owner.Enter();
 
-            const UInt32           First = Sort(Owner, State);
-            const ConstPtr<UInt64> Rows  = State.Gathered.GetData() + First;
+            Sort(Owner, State);
+            const ConstPtr<UInt64> Rows = State.Gathered.GetData();
 
             // A depth reads only what the depths above it wrote, so each one is a walk of its own, timed alike.
             for (UInt32 Level = 0, Begin = 0; Level < State.Offsets.GetSize(); ++Level)
@@ -836,18 +836,17 @@ namespace ZyScene
             Owner.Leave();
         }
 
-        /// \brief Gathers the rows of every match and sorts them parents first, behind the rows as gathered.
+        /// \brief Sorts the rows of every match parents first, unless the last order still holds.
         ///
         /// \param Owner The storage holding the hierarchy.
-        /// \param State The query, which keeps the gathered rows and where each depth ends.
-        /// \return The position of the first sorted row among the gathered ones.
-        static UInt32 Sort(Ref<Storage> Owner, Ref<Selection> State);
+        /// \param State The query, which keeps the sorted rows and where each depth ends.
+        static void Sort(Ref<Storage> Owner, Ref<Selection> State);
 
         /// \brief Checks whether the rows an ordered walk sorted last are still where they were and as deep.
         ///
         /// \param Owner The storage holding the hierarchy.
-        /// \param State The query, holding the rows it sorted last.
-        /// \return `true` if every row holds the entity it held and no link changed since, `false` otherwise.
+        /// \param State The query, holding the version each match had when its rows were sorted.
+        /// \return `true` if no row was put in or taken out and no link changed since, `false` otherwise.
         static Bool IsSorted(Ref<Storage> Owner, ConstRef<Selection> State);
 
         /// \brief Hands the rows of a stretch of one matched chunk to a callback, through the loops for its fields.

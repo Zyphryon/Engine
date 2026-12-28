@@ -258,16 +258,17 @@ namespace ZyScene
             {
                 ConstRef<Chunk::Column> Place = Target.GetColumns()[Into];
                 Chunk::Relocate(* Kept.Info, Arriving + Place.Offset + New * Place.Size, Value, 1);
+
+                // A value a walk wrote in place leaves the chunk that says so, unless the one it lands in says so too.
+                if (Chunk::IsLater(Kept.Mark, Place.Mark))
+                {
+                    Record(Kept.Identifier, Pull::Changed, Handle(Index, Entry.Generation), nullptr);
+                }
             }
             else
             {
                 Chunk::Destruct(* Kept.Info, Value, 1);
             }
-        }
-
-        if (mLedger.IsActive())
-        {
-            Carry(Source, From, Target, To);
         }
 
         if (const Handle Moved = Source.Release(From); Moved.IsValid())
@@ -290,33 +291,28 @@ namespace ZyScene
 
     Ptr<Chunk> Storage::Obtain(ConstSpan<UInt32> Signature, UInt32 Base)
     {
-        if (const Ptr<Chunk> Known = mLayout.Find(Signature, Base))
-        {
-            return Known;
-        }
+        const Ptr<Chunk> Known = mLayout.Find(Signature, Base);
+        return Known ? Known : mLayout.Create(Signature, Base, mDirectory);
+    }
 
-        const Ptr<Chunk> Made = mLayout.Create(Signature, Base, mDirectory);
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Ptr<Chunk> Storage::Complete(Ref<Sequence<UInt32>> Signature, UInt32 Base)
+    {
         // What the set brings along, except what the archetype lends already.
-        Sequence<UInt32> Closure(Signature);
-
-        for (UInt32 Next = 0; Next < Closure.GetSize(); ++Next)
+        for (UInt32 Next = 0; Next < Signature.GetSize(); ++Next)
         {
-            for (const UInt32 Implied : Registry::Get().GetMetatype(Closure[Next]).Implies)
+            for (const UInt32 Implied : Registry::Get().GetMetatype(Signature[Next]).Implies)
             {
-                if (!Closure.Contains(Implied) && !mDirectory.FindLent(Base, Implied))
+                if (!Signature.Contains(Implied) && !mDirectory.FindLent(Base, Implied))
                 {
-                    Closure.Append(Implied);
+                    Signature.Append(Implied);
                 }
             }
         }
-
-        if (Closure.GetSize() > Signature.GetSize())
-        {
-            Closure.Sort();
-            Made->SetClosure(Obtain(Closure, Base)->GetClosure());
-        }
-        return Made;
+        Signature.Sort();
+        return Obtain(Signature, Base);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -347,9 +343,8 @@ namespace ZyScene
         {
             Signature.Append(IdentifierOf<Prefab>());
         }
-        Signature.Sort();
 
-        const Ptr<Chunk> Destination = Obtain(Signature, Source)->GetClosure();
+        const Ptr<Chunk> Destination = Complete(Signature, Source);
         mLayout.SetCopy(Source, Shape, AsArchetype, Destination);
         return Destination;
     }
@@ -914,33 +909,6 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Storage::Carry(ConstRef<Chunk> Holder, UInt32 Row, ConstRef<Chunk> Target, UInt32 Landing)
-    {
-        // The row filling the hole lands in a page marked as late, since a walk marks every page of a chunk at once.
-        const Handle Leaver = Holder.GetHandle(Row);
-
-        for (UInt32 Column = 0; Column < Holder.GetColumns().GetSize(); ++Column)
-        {
-            const UInt32 Identifier = Holder.GetColumns()[Column].Identifier;
-
-            if (!IsWatched(Identifier, Pull::Changed))
-            {
-                continue;
-            }
-
-            // A value a walk wrote in place leaves the page that says so, unless the page it lands in says so too.
-            const SInt16 Into = Target.Find(Identifier);
-
-            if (Into >= 0 && Chunk::IsLater(Holder.GetMark(Column, Row), Target.GetMark(Into, Landing)))
-            {
-                Record(Identifier, Pull::Changed, Leaver, nullptr);
-            }
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     void Storage::Erase(UInt32 Index)
     {
         // Nothing reads from an archetype that is gone, so whatever was made from it goes first.
@@ -1032,13 +1000,12 @@ namespace ZyScene
 
         Sequence<UInt32> Signature(Source.GetSignature());
         Signature.Append(Identifier);
-        Signature.Sort();
 
-        const Ptr<Chunk> Target = Obtain(Signature, Source.GetBase())->GetClosure();
+        const Ptr<Chunk> Target = Complete(Signature, Source.GetBase());
         Source.SetAddition(Identifier, Target);
 
         // The way back is the same edge only when nothing came along.
-        if (Target->GetSignature().GetSize() == Signature.GetSize())
+        if (Target->GetSignature().GetSize() == Source.GetSignature().GetSize() + 1)
         {
             Target->SetRemoval(Identifier, AddressOf(Source));
         }
@@ -1055,11 +1022,6 @@ namespace ZyScene
 
         const Ptr<Chunk> Target = Obtain(Signature, Source.GetBase());
         Source.SetRemoval(Identifier, Target);
-
-        if (Source.GetClosure() == AddressOf(Source))
-        {
-            Target->SetAddition(Identifier, AddressOf(Source));
-        }
         return Target;
     }
 }

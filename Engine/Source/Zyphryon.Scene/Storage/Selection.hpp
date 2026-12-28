@@ -89,17 +89,14 @@ namespace ZyScene
         /// The first row of each matched chunk for a spread walk, or the row past each depth for a sorted one.
         Sequence<UInt32>           Offsets;
 
-        /// The depth of each row an ordered walk gathered.
+        /// The depth of each row of an ordered walk, in storage order.
         Sequence<UInt32>           Depths;
 
-        /// The chunk and row of each row an ordered walk gathered, then the same rows sorted by depth behind them.
+        /// The chunk and row of each row an ordered walk visits, sorted by depth.
         Sequence<UInt64>           Gathered;
 
-        /// The entity in every row of every match when the rows gathered were sorted, which spares finding them again.
-        Sequence<Handle>           Snapshot;
-
-        /// The rows every match held when the rows gathered were sorted.
-        Sequence<UInt32>           Sizes;
+        /// The version of every matched chunk when the rows were sorted, empty once the matches change.
+        Sequence<UInt32>           Versions;
 
         /// The list of fields the walks were declared for by the first callback, or `nullptr` until one is handed.
         ConstPtr<void>             Declared;
@@ -110,7 +107,7 @@ namespace ZyScene
         /// The seconds one row took on the share the caller timed on the last spread walk, which sizes the shares.
         Real64                     Pace;
 
-        /// The links the directory had made when the rows gathered were sorted, which changes with the hierarchy.
+        /// The links the directory had made when the rows were sorted, which changes with the hierarchy.
         UInt32                     Links;
 
         /// `true` when matches are visited parents first, `false` when they are visited in the order they were made.

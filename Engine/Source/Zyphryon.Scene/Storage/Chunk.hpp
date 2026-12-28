@@ -58,6 +58,9 @@ namespace ZyScene
             /// The first byte of the run inside a page.
             UInt32             Offset;
 
+            /// The tick a walk last wrote every row of the run, or \ref kNever.
+            UInt32             Mark;
+
             /// The description of how instances are built, moved and destroyed.
             ConstPtr<Metatype> Info;
         };
@@ -115,6 +118,14 @@ namespace ZyScene
         ZY_INLINE UInt32 GetSize() const
         {
             return mSize;
+        }
+
+        /// \brief Gets how many times a row was put in or taken out, which changes whenever the rows do.
+        ///
+        /// \return The count, which wraps around.
+        ZY_INLINE UInt32 GetVersion() const
+        {
+            return mVersion;
         }
 
         /// \brief Gets the column a component is stored in.
@@ -220,6 +231,7 @@ namespace ZyScene
 
             const UInt32 Row = mSize++;
             GetHandles(Row)[GetPlace(Row)] = Actor;
+            ++mVersion;
             return Row;
         }
 
@@ -230,6 +242,7 @@ namespace ZyScene
         ZY_INLINE Handle Release(UInt32 Row)
         {
             const UInt32 Last = --mSize;
+            ++mVersion;
 
             if (Row == Last)
             {
@@ -261,22 +274,7 @@ namespace ZyScene
         /// \param Tick  The tick of the walk, never \ref kNever.
         ZY_INLINE void Mark(UInt32 Index, UInt32 Tick)
         {
-            const UInt32 Columns = static_cast<UInt32>(mColumns.GetSize());
-
-            for (UInt32 Page = 0; Page < mPages.GetSize(); ++Page)
-            {
-                mMarks[Page * Columns + Index] = Tick;
-            }
-        }
-
-        /// \brief Gets the tick a walk last wrote every row of a column in the page a row sits in.
-        ///
-        /// \param Index The column, as \ref Find returns it.
-        /// \param Row   The row of the page to look up, whichever it is.
-        /// \return The tick, or \ref kNever when no walk wrote them.
-        ZY_INLINE UInt32 GetMark(UInt32 Index, UInt32 Row) const
-        {
-            return mMarks[(Row >> mShift) * static_cast<UInt32>(mColumns.GetSize()) + Index];
+            mColumns[Index].Mark = Tick;
         }
 
         /// \brief Checks whether a tick comes later than another, counted across a wrap of the tick.
@@ -344,22 +342,6 @@ namespace ZyScene
         ZY_INLINE Ptr<Chunk> GetRemoval(UInt32 Identifier) const
         {
             return Identifier < mRemovals.GetSize() ? mRemovals[Identifier] : nullptr;
-        }
-
-        /// \brief Sets the chunk an entity lands in once it is given everything this chunk's components bring along.
-        ///
-        /// \param Target The chunk to land in.
-        ZY_INLINE void SetClosure(Ptr<Chunk> Target)
-        {
-            mClosure = Target;
-        }
-
-        /// \brief Gets the chunk an entity lands in once it is given everything this chunk's components bring along.
-        ///
-        /// \return The chunk, this one when nothing is brought along.
-        ZY_INLINE Ptr<Chunk> GetClosure() const
-        {
-            return mClosure;
         }
 
     public:
@@ -488,12 +470,11 @@ namespace ZyScene
         UInt32               mStride;
         UInt32               mIndex;
         UInt32               mBase;
+        UInt32               mVersion;
         Bool                 mArchetype;
         Sequence<UInt8>      mFlags;
         Sequence<Ptr<Chunk>> mAdditions;
         Sequence<Ptr<Chunk>> mRemovals;
         Sequence<UInt32>     mSignature;
-        Ptr<Chunk>           mClosure;
-        Sequence<UInt32>     mMarks;
     };
 }

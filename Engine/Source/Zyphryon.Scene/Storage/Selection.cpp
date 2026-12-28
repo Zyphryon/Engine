@@ -86,7 +86,7 @@ namespace ZyScene
             Sources.Advance(Fields.GetSize());
 
             // A new match holds rows the last sort never saw.
-            Snapshot.Clear();
+            Versions.Clear();
         }
 
         // What the chunk does not hold comes from its archetype, the world, an ancestor or nowhere.
@@ -140,7 +140,7 @@ namespace ZyScene
 
         // The matches after it move one place down, keeping the order walks visit them in.
         Chunks.Remove(Place - 1);
-        Snapshot.Clear();
+        Versions.Clear();
 
         if (!Fields.IsEmpty())
         {

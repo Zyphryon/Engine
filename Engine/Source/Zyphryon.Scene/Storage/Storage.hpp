@@ -191,7 +191,7 @@ namespace ZyScene
             return mLedger.IsWatched(Identifier, Kinds);
         }
 
-        /// \brief Takes the tick writes mark pages with now and moves on to the next, which a reader takes as its end.
+        /// \brief Takes the tick writes mark chunks with now and moves on to the next, which a reader takes as its end.
         ///
         /// \return The tick taken, never \ref Chunk::kNever.
         ZY_INLINE UInt32 Tick()
@@ -252,7 +252,7 @@ namespace ZyScene
         /// \param Identifier The identifier of the component written.
         void Notify(Handle Actor, UInt32 Identifier);
 
-        /// \brief Marks every page of the chunks a walk matched for each component it declared it writes.
+        /// \brief Marks the chunks a walk matched for each component it declared it writes.
         ///
         /// \param State The selection walked, whose chunks have not moved since the walk.
         void Mark(ConstRef<Selection> State);
@@ -312,6 +312,13 @@ namespace ZyScene
         /// \param Base      The slot of the archetype its entities are made from, or zero.
         /// \return The chunk, never `nullptr`.
         Ptr<Chunk> Obtain(ConstSpan<UInt32> Signature, UInt32 Base);
+
+        /// \brief Gets the chunk holding a set of components and everything they bring along, for one archetype.
+        ///
+        /// \param Signature The components in any order, which receive what they bring along and are left sorted.
+        /// \param Base      The slot of the archetype its entities are made from, or zero.
+        /// \return The chunk, never `nullptr`.
+        Ptr<Chunk> Complete(Ref<Sequence<UInt32>> Signature, UInt32 Base);
 
         /// \brief Gets the chunk an entity made from an archetype lands in, remembered for the next one.
         ///
@@ -465,14 +472,6 @@ namespace ZyScene
         /// \param Source The slot of the archetype.
         /// \param Index  The slot of the entity the copies hang from, which decides whether they are archetypes too.
         void Copy(UInt32 Source, UInt32 Index);
-
-        /// \brief Lists what a walk marked written of a row moving to another chunk, before it leaves its page.
-        ///
-        /// \param Holder  The chunk the row sits in.
-        /// \param Row     The row about to be taken out.
-        /// \param Target  The chunk the row's entity moves to.
-        /// \param Landing The row it takes there.
-        void Carry(ConstRef<Chunk> Holder, UInt32 Row, ConstRef<Chunk> Target, UInt32 Landing);
 
         /// \brief Destroys one entity whose children are gone, its heirs first when it is an archetype.
         ///

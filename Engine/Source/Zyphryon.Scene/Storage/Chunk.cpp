@@ -30,9 +30,9 @@ namespace ZyScene
           mStride    { sizeof(Handle) },
           mIndex     { Index },
           mBase      { Base },
+          mVersion   { 0 },
           mArchetype { Signature.Contains(IdentifierOf<Prefab>()) },
-          mSignature { Signature },
-          mClosure   { this }
+          mSignature { Signature }
     {
         if (!Signature.IsEmpty())
         {
@@ -65,7 +65,7 @@ namespace ZyScene
             }
             else
             {
-                mColumns.Append(Identifier, static_cast<UInt32>(Stored.GetSize()), 0, AddressOf(Stored));
+                mColumns.Append(Identifier, static_cast<UInt32>(Stored.GetSize()), 0, kNever, AddressOf(Stored));
             }
         }
 
@@ -158,7 +158,6 @@ namespace ZyScene
         Swap(mRunOf,    Fresh.mRunOf);
         Swap(mFlags,    Fresh.mFlags);
         Swap(mPages,    Fresh.mPages);
-        Swap(mMarks,    Fresh.mMarks);
 
         // Its rows were moved out already, so it only gives the old pages back.
         Fresh.mSize = 0;
@@ -190,7 +189,6 @@ namespace ZyScene
         if (mCapacity >= GetRows())
         {
             mPages.Append(Allocate<Byte>(mStride * GetRows() + kPageAlignment * mColumns.GetSize(), kPageAlignment));
-            mMarks.Expand(mMarks.GetSize() + mColumns.GetSize());
             mCapacity += GetRows();
             return;
         }
@@ -230,7 +228,6 @@ namespace ZyScene
         else
         {
             mPages.Append(Page);
-            mMarks.Expand(mColumns.GetSize());
         }
         mCapacity = Rows;
     }

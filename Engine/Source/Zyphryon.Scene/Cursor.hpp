@@ -241,7 +241,7 @@ namespace ZyScene
                 Ends[Index] = Lists.GetEnd(mHandles[Index]);
             }
 
-            // Writes from here on mark pages with a later tick than every mark this read takes.
+            // Writes from here on mark chunks with a later tick than every mark this read takes.
             const UInt32 Until = mOwner->Tick();
 
             // What the callback changes waits like in any walk.
@@ -307,7 +307,7 @@ namespace ZyScene
             mOwner->Leave();
         }
 
-        /// \brief Hands every row of every page a walk wrote whole since the last read to a callback, like a query.
+        /// \brief Hands every row of every chunk a walk wrote whole since the last read to a callback, like a query.
         ///
         /// \param Callback The callable, taking the entity first when it asks for it, then its fields.
         /// \param Until    The tick of this read, past which writes wait for the next one.
@@ -318,21 +318,12 @@ namespace ZyScene
 
             for (UInt32 Match = 0; Match < mState->Chunks.GetSize(); ++Match)
             {
-                Ref<Chunk>   Target = * mState->Chunks[Match];
-                const SInt16 Column = Target.Find(Identifier);
+                ConstRef<Chunk> Target = * mState->Chunks[Match];
+                const SInt16    Column = Target.Find(Identifier);
 
-                if (Column < 0)
+                if (Column >= 0 && Chunk::IsBetween(Target.GetColumns()[Column].Mark, mLast, Until))
                 {
-                    continue;
-                }
-
-                for (UInt32 First = 0; First < Target.GetSize(); First += Target.GetRows())
-                {
-                    if (Chunk::IsBetween(Target.GetMark(Column, First), mLast, Until))
-                    {
-                        const UInt32 Last = Min(First + Target.GetRows(), Target.GetSize());
-                        Walk::Scan(* mOwner, * mState, Match, First, Last, Callback);
-                    }
+                    Walk::Scan(* mOwner, * mState, Match, 0, Target.GetSize(), Callback);
                 }
             }
         }
