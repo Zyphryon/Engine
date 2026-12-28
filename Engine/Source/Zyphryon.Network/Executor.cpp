@@ -180,8 +180,9 @@ namespace ZyNetwork
             {
                 mIncoming.Swap(mReport);
             }
-            else
+            else if (!mIncoming.IsFull())
             {
+                // Once this is full the report is kept and fills up too, which holds back what the streams read.
                 mIncoming.Absorb(mReport);
             }
         }

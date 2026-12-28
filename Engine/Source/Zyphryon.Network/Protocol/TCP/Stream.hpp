@@ -123,7 +123,7 @@ namespace ZyNetwork::TCP
         ///
         /// \param Watcher The proactor the next read is posted to.
         /// \param Time    The current time, in seconds.
-        /// \param Size    The number of bytes the read moved, which is never zero.
+        /// \param Size    The number of bytes the read moved, or zero to go on with what a full mailbox left waiting.
         /// \param Output  Receives every message the read completed.
         void OnReceive(Ref<Proactor> Watcher, Real64 Time, UInt32 Size, Ref<Mailbox> Output);
 

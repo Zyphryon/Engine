@@ -68,6 +68,14 @@ namespace ZyNetwork
             return mEntries.IsEmpty() && mArena.IsEmpty();
         }
 
+        /// \brief Checks whether so much is waiting that nothing further should be read until it is taken.
+        ///
+        /// \return `true` once what is recorded takes \ref kMaxSize or more, `false` otherwise.
+        ZY_INLINE Bool IsFull() const
+        {
+            return mEntries.GetSize() * sizeof(Entry) + mArena.GetSize() >= kMaxSize;
+        }
+
         /// \brief Gets the notifications recorded so far.
         ///
         /// \return The notifications, in the order they happened.
@@ -105,14 +113,17 @@ namespace ZyNetwork
             Push(Link, Signal::Disconnect, Delivery::Unreliable, Cause, ConstSpan<Byte>());
         }
 
-        /// \brief Records that a peer delivered something.
+        /// \brief Records that a peer delivered something, unless the mailbox is full and the message may be lost.
         ///
         /// \param Link    The peer the message came from.
         /// \param Mode    The guarantee it was sent under.
         /// \param Payload The payload, which is copied into the arena.
         ZY_INLINE void Message(Connection Link, Delivery Mode, ConstSpan<Byte> Payload)
         {
-            Push(Link, Signal::Message, Mode, Reason::None, Payload);
+            if (Mode != Delivery::Unreliable || !IsFull())
+            {
+                Push(Link, Signal::Message, Mode, Reason::None, Payload);
+            }
         }
 
         /// \brief Drops everything recorded, keeping the room it was recorded into.
@@ -149,6 +160,9 @@ namespace ZyNetwork
         }
 
     private:
+
+        /// \brief Maximum size, in bytes, of what is recorded before reading for it is held back.
+        static constexpr UInt kMaxSize = 32 * 1024 * 1024;
 
         /// \brief Records one notification and copies its payload into the arena.
         ///

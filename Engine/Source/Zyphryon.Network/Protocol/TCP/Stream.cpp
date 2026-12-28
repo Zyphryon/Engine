@@ -145,6 +145,17 @@ namespace ZyNetwork::TCP
             return;
         }
 
+        // No read is out while the application is behind, so the peer's silence counts only from when it caught up.
+        if (mState == State::Live && !IsAwaiting(Operation::Receive))
+        {
+            mExpiry = Time + mTimeout;
+
+            if (!Output.IsFull())
+            {
+                OnReceive(Watcher, Time, 0, Output);
+            }
+        }
+
         if (const Real64 Budget = (mState == State::Pending) ? kMaxHandshake : mTimeout; Budget > 0.0)
         {
             if (mExpiry == 0.0)
@@ -307,7 +318,7 @@ namespace ZyNetwork::TCP
 
         mStats.Received += Size;
 
-        while (mInbound.IsWhole())
+        while (!Output.IsFull() && mInbound.IsWhole())
         {
             const ConstSpan<Byte> Frame = mInbound.Take();
 
@@ -371,7 +382,16 @@ namespace ZyNetwork::TCP
             mCompact = Time + kMaxHoard;
         }
 
-        Fill(Watcher);
+        if (!Output.IsFull())
+        {
+            Fill(Watcher);
+
+            // A socket cut while nothing was read from it refuses the read itself, which no event would report.
+            if (!IsAwaiting(Operation::Receive))
+            {
+                Retire(Watcher, mLink, Reason::Closed, Output);
+            }
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
