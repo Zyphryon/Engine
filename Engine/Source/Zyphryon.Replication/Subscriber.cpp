@@ -362,7 +362,7 @@ namespace ZyReplication
 
         if (Hash != mManifest.GetHash())
         {
-            LOG_E("Replication: The publisher replicates a different set of components than this build");
+            LOG_E("Replication: The publisher replicates another set of components or format than this build");
             mRejected = true;
             return;
         }
@@ -426,7 +426,8 @@ namespace ZyReplication
 
     void Subscriber::OnSection(Ref<Reader> Input)
     {
-        mSection = Input.ReadUInt<UInt64>();
+        // Every key is told from the one before it in the frame, the first from the global one.
+        mSection += static_cast<UInt64>(Input.ReadInt<SInt64>());
         mKeys.Insert(mSection);
 
         if (mKeys.GetSize() > kMaxKeys)

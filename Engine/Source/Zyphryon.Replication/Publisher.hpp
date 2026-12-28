@@ -202,6 +202,9 @@ namespace ZyReplication
             /// The end of each sealed frame in \ref Out.
             Sequence<UInt32>      Ends;
 
+            /// The key of the last section in the frame being built, which the next one is told from.
+            UInt64                Section = kGlobal;
+
             /// `true` once the peer was greeted, `false` before its first frame.
             Bool                  Greeted = false;
         };

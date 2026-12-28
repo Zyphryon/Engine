@@ -952,6 +952,7 @@ namespace ZyReplication
         // The clock stays in place, so the next frame opens with it.
         Peer.Frame.Clear();
         Peer.Frame.Advance(kHeader);
+        Peer.Section = kGlobal;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -966,7 +967,7 @@ namespace ZyReplication
         const auto Piece = [&Peer, Key, Data](UInt32 First, UInt32 End)
         {
             Begin(Peer, Opcode::Section, 10 + (End - First));
-            Peer.Frame.WriteUInt(Key);
+            Peer.Frame.WriteInt(static_cast<SInt64>(Key - Exchange(Peer.Section, Key)));
 
             if (End > First)
             {

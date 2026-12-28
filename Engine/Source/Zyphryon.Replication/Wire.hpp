@@ -32,7 +32,7 @@ namespace ZyReplication
         Frame,   ///< Opens a frame with the publisher's clock.
         Hello,   ///< Greets a peer with the manifest hash and the key it is known by.
         Leave,   ///< Tells a peer it no longer sees a key.
-        Section, ///< Opens the messages of one channel.
+        Section, ///< Opens the messages of one channel, its key told from the one of the section before.
         Enter,   ///< Gives a peer an entity whole, creating or overwriting it.
         Update,  ///< Gives a peer what changed on an entity and what was removed.
         Forget,  ///< Tells a peer an entity left its key, then the key it moved under or zero once destroyed.

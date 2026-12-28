@@ -119,7 +119,7 @@ namespace ZyReplication
 
     UInt64 Manifest::GetHash() const
     {
-        UInt64 Result = 0;
+        UInt64 Result = kFormat;
 
         // The name rather than the identifier, since only the other side's declarations have to agree.
         for (UInt8 Index = 0; Index < mCount; ++Index)
@@ -140,42 +140,61 @@ namespace ZyReplication
 
     void Manifest::Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Mask Dropped, Mask Delta) const
     {
-        // The length lets a set be stepped over whole, and the entries the owner ignores come last, so it stops there.
-        Output.WriteBlock<UInt32>([&](Ref<Writer> Set)
+        const UInt32 Start = Output.GetSize();
+        Bool         Lost  = false;
+
+        // A dropped component held again stays, but only a requested value is sent.
+        (Wanted | Dropped).ForEach([this, &Output, &Wanted, &Lost, Actor](UInt Index)
         {
-            // A dropped component held again stays, but only a requested value is sent.
-            (Wanted | Dropped).ForEach([this, &Set, &Wanted, Actor](UInt Index)
+            if (!Actor.Owns(ZyScene::Component(mEntries[Index].Identifier)))
             {
-                if (!Actor.Owns(ZyScene::Component(mEntries[Index].Identifier)))
-                {
-                    Wanted.Reset(Index);
-                    Set.Write<UInt8>(static_cast<UInt8>(Index));
-                }
-            });
-            Set.Write<UInt8>(kDelimiter);
-
-            // The bytes the type saves itself as, with no size, since the other side reads them through the same type.
-            const auto Present = [this, &Set, Actor, Delta](UInt Index)
-            {
-                ConstRef<Entry> Item = mEntries[Index];
-
-                // A delta is laid over the value the peer holds, which carries only what changed since the last one.
-                if (Delta.Test(Index) && Item.Adapter.Emit)
-                {
-                    Set.Write<UInt8>(static_cast<UInt8>(Index) | kDelta);
-                    Item.Adapter.Emit(Set, Actor.Get(ZyScene::Component(Item.Identifier)));
-                    return;
-                }
-                Set.Write<UInt8>(static_cast<UInt8>(Index));
-
-                if (!Item.Info->IsTag())
-                {
-                    Item.Info->Save(Set, Actor.Get(ZyScene::Component(Item.Identifier)));
-                }
-            };
-            (Wanted & ~mOthers).ForEach(Present);
-            (Wanted & mOthers).ForEach(Present);
+                Lost = true;
+                Wanted.Reset(Index);
+                Output.Write<UInt8>(static_cast<UInt8>(Index));
+            }
         });
+
+        if (Lost)
+        {
+            Output.Write<UInt8>(kDelimiter);
+        }
+
+        // The bytes the type saves itself as, with no size, since the other side reads them through the same type.
+        const auto Present = [this, &Output, Actor, Delta](UInt Index)
+        {
+            ConstRef<Entry> Item = mEntries[Index];
+
+            // A delta is laid over the value the peer holds, which carries only what changed since the last one.
+            if (Delta.Test(Index) && Item.Adapter.Emit)
+            {
+                Output.Write<UInt8>(static_cast<UInt8>(Index) | kDelta);
+                Item.Adapter.Emit(Output, Actor.Get(ZyScene::Component(Item.Identifier)));
+                return;
+            }
+            Output.Write<UInt8>(static_cast<UInt8>(Index));
+
+            if (!Item.Info->IsTag())
+            {
+                Item.Info->Save(Output, Actor.Get(ZyScene::Component(Item.Identifier)));
+            }
+        };
+
+        // The entries the owner ignores come last, so its read stops there.
+        (Wanted & ~mOthers).ForEach(Present);
+        (Wanted & mOthers).ForEach(Present);
+
+        // The length lets a set be stepped over whole, its lowest bit telling whether the set opens with what was lost.
+        const UInt32 Length = Output.GetSize() - Start;
+        Output.WriteUInt<UInt32>((Length << 1) | (Lost ? 1u : 0u));
+
+        // Known only now, the length is written behind the set, then the two change places.
+        const Ptr<Byte> Set  = Output.GetData() + Start;
+        const UInt32    Size = Output.GetSize() - Start - Length;
+
+        Array<Byte, 5> Head;
+        Copy(Head.GetData(), Size, Set + Length);
+        Copy(Set + Size, Length, Set);
+        Copy(Set, Size, Head.GetData());
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -185,10 +204,12 @@ namespace ZyReplication
     {
         ZY_ASSERT((Ignored & ~mOthers).None(), "Only the components the owner ignores may be read past");
 
-        // Every entry is read within the set, so a malformed one cannot reach the messages after it.
-        Reader Set(Input.ReadBlock<UInt32, Byte>());
+        const UInt32 Head = Input.ReadUInt<UInt32>();
 
-        while (true)
+        // Every entry is read within the set, so a malformed one cannot reach the messages after it.
+        Reader Set = Input.Split(Head >> 1);
+
+        while ((Head & 1) != 0)
         {
             if (Set.GetAvailable() == 0)
             {
@@ -254,6 +275,19 @@ namespace ZyReplication
 
     Bool Manifest::Skip(Ref<Reader> Input) const
     {
-        return !Input.ReadBlock<UInt32, Byte>().IsEmpty();
+        if (Input.GetAvailable() == 0)
+        {
+            return false;
+        }
+
+        const UInt32 Size = Input.ReadUInt<UInt32>() >> 1;
+
+        // A length cut short ends on a byte that says another follows.
+        if (Size > Input.GetAvailable() || (Input.GetData()[Input.GetOffset() - 1] & 0x80) != 0)
+        {
+            return false;
+        }
+        Input.Skip(Size);
+        return true;
     }
 }

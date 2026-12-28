@@ -172,7 +172,7 @@ namespace ZyReplication
 
         /// \brief Gets the hash of the table, which both sides compare before anything else travels.
         ///
-        /// \return The hash of every entry's name, size and audience, in order.
+        /// \return The hash of the wire format and of every entry's name, size and audience, in order.
         UInt64 GetHash() const;
 
         /// \brief Writes a set behind its length, what the entity lacks first and what its owner ignores last.
@@ -200,11 +200,14 @@ namespace ZyReplication
 
     private:
 
-        /// The byte that closes the absent entries of a set, past every place in the table.
-        static constexpr UInt8 kDelimiter = 0xFF;
+        /// The version of the wire format, which goes up whenever sets or sections are written another way.
+        static constexpr UInt64 kFormat    = 2;
+
+        /// The byte that closes the absent entries of a set that has any, past every place in the table.
+        static constexpr UInt8  kDelimiter = 0xFF;
 
         /// The bit set on a present entry's place when what follows is its delta, past every place in the table.
-        static constexpr UInt8 kDelta     = 0x80;
+        static constexpr UInt8  kDelta     = 0x80;
 
         /// \brief Represents a reader of one pull list, kept inside a \ref Drain.
         template<typename List>
