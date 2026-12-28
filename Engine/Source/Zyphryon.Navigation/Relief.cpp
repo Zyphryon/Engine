@@ -186,26 +186,11 @@ namespace ZyNavigation
 
     Real32 Relief::GetHeight(Vector2 Spot, Real32 Climb, Ref<Real32> Underside) const
     {
-        Underside = kNone;
-
-        if (mCells.IsEmpty())
-        {
-            return kNone;
-        }
-
-        const Vector2 Cells = (Spot - mCorner) / mSpacing;
-        const SInt32  X     = static_cast<SInt32>(Floor(Cells.GetX()));
-        const SInt32  Z     = static_cast<SInt32>(Floor(Cells.GetY()));
-
-        if (X < 0 || Z < 0 || X >= mWidth || Z >= mDepth)
-        {
-            return kNone;
-        }
-
         // A cell that lays no floor may still hold a face, as under a wall or a roof too steep to stand on.
-        const Real32 Held = mCells[Z * mWidth + X].Floor;
+        const Cell   Own  = GetCell(Spot);
+        const Real32 Held = Own.Floor;
 
-        Underside = mCells[Z * mWidth + X].Underside;
+        Underside = Own.Underside;
 
         if (Held == kNone)
         {
@@ -213,12 +198,13 @@ namespace ZyNavigation
         }
 
         // A floor is held at the middle of its cell, so the position is eased between the middles about it.
-        const Real32 FromX = Cells.GetX() - 0.5f;
-        const Real32 FromZ = Cells.GetY() - 0.5f;
-        const SInt32 X0    = Clamp(static_cast<SInt32>(Floor(FromX)), 0, mWidth - 1);
-        const SInt32 Z0    = Clamp(static_cast<SInt32>(Floor(FromZ)), 0, mDepth - 1);
-        const SInt32 X1    = Min(X0 + 1, mWidth - 1);
-        const SInt32 Z1    = Min(Z0 + 1, mDepth - 1);
+        const Vector2 Cells = (Spot - mCorner) / mSpacing;
+        const Real32  FromX = Cells.GetX() - 0.5f;
+        const Real32  FromZ = Cells.GetY() - 0.5f;
+        const SInt32  X0    = Clamp(static_cast<SInt32>(Floor(FromX)), 0, mWidth - 1);
+        const SInt32  Z0    = Clamp(static_cast<SInt32>(Floor(FromZ)), 0, mDepth - 1);
+        const SInt32  X1    = Min(X0 + 1, mWidth - 1);
+        const SInt32  Z1    = Min(Z0 + 1, mDepth - 1);
 
         // Only a floor within a climb of the cell's own eases into it, so a wall beside a floor stays a wall.
         const auto Read = [&](SInt32 CellX, SInt32 CellZ)

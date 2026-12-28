@@ -31,7 +31,6 @@ namespace ZyNavigation
         mSpanZ   = mDepth - 2 * mBorder;
         mClimb   = Recipe.Climb;
         mStretch = static_cast<SInt32>(Recipe.Extent);
-        mLayered = Recipe.Headroom != 0 && IsStacked(Source, Recipe.Headroom);
 
         // Erosion keeps only cells within a climb of their four neighbours, so steps need checking only with no radius.
         mSteep   = (Recipe.Radius == 0);
@@ -47,12 +46,8 @@ namespace ZyNavigation
         mKeys.Clear();
 
         // Slabs that only block the cells they stand on are folded into the ground, which bakes as plain ground.
-        mAreas = Source.GetAreas().GetData();
-
-        if (Recipe.Headroom != 0 && !mLayered && Source.GetSlabs().GetSize() != 0)
-        {
-            Shut(Source);
-        }
+        mAreas   = Source.GetAreas().GetData();
+        mLayered = Recipe.Headroom != 0 && !Shut(Source, Recipe.Headroom);
 
         // Rises are compared squared, so the slope is capped where its square still fits.
         const Real32 Steep = Min(Recipe.Slope, kSteep);
@@ -971,43 +966,37 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Baker::IsStacked(ConstRef<Field> Source, SInt32 Height) const
+    Bool Baker::Shut(ConstRef<Field> Source, SInt32 Height)
     {
         const ConstSpan<Field::Slab> Slabs = Source.GetSlabs();
 
-        for (UInt32 Index = 0; Index < Slabs.GetSize(); ++Index)
+        if (Slabs.IsEmpty())
         {
-            ConstRef<Field::Slab> Each = Slabs[Index];
-
-            // A top to stand on, or ground with headroom under a slab, is a floor plain ground cannot hold.
-            if (Each.Area != Field::kBlocked || Each.Bottom - mFloors[Each.Cell] >= Height)
-            {
-                return true;
-            }
+            return true;
         }
-        return false;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Baker::Shut(ConstRef<Field> Source)
-    {
-        const ConstSpan<Field::Slab> Slabs = Source.GetSlabs();
 
         mShut.Clear();
         mShut.Append(Source.GetAreas());
 
-        // A slab wholly under the ground changes nothing, and any other blocks its cell.
-        for (UInt32 Index = 0; Index < Slabs.GetSize(); ++Index)
+        for (ConstRef<Field::Slab> Each : Slabs)
         {
-            if (ConstRef<Field::Slab> Each = Slabs[Index]; Each.Top > mFloors[Each.Cell])
+            const UInt16 Floor = mFloors[Each.Cell];
+
+            // A top to stand on, or ground with headroom under a slab, is a floor plain ground cannot hold.
+            if (Each.Area != Field::kBlocked || Each.Bottom - Floor >= Height)
+            {
+                return false;
+            }
+
+            // A slab wholly under the ground changes nothing, and any other blocks its cell.
+            if (Each.Top > Floor)
             {
                 mShut[Each.Cell] = Field::kBlocked;
             }
         }
 
         mAreas = mShut.GetData();
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

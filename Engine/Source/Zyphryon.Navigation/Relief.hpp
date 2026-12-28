@@ -109,6 +109,24 @@ namespace ZyNavigation
             return mCells[Z * mWidth + X];
         }
 
+        /// \brief Gets what the solid holds at a position.
+        ///
+        /// \param Spot The horizontal position, in the solid's own space.
+        /// \return The floor and the underside of the cell under it, both \ref kNone off the grid.
+        ZY_INLINE Cell GetCell(Vector2 Spot) const
+        {
+            if (mCells.IsEmpty())
+            {
+                return Cell();
+            }
+
+            const Vector2 Cells = (Spot - mCorner) / mSpacing;
+            const SInt32  X     = static_cast<SInt32>(Floor(Cells.GetX()));
+            const SInt32  Z     = static_cast<SInt32>(Floor(Cells.GetY()));
+
+            return (X >= 0 && Z >= 0 && X < mWidth && Z < mDepth) ? mCells[Z * mWidth + X] : Cell();
+        }
+
         /// \brief Gets what the solid holds over every cell, in row-major order.
         ///
         /// \return The floor and the underside of each cell.

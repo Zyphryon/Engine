@@ -35,31 +35,12 @@ namespace ZyNavigation
         }
 
         // The cells looked at are those the box of the relief covers once it is set down.
-        const Box   Bounds  = Solid.GetBounds();
-        const Array Corners =
-        {
-            Vector2(Bounds.GetMinimumX(), Bounds.GetMinimumZ()),
-            Vector2(Bounds.GetMaximumX(), Bounds.GetMinimumZ()),
-            Vector2(Bounds.GetMinimumX(), Bounds.GetMaximumZ()),
-            Vector2(Bounds.GetMaximumX(), Bounds.GetMaximumZ()),
-        };
-
-        Vector2 Low  = Origin + AxisX * Corners[0].GetX() + AxisZ * Corners[0].GetY();
-        Vector2 High = Low;
-
-        for (const Vector2 Corner : Corners)
-        {
-            const Vector2 Placed = Origin + AxisX * Corner.GetX() + AxisZ * Corner.GetY();
-
-            Low  = Vector2::Min(Low, Placed);
-            High = Vector2::Max(High, Placed);
-        }
-
+        const Box    Placed = Box::Transform(Solid.GetBounds(), Placement);
         const SInt32 Border = mBorder;
-        const SInt32 FromX  = Max(-Border, static_cast<SInt32>(Floor(Low.GetX())));
-        const SInt32 FromZ  = Max(-Border, static_cast<SInt32>(Floor(Low.GetY())));
-        const SInt32 IntoX  = Min(mWidth - Border, static_cast<SInt32>(Ceil(High.GetX())));
-        const SInt32 IntoZ  = Min(mDepth - Border, static_cast<SInt32>(Ceil(High.GetY())));
+        const SInt32 FromX  = Max(-Border, static_cast<SInt32>(Floor(Placed.GetMinimumX())));
+        const SInt32 FromZ  = Max(-Border, static_cast<SInt32>(Floor(Placed.GetMinimumZ())));
+        const SInt32 IntoX  = Min(mWidth - Border, static_cast<SInt32>(Ceil(Placed.GetMaximumX())));
+        const SInt32 IntoZ  = Min(mDepth - Border, static_cast<SInt32>(Ceil(Placed.GetMaximumZ())));
 
         // A cell wider than the relief's own is read at as many points as cells of the relief lie across it.
         const Real32 Fine  = Solid.GetSpacing() * Sqrt(Min(SizeX, SizeZ));
@@ -90,11 +71,8 @@ namespace ZyNavigation
                     for (UInt32 Column = 0; Column < Count; ++Column)
                     {
                         const Vector2 Local = Locate(X + (Column + 0.5f) / Count, Z + (Row + 0.5f) / Count);
-                        Real32        Found = Relief::kNone;
 
-                        Solid.GetHeight(Local, Climb, Found);
-
-                        if (Found != Relief::kNone)
+                        if (const Real32 Found = Solid.GetCell(Local).Underside; Found != Relief::kNone)
                         {
                             Under = Min(Under, Raise(Local, Found));
                         }

@@ -688,17 +688,12 @@ namespace ZyNavigation
             return Least;
         }
 
-        /// \brief Checks whether any slab adds a floor that plain ground cannot hold.
+        /// \brief Blocks every cell a slab rises over in a copy of the areas, so the field bakes as plain ground.
         ///
         /// \param Source The field to read.
         /// \param Height The headroom a body needs over a floor, in height steps.
-        /// \return `true` when some slab is walked on or under, `false` when every slab only blocks its cell.
-        Bool IsStacked(ConstRef<Field> Source, SInt32 Height) const;
-
-        /// \brief Copies the areas of the field, blocking every cell a slab rises over, to be baked as plain ground.
-        ///
-        /// \param Source The field to read.
-        void Shut(ConstRef<Field> Source);
+        /// \return `true` when every slab only blocks its cell, `false` when one lays a floor or leaves room under it.
+        Bool Shut(ConstRef<Field> Source, SInt32 Height);
 
         /// \brief Builds the floors of every cell, the ground and each slab top over it, and joins neighbouring ones.
         ///
