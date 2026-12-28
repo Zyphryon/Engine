@@ -45,7 +45,6 @@ inline namespace ZyBase
         /// \brief Constructs a freelist with all slots initially free.
         ZY_INLINE constexpr Freelist()
             : mHead { 0 },
-              mTop  { 0 },
               mSize { 0 }
         {
         }
@@ -55,7 +54,6 @@ inline namespace ZyBase
         {
             mMask.Reset();
             mHead = 0;
-            mTop  = 0;
             mSize = 0;
         }
 
@@ -72,7 +70,7 @@ inline namespace ZyBase
         /// \return The highest allocated slot, counted from one, or 0 if no slots are allocated.
         ZY_INLINE constexpr UInt GetTop() const
         {
-            return (mSize == 0 ? 0 : mTop + 1);
+            return (mSize == 0 ? 0 : mMask.FindLastSet() + 1);
         }
 
         /// \brief Gets the maximum number of slots that can be allocated.
@@ -116,7 +114,6 @@ inline namespace ZyBase
             mMask.Set(Found);
 
             mHead = static_cast<Slot>(Found);
-            mTop  = Max(mTop, static_cast<Slot>(Found));
             ++mSize;
             return Stamp(static_cast<Slot>(Found + 1));
         }
@@ -132,7 +129,6 @@ inline namespace ZyBase
 
             mMask.Set(Index - 1);
             mHead = Min(mHead, static_cast<Slot>(Index - 1));
-            mTop  = Max(mTop,  static_cast<Slot>(Index - 1));
             ++mSize;
             return Stamp(Index);
         }
@@ -149,7 +145,6 @@ inline namespace ZyBase
 
             mMask.Set(Index - 1);
             mHead = Min(mHead, static_cast<Slot>(Index - 1));
-            mTop  = Max(mTop,  static_cast<Slot>(Index - 1));
             ++mSize;
 
             if constexpr (EpochBits > 0)
@@ -177,12 +172,6 @@ inline namespace ZyBase
 
             mMask.Reset(Index - 1);
             mHead = static_cast<Slot>(Index - 1);
-
-            if (Index - 1 == mTop)
-            {
-                const UInt Last = mMask.FindLastSet(Index - 1);
-                mTop = (Last == Capacity) ? Slot(0) : static_cast<Slot>(Last);
-            }
             --mSize;
         }
 
@@ -281,20 +270,17 @@ inline namespace ZyBase
             }
             else
             {
-                for (UInt32 Index = 1; Index <= static_cast<UInt32>(GetTop()); ++Index)
+                ForEach([&](Slot Index)
                 {
-                    if (IsOccupied(static_cast<Slot>(Index)))
-                    {
-                        UInt32 Occupied = Index;
-                        Archive.Serialize(Occupied);
+                    UInt32 Occupied = Index;
+                    Archive.Serialize(Occupied);
 
-                        if constexpr (EpochBits > 0)
-                        {
-                            Epoch Age = mEpochs[Index - 1];
-                            Archive.Serialize(Age);
-                        }
+                    if constexpr (EpochBits > 0)
+                    {
+                        Epoch Age = mEpochs[Index - 1];
+                        Archive.Serialize(Age);
                     }
-                }
+                });
             }
         }
 
@@ -326,7 +312,6 @@ inline namespace ZyBase
 
         Bitset<Capacity>                             mMask;
         Slot                                         mHead;
-        Slot                                         mTop;
         Slot                                         mSize;
         Array<Epoch, (EpochBits > 0 ? Capacity : 1)> mEpochs;
     };

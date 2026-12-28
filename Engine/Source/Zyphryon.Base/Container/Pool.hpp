@@ -50,13 +50,10 @@ inline namespace ZyBase
         {
             if constexpr (!IsTriviallyDestructible<Type>)
             {
-                for (UInt Index = 1; Index <= mAllocator.GetTop(); ++Index)
+                mAllocator.ForEach([this](Slot Index)
                 {
-                    if (mAllocator.IsOccupied(static_cast<Slot>(Index)))
-                    {
-                        mStorage.Destruct(Index - 1);
-                    }
-                }
+                    mStorage.Destruct(Index - 1);
+                });
             }
             mAllocator.Clear();
         }
@@ -231,52 +228,46 @@ inline namespace ZyBase
 
         /// \brief Invokes a callback for each allocated object in the pool.
         ///
-        /// \param Callback The function to invoke for each allocated object.
+        /// \param Callback The function to invoke for each allocated object, which must not free or allocate any other.
         template<typename Callable>
         ZY_INLINE constexpr void ForEach(AnyRef<Callable> Callback)
         {
-            for (UInt Index = 1; Index <= mAllocator.GetTop(); ++Index)
+            mAllocator.ForEach([&](Slot Index)
             {
-                if (mAllocator.IsOccupied(static_cast<Slot>(Index)))
-                {
-                    Callback(mStorage[Index - 1]);
-                }
-            }
+                Callback(mStorage[Index - 1]);
+            });
         }
 
         /// \brief Invokes a callback for each allocated object in the pool.
         ///
-        /// \param Callback The function to invoke for each allocated object.
+        /// \param Callback The function to invoke for each allocated object, which must not free or allocate any other.
         template<typename Callable>
         ZY_INLINE constexpr void ForEach(AnyRef<Callable> Callback) const
         {
-            for (UInt Index = 1; Index <= mAllocator.GetTop(); ++Index)
+            mAllocator.ForEach([&](Slot Index)
             {
-                if (mAllocator.IsOccupied(static_cast<Slot>(Index)))
-                {
-                    Callback(mStorage[Index - 1]);
-                }
-            }
+                Callback(mStorage[Index - 1]);
+            });
         }
 
         /// \brief Frees every allocated object for which \p Predicate returns `true`.
         ///
-        /// \param Predicate The unary predicate used to identify the objects to free.
+        /// \param Predicate The predicate that picks the objects to free, which must not free or allocate any itself.
         /// \return The number of objects freed.
         template<typename Callable>
         ZY_INLINE constexpr UInt ForEachOrRemove(AnyRef<Callable> Predicate)
         {
             UInt Result = 0;
 
-            for (UInt Index = 1; Index <= mAllocator.GetTop(); ++Index)
+            mAllocator.ForEach([&](Slot Index)
             {
-                if (mAllocator.IsOccupied(static_cast<Slot>(Index)) && Predicate(mStorage[Index - 1]))
+                if (Predicate(mStorage[Index - 1]))
                 {
-                    Release(static_cast<Slot>(Index));
+                    Release(Index);
 
                     ++Result;
                 }
-            }
+            });
             return Result;
         }
 
@@ -310,17 +301,14 @@ inline namespace ZyBase
         {
             Archive.Serialize(mAllocator);
 
-            for (UInt Index = 1; Index <= mAllocator.GetTop(); ++Index)
+            mAllocator.ForEach([&](Slot Index)
             {
-                if (mAllocator.IsOccupied(static_cast<Slot>(Index)))
+                if constexpr (Serializer::IsReader)
                 {
-                    if constexpr (Serializer::IsReader)
-                    {
-                        mStorage.Construct(Index - 1);
-                    }
-                    Archive.Serialize(mStorage[Index - 1]);
+                    mStorage.Construct(Index - 1);
                 }
-            }
+                Archive.Serialize(mStorage[Index - 1]);
+            });
         }
 
     private:
