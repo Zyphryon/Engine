@@ -195,7 +195,7 @@ inline namespace ZyBase
             {
                 Type Element(Forward<Arguments>(Parameters)...);
 
-                Reallocate(mCapacity > 0 ? mCapacity * 2 : 16);
+                Grow(mSize + 1);
                 return Construct<Type>(mData + mSize++, Move(Element));
             }
             return Construct<Type>(mData + mSize++, Forward<Arguments>(Parameters)...);
@@ -210,10 +210,7 @@ inline namespace ZyBase
         {
             const UInt Size = Elements.GetSize();
 
-            if (const UInt Required = mSize + Size; Required > mCapacity)
-            {
-                Reallocate(mCapacity > 0 ? Max(mCapacity * 2, Required) : Max(16u, Required));
-            }
+            Grow(mSize + Size);
 
             if constexpr (IsTriviallyCopyable<Type>)
             {
@@ -239,33 +236,7 @@ inline namespace ZyBase
         {
             ZY_ASSERT(Index <= mSize, "Sequence insertion index is out of bounds");
 
-            if (mSize == mCapacity)
-            {
-                Reallocate(mCapacity > 0 ? mCapacity * 2 : 16);
-            }
-
-            const Ptr<Type> Data = GetData();
-
-            if constexpr (IsTriviallyCopyable<Type>)
-            {
-                Copy(Data + Index + 1, mSize - Index, Data + Index);
-            }
-            else
-            {
-                if (Index < mSize)
-                {
-                    Construct<Type>(Data + mSize, Move(Data[mSize - 1]));
-
-                    for (UInt Offset = mSize - 1; Offset > Index; --Offset)
-                    {
-                        Data[Offset] = Move(Data[Offset - 1]);
-                    }
-                    Destruct<Type>(Data[Index]);
-                }
-            }
-
-            ++mSize;
-            return Construct<Type>(Data + Index, Forward<Arguments>(Parameters)...);
+            return Construct<Type>(Open(Index, 1), Forward<Arguments>(Parameters)...);
         }
 
         /// \brief Inserts multiple elements at the specified index, shifting subsequent elements right.
@@ -278,50 +249,22 @@ inline namespace ZyBase
         {
             ZY_ASSERT(Index <= mSize, "Sequence insertion index is out of bounds");
 
-            const UInt Size     = Elements.GetSize();
-            const UInt Required = mSize + Size;
-
-            if (Required > mCapacity)
+            if (const UInt Size = Elements.GetSize(); Size > 0)
             {
-                Reallocate(mCapacity > 0 ? Max(mCapacity * 2, Required) : Max(16u, Required));
-            }
+                const Ptr<Type> Room = Open(Index, Size);
 
-            const Ptr<Type> Data = GetData();
-
-            if constexpr (IsTriviallyCopyable<Type>)
-            {
-                Copy(Data + Index + Size, mSize - Index, Data + Index);
-                Copy(Data + Index, Size, Elements.GetData());
-            }
-            else
-            {
-                for (UInt Offset = 0, Limit = mSize - Index; Offset < Limit; ++Offset)
+                if constexpr (IsTriviallyCopyable<Type>)
                 {
-                    const UInt Source      = mSize - 1 - Offset;
-                    const UInt Destination = mSize + Size - 1 - Offset;
-
-                    if (Destination >= mSize)
+                    Copy(Room, Size, Elements.GetData());
+                }
+                else
+                {
+                    for (UInt Offset = 0; Offset < Size; ++Offset)
                     {
-                        Construct<Type>(Data + Destination, Move(Data[Source]));
-                    }
-                    else
-                    {
-                        Data[Destination] = Move(Data[Source]);
+                        Construct<Type>(Room + Offset, Elements[Offset]);
                     }
                 }
-
-                for (UInt Offset = 0; Offset < Size && Index + Offset < mSize; ++Offset)
-                {
-                    Destruct<Type>(Data[Index + Offset]);
-                }
-
-                for (UInt Offset = 0; Offset < Size; ++Offset)
-                {
-                    Construct<Type>(Data + Index + Offset, Elements[Offset]);
-                }
             }
-
-            mSize += Size;
         }
 
         /// \brief Removes the element at the given index, shifting subsequent elements left.
@@ -329,23 +272,7 @@ inline namespace ZyBase
         /// \param Index The zero-based index of the element to remove.
         ZY_INLINE void Remove(UInt Index)
         {
-            ZY_ASSERT(Index < mSize, "Sequence index is out of bounds");
-
-            if constexpr (IsTriviallyCopyable<Type>)
-            {
-                const Ptr<Type> Data = GetData() + Index;
-                Copy(Data, mSize - Index - 1, Data + 1);
-            }
-            else
-            {
-                for (UInt Source = Index + 1; Source < mSize; ++Source)
-                {
-                    mData[Source - 1] = Move(mData[Source]);
-                }
-                Destruct<Type>(mData[mSize - 1]);
-            }
-
-            --mSize;
+            Remove(Index, 1);
         }
 
         /// \brief Removes a range of elements starting at the given index, shifting subsequent elements left.
@@ -660,10 +587,7 @@ inline namespace ZyBase
         /// \param Size The number of elements to construct.
         ZY_INLINE void Advance(UInt Size)
         {
-            if (const UInt Required = mSize + Size; Required > mCapacity)
-            {
-                Reallocate(mCapacity > 0 ? Max(mCapacity * 2, Required) : Max(16u, Required));
-            }
+            Grow(mSize + Size);
 
             const UInt Offset = mSize;
 
@@ -687,22 +611,20 @@ inline namespace ZyBase
         /// \param Size    The number of elements to fill.
         ZY_INLINE void Fill(ConstRef<Type> Element, UInt Size)
         {
-            const UInt Offset = mSize;
+            Grow(mSize + Size);
 
-            if constexpr (IsTriviallyConstructible<Type>)
+            if constexpr (IsTriviallyCopyable<Type>)
             {
-                if (const UInt Required = mSize + Size; Required > mCapacity)
-                {
-                    Reallocate(mCapacity > 0 ? Max(mCapacity * 2, Required) : Max(static_cast<UInt>(16), Required));
-                }
-                mSize += Size;
+                ::Fill(mData + mSize, Size, Element);
             }
             else
             {
-                Advance(Size);
+                for (UInt Index = 0; Index < Size; ++Index)
+                {
+                    Construct<Type>(mData + mSize + Index, Element);
+                }
             }
-
-            ::Fill(mData + Offset, Size, Element);
+            mSize += Size;
         }
 
         /// \brief Destroys every element, then constructs \p Size new ones, keeping the heap storage.
@@ -835,6 +757,41 @@ inline namespace ZyBase
 
             mData     = Data;
             mCapacity = Capacity;
+        }
+
+        /// \brief Grows the buffer when it cannot hold the given number of elements, at least doubling it.
+        ///
+        /// \param Required The number of elements the buffer has to hold.
+        ZY_INLINE void Grow(UInt Required)
+        {
+            if (Required > mCapacity)
+            {
+                Reallocate(mCapacity > 0 ? Max<UInt>(mCapacity * 2, Required) : Max<UInt>(16, Required));
+            }
+        }
+
+        /// \brief Opens uninitialized room in the middle of the sequence, counted as held already.
+        ///
+        /// \param Index The zero-based index the room starts at.
+        /// \param Size  The number of elements to make room for, above zero.
+        /// \return The first slot of the room.
+        ZY_INLINE Ptr<Type> Open(UInt Index, UInt Size)
+        {
+            Grow(mSize + Size);
+
+            if constexpr (IsTriviallyCopyable<Type>)
+            {
+                Copy(mData + Index + Size, mSize - Index, mData + Index);
+            }
+            else
+            {
+                for (UInt Source = mSize; Source > Index; --Source)
+                {
+                    Relocate<Type>(mData[Source - 1 + Size], Move(mData[Source - 1]));
+                }
+            }
+            mSize += Size;
+            return mData + Index;
         }
 
     private:
@@ -1027,13 +984,7 @@ inline namespace ZyBase
         {
             ZY_ASSERT(Index <= mSize && mSize < Count, "Insertion index is out of bounds or capacity is full");
 
-            if (Index < mSize)
-            {
-                mStorage.Spill(mSize - 1, mSize, 1);
-                mStorage.Slide(Index, Index + 1, mSize - 1 - Index);
-                mStorage.Destruct(Index);
-            }
-
+            mStorage.Shift(Index, Index + 1, mSize - Index);
             mStorage.Construct(Index, Forward<Arguments>(Parameters)...);
             ++mSize;
         }
@@ -1055,27 +1006,8 @@ inline namespace ZyBase
                 return;
             }
 
-            const UInt Length        = mSize - Index;
-            const UInt Reallocations = Min(Size, Length);
-            const UInt Slides        = Length - Reallocations;
-
-            if (Reallocations > 0)
-            {
-                mStorage.Spill(mSize - Reallocations, mSize - Reallocations + Size, Reallocations);
-            }
-
-            if (Slides > 0)
-            {
-                mStorage.Slide(Index, Index + Size, Slides);
-            }
-
-            mStorage.Destruct(Index, Reallocations);
-
-            for (UInt Offset = 0; Offset < Size; ++Offset)
-            {
-                mStorage.Construct(Index + Offset, Elements[Offset]);
-            }
-
+            mStorage.Shift(Index, Index + Size, mSize - Index);
+            mStorage.Copy(Index, Elements.GetData(), Size);
             mSize += Size;
         }
 

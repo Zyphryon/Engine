@@ -167,12 +167,12 @@ inline namespace ZyBase
             }
         }
 
-        /// \brief Move-assigns a range of elements back to front, so a shift to the right may overlap.
+        /// \brief Relocates a range of elements back to front, so a shift to the right may overlap.
         ///
         /// \param Offset The zero-based index of the first source element.
-        /// \param Target The zero-based index of the first destination element.
-        /// \param Size   The number of elements to move.
-        ZY_INLINE constexpr void Slide(UInt Offset, UInt Target, UInt Size)
+        /// \param Target The zero-based index of the first destination slot, past \p Offset.
+        /// \param Size   The number of elements to relocate.
+        ZY_INLINE constexpr void Shift(UInt Offset, UInt Target, UInt Size)
         {
             if constexpr (IsTriviallyCopyable<Type>)
             {
@@ -192,37 +192,7 @@ inline namespace ZyBase
             {
                 for (UInt Index = Size; Index > 0; --Index)
                 {
-                    mBlock.mData[Target + Index - 1] = ::Move(mBlock.mData[Offset + Index - 1]);
-                }
-            }
-        }
-
-        /// \brief Move-constructs a range of elements into uninitialized slots, leaving the sources alive.
-        ///
-        /// \param Offset The zero-based index of the first source element.
-        /// \param Target The zero-based index of the first uninitialized destination slot.
-        /// \param Size   The number of elements to move.
-        ZY_INLINE constexpr void Spill(UInt Offset, UInt Target, UInt Size)
-        {
-            if constexpr (IsTriviallyCopyable<Type>)
-            {
-                if consteval
-                {
-                    for (UInt Index = 0; Index < Size; ++Index)
-                    {
-                        mBlock.mData[Target + Index] = mBlock.mData[Offset + Index];
-                    }
-                }
-                else
-                {
-                    ::Copy(GetAddress(Target), Size, GetAddress(Offset));
-                }
-            }
-            else
-            {
-                for (UInt Index = 0; Index < Size; ++Index)
-                {
-                    ::Construct<Type>(GetAddress(Target + Index), ::Move(mBlock.mData[Offset + Index]));
+                    ::Relocate<Type>(mBlock.mData[Target + Index - 1], ::Move(mBlock.mData[Offset + Index - 1]));
                 }
             }
         }
