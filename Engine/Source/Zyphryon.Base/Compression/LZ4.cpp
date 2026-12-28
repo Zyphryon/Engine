@@ -293,19 +293,11 @@ inline namespace ZyBase
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static UInt32 LZ4HighHash(ConstPtr<Byte> Pointer)
-    {
-        return (LZ4Read32(Pointer) * 2654435761u) >> (32 - kLZ4HighHashLog);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     static void LZ4HighUpdate(Ref<LZ4HighFinder> Finder, UInt32 Position)
     {
         while (Finder.Cursor < Position)
         {
-            const UInt32 Hash = LZ4HighHash(Finder.Origin + Finder.Cursor);
+            const UInt32 Hash = LZ4Hash(Finder.Origin + Finder.Cursor, 32 - kLZ4HighHashLog);
 
             Finder.Chain[Finder.Cursor & kLZ4HighChainMask] = Finder.Table[Hash];
             Finder.Table[Hash]                              = Finder.Cursor + 1;
@@ -322,9 +314,9 @@ inline namespace ZyBase
         LZ4HighUpdate(Finder, Position);
 
         const ConstPtr<Byte> Input     = Finder.Origin + Position;
-        UInt32               Best      = 0;
+        UInt32               Best      = kLZ4MinMatch - 1;
         UInt32               Attempts  = Finder.Attempts;
-        UInt32               Candidate = Finder.Table[LZ4HighHash(Input)];
+        UInt32               Candidate = Finder.Table[LZ4Hash(Input, 32 - kLZ4HighHashLog)];
 
         while (Candidate != 0 && Attempts-- > 0)
         {
@@ -337,11 +329,12 @@ inline namespace ZyBase
             }
 
             const ConstPtr<Byte> Reference = Finder.Origin + Match;
+            const UInt32         Tail      = Best + 1 - kLZ4MinMatch;
 
-            if (LZ4Read32(Reference) == LZ4Read32(Input))
+            // A longer match agrees on the four bytes that end just past the best one.
+            if (LZ4Read32(Reference + Tail) == LZ4Read32(Input + Tail))
             {
-                const ConstPtr<Byte> Finish = LZ4Extend(Input + kLZ4MinMatch, Reference + kLZ4MinMatch, MatchLimit);
-                const UInt32         Length = static_cast<UInt32>(Finish - Input);
+                const UInt32 Length = static_cast<UInt32>(LZ4Extend(Input, Reference, MatchLimit) - Input);
 
                 if (Length > Best)
                 {
@@ -474,7 +467,7 @@ inline namespace ZyBase
                 UInt32 Match = 0;
                 UInt32 Found = LZ4HighFind(Finder, Position, MatchLimit, Match);
 
-                if (Found == 0)
+                if (Found < kLZ4MinMatch)
                 {
                     ++Position;
                     continue;
