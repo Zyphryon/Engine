@@ -11,6 +11,7 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "LZ4.hpp"
+#include "Zyphryon.Base/Container/Array.hpp"
 #include "Zyphryon.Base/Scalar.hpp"
 #include "Zyphryon.Base/Utility.hpp"
 
@@ -23,7 +24,7 @@ inline namespace ZyBase
     namespace
     {
         /// The stride used by the wild-copy fast paths, in bytes.
-        constexpr UInt32 kLZ4WildStride      = 16;
+        constexpr UInt32 kLZ4WildStride      = 32;
 
         /// The smallest match the format can encode, below which runs stay as literals.
         constexpr UInt32 kLZ4MinMatch        = 4;
@@ -88,11 +89,69 @@ inline namespace ZyBase
 
         do
         {
-            Blit(Cursor, kLZ4WildStride, Source);
+            // Two blocks a turn cover nearly every run and match, which leaves the loop nothing to guess.
+            Blit(Cursor,      16, Source);
+            Blit(Cursor + 16, 16, Source + 16);
             Cursor += kLZ4WildStride;
             Source += kLZ4WildStride;
         }
         while (Cursor < Finish);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    ZY_INLINE static UInt64 LZ4Read64(ConstPtr<Byte> Pointer)
+    {
+        UInt64 Value;
+        Blit(AddressOf(Value), sizeof(Value), Pointer);
+        return Value;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    ZY_INLINE static void LZ4CopyPattern(Ptr<Byte> Destination, ConstPtr<Byte> Match, UInt32 Length, UInt32 Offset)
+    {
+        Ptr<Byte>       Cursor = Destination;
+        const Ptr<Byte> Finish = Destination + Length;
+
+        if (Offset >= sizeof(UInt64))
+        {
+            // The two words covering the pattern are held, so no turn waits on the bytes the last one wrote.
+            const UInt64 Head = LZ4Read64(Match);
+            const UInt64 Tail = LZ4Read64(Match + Offset - sizeof(UInt64));
+
+            do
+            {
+                Blit(Cursor, sizeof(Head), AddressOf(Head));
+                Blit(Cursor + Offset - sizeof(Tail), sizeof(Tail), AddressOf(Tail));
+                Cursor += Offset;
+            }
+            while (Cursor < Finish);
+        }
+        else
+        {
+            // The pattern is doubled until it fills a word, which then advances by a whole number of patterns.
+            UInt64 Word = LZ4Read64(Match) & ((UInt64(1) << (Offset * 8)) - 1);
+
+            for (UInt32 Bits = Offset * 8; Bits < 64; Bits *= 2)
+            {
+                Word |= Word << Bits;
+            }
+
+            // The largest multiple of each offset that a word holds.
+            static constexpr Array kStrides = Array(0u, 8u, 8u, 6u, 8u, 5u, 6u, 7u);
+
+            const UInt32 Stride = kStrides[Offset];
+
+            do
+            {
+                Blit(Cursor, sizeof(Word), AddressOf(Word));
+                Cursor += Stride;
+            }
+            while (Cursor < Finish);
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -126,16 +185,6 @@ inline namespace ZyBase
     ZY_INLINE static UInt32 LZ4Read32(ConstPtr<Byte> Pointer)
     {
         UInt32 Value;
-        Blit(AddressOf(Value), sizeof(Value), Pointer);
-        return Value;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    ZY_INLINE static UInt64 LZ4Read64(ConstPtr<Byte> Pointer)
-    {
-        UInt64 Value;
         Blit(AddressOf(Value), sizeof(Value), Pointer);
         return Value;
     }
@@ -190,7 +239,11 @@ inline namespace ZyBase
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    ZY_INLINE static Ptr<Byte> LZ4WriteLiterals(Ref<Ptr<Byte>> Output, ConstPtr<Byte> Anchor, UInt32 Literals)
+    ZY_INLINE static Ptr<Byte> LZ4WriteLiterals(
+        Ref<Ptr<Byte>> Output,
+        ConstPtr<Byte> Anchor,
+        UInt32         Literals,
+        ConstPtr<Byte> WildEnd)
     {
         const Ptr<Byte> Token = Output++;
 
@@ -204,7 +257,15 @@ inline namespace ZyBase
             (* Token) = static_cast<Byte>(Literals << 4);
         }
 
-        Blit(Output, Literals, Anchor);
+        // The bound leaves the output room past every run but the last, so only the end of the input can be too near.
+        if (Anchor + Literals < WildEnd)
+        {
+            LZ4CopyWild(Output, Anchor, Literals);
+        }
+        else
+        {
+            Blit(Output, Literals, Anchor);
+        }
         Output += Literals;
 
         return Token;
@@ -325,6 +386,7 @@ inline namespace ZyBase
 
             const ConstPtr<Byte> MatchFindLimit = InputEnd - kLZ4MatchFindMargin;
             const ConstPtr<Byte> MatchLimit     = InputEnd - kLZ4LastLiterals;
+            const ConstPtr<Byte> WildEnd        = Length >= kLZ4WildStride ? InputEnd - kLZ4WildStride : Origin;
 
             ConstPtr<Byte> Input  = Origin + 1;
             UInt32         Search = 1 << kLZ4SkipTrigger;
@@ -350,7 +412,7 @@ inline namespace ZyBase
                     --Match;
                 }
 
-                const Ptr<Byte> Token = LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(Input - Anchor));
+                const Ptr<Byte> Token = LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(Input - Anchor), WildEnd);
 
                 // Count the match length past the guaranteed minimum, then fold it into the token.
                 const ConstPtr<Byte> Cursor = LZ4Extend(Input + kLZ4MinMatch, Match + kLZ4MinMatch, MatchLimit);
@@ -368,7 +430,7 @@ inline namespace ZyBase
         }
 
         // Emit the trailing literal run, where the decoder stops without reading a match.
-        LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor));
+        LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor), Origin);
 
         return static_cast<UInt32>(Output - Destination);
     }
@@ -392,6 +454,7 @@ inline namespace ZyBase
         {
             const ConstPtr<Byte> MatchFindLimit = InputEnd - kLZ4MatchFindMargin;
             const ConstPtr<Byte> MatchLimit     = InputEnd - kLZ4LastLiterals;
+            const ConstPtr<Byte> WildEnd        = Length >= kLZ4WildStride ? InputEnd - kLZ4WildStride : Origin;
 
             // Table and chain together run to 384 KiB, far past what belongs on a stack.
             const Ptr<UInt32> Scratch = Allocate<UInt32>(kLZ4HighHashSize + kLZ4HighChainSize);
@@ -444,7 +507,8 @@ inline namespace ZyBase
                 const Ptr<Byte> Token = LZ4WriteLiterals(
                     Output,
                     Anchor,
-                    static_cast<UInt32>((Origin + Position) - Anchor));
+                    static_cast<UInt32>((Origin + Position) - Anchor),
+                    WildEnd);
 
                 LZ4WriteMatch(Output, Token, Position - Match, Found - kLZ4MinMatch);
 
@@ -456,7 +520,7 @@ inline namespace ZyBase
         }
 
         // Emit the trailing literal run, where the decoder stops without reading a match.
-        LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor));
+        LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor), Origin);
 
         return static_cast<UInt32>(Output - Destination);
     }
@@ -501,7 +565,7 @@ inline namespace ZyBase
                 return 0;
             }
 
-            if (Literals && Input + Literals <= InputWildEnd && Output + Literals <= OutputWildEnd)
+            if (Input + Literals < InputWildEnd && Output + Literals < OutputWildEnd)
             {
                 LZ4CopyWild(Output, Input, Literals);
             }
@@ -555,13 +619,20 @@ inline namespace ZyBase
 
             const ConstPtr<Byte> Match = Output - Offset;
 
-            if (Offset < Length)
+            if (Output + Length < OutputWildEnd)
+            {
+                if (Offset >= 16)
+                {
+                    LZ4CopyWild(Output, Match, Length);
+                }
+                else
+                {
+                    LZ4CopyPattern(Output, Match, Length, Offset);
+                }
+            }
+            else if (Offset < Length)
             {
                 LZ4CopyOverlap(Output, Match, Length, Offset);
-            }
-            else if (Offset >= kLZ4WildStride && Output + Length <= OutputWildEnd)
-            {
-                LZ4CopyWild(Output, Match, Length);
             }
             else
             {

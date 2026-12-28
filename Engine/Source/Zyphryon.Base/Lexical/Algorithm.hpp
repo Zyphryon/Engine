@@ -429,8 +429,18 @@ inline namespace ZyBase
     constexpr SInt32 StrCompare(Text Left, Text Right)
     {
         const UInt Length = Min(Left.GetSize(), Right.GetSize());
+        UInt       Index  = 0;
 
-        for (UInt Index = 0; Index < Length; ++Index)
+        // The front two names share is run through eight characters at a time.
+        for (; Index + sizeof(UInt64) <= Length; Index += sizeof(UInt64))
+        {
+            if (Detail::Read<UInt64>(Left.GetData() + Index) != Detail::Read<UInt64>(Right.GetData() + Index))
+            {
+                break;
+            }
+        }
+
+        for (; Index < Length; ++Index)
         {
             if (Left[Index] != Right[Index])
             {
@@ -496,6 +506,14 @@ inline namespace ZyBase
 
         for (UInt Index = 0; Index < Left.GetSize(); ++Index)
         {
+            for (; Index + sizeof(UInt64) < Left.GetSize(); Index += sizeof(UInt64))
+            {
+                if (Detail::Read<UInt64>(Left.GetData() + Index) != Detail::Read<UInt64>(Right.GetData() + Index))
+                {
+                    break;
+                }
+            }
+
             if (StrLowercase(Left[Index]) != StrLowercase(Right[Index]))
             {
                 return false;

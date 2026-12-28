@@ -22,10 +22,19 @@ namespace ZyLog   // TODO: Proper implementation
 {
     namespace Detail
     {
+        /// \brief Gets the buffer messages are formatted into, one per thread whatever the arguments are.
+        ///
+        /// \return The buffer of the calling thread.
+        inline Ref<String<4096>> GetBuffer()
+        {
+            thread_local String<4096> Buffer;
+            return Buffer;
+        }
+
         template<typename ...Arguments>
         ZY_INLINE Text Print(Text Format, AnyRef<Arguments>... Parameters)
         {
-            thread_local String<4096> Buffer;
+            Ref<String<4096>> Buffer = GetBuffer();
 
             Buffer.Format(Format, Parameters...);
             return Buffer;

@@ -119,20 +119,7 @@ inline namespace ZyBase
         {
             if (const UInt Required = mSize + Length; Required > mCapacity)
             {
-                const UInt Capacity = mCapacity > 0
-                    ? Max(mCapacity * 2, Required)
-                    : Max(static_cast<UInt>(16), Required);
-
-                const Ptr<Byte> Data = static_cast<Ptr<Byte>>(::operator new[](sizeof(Byte) * Capacity));
-                Copy(Data, mSize, mData);
-
-                if (mData)
-                {
-                    ::operator delete[](mData);
-                }
-
-                mData     = Data;
-                mCapacity = Capacity;
+                Grow(Required);
             }
         }
 
@@ -179,12 +166,19 @@ inline namespace ZyBase
         template<typename Type = UInt>
         ZY_INLINE void WriteUInt(Type Value)
         {
-            while (Value > 0x7F)
+            // Room is ensured once for the longest encoding, so the octets need no check of their own.
+            Ensure((sizeof(Type) * 8u + 6u) / 7u);
+
+            const Ptr<Byte> Data   = mData;
+            UInt            Offset = mSize;
+
+            for (; Value > 0x7F; Value >>= 7u)
             {
-                Write<UInt8>(static_cast<UInt8>(Value & 0x7Fu) | 0x80u);
-                Value >>= 7u;
+                Data[Offset++] = static_cast<Byte>(Value | 0x80u);
             }
-            Write<UInt8>(static_cast<UInt8>(Value) & 0x7Fu);
+            Data[Offset++] = static_cast<Byte>(Value);
+
+            mSize = Offset;
         }
 
         /// \brief Writes a signed integer using variable-length zigzag encoding.
@@ -275,6 +269,26 @@ inline namespace ZyBase
                 mCapacity = Exchange(Other.mCapacity, 0u);
             }
             return (* this);
+        }
+
+    private:
+
+        /// \brief Reallocates the buffer to hold at least \p Required bytes, moving the ones written so far.
+        ///
+        /// \param Required The number of bytes the buffer must accommodate, raised to twice its capacity when lower.
+        void Grow(UInt Required)
+        {
+            const UInt      Capacity = Max(static_cast<UInt>(16), mCapacity * 2, Required);
+            const Ptr<Byte> Data     = static_cast<Ptr<Byte>>(::operator new[](sizeof(Byte) * Capacity));
+            Copy(Data, mSize, mData);
+
+            if (mData)
+            {
+                ::operator delete[](mData);
+            }
+
+            mData     = Data;
+            mCapacity = Capacity;
         }
 
     private:

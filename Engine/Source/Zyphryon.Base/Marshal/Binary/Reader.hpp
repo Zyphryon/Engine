@@ -157,16 +157,19 @@ inline namespace ZyBase
         {
             Type Result = 0u;
 
-            for (UInt Position = 0, Limit = (sizeof(Type) * 8u + 6u) / 7u; Position < Limit; ++Position)
-            {
-                const UInt8 Octet = Read<UInt8>();
-                Result           |= static_cast<Type>(Octet & 0x7Fu) << (7u * Position);
+            UInt32 Offset = mOffset;
 
-                if ((Octet & 0x80u) == 0)
+            for (UInt Shift = 0; Shift < sizeof(Type) * 8u && Offset < mSize; Shift += 7u)
+            {
+                const UInt8 Octet = static_cast<UInt8>(mData[Offset++]);
+                Result           |= static_cast<Type>(Octet & 0x7Fu) << Shift;
+
+                if (Octet < 0x80u)
                 {
                     break;
                 }
             }
+            mOffset = Offset;
             return Result;
         }
 

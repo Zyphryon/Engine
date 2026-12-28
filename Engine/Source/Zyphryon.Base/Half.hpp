@@ -139,21 +139,13 @@ inline namespace ZyBase
         /// \return The exact single-precision equivalent.
         ZY_INLINE static constexpr Real32 Decode(UInt16 Bits)
         {
-            const UInt32 Sign     = (Bits & 0x8000u) << 16;
-            const UInt32 Exponent = (Bits >> 10) & 0x001Fu;
-            const UInt32 Mantissa = Bits & 0x03FFu;
+            const UInt32 Sign      = (Bits & 0x8000u) << 16;
+            const UInt32 Magnitude = Bits & 0x7FFFu;
 
-            if (Exponent == 0)
-            {
-                const Real32 Value = static_cast<Real32>(Mantissa) * 0x1p-24f;
-                return (Bits & 0x8000u) ? -Value : Value;
-            }
+            const UInt32 Scaled = CastBit<UInt32>(CastBit<Real32>(Magnitude << 13) * 0x1p112f);
+            const UInt32 Beyond = (Magnitude >= 0x7C00u ? 0x7F800000u : 0u);
 
-            if (Exponent == 31)
-            {
-                return CastBit<Real32>(Sign | 0x7F800000u | (Mantissa << 13));
-            }
-            return CastBit<Real32>(Sign | ((Exponent + 112u) << 23) | (Mantissa << 13));
+            return CastBit<Real32>(Sign | Scaled | Beyond);
         }
 
     private:

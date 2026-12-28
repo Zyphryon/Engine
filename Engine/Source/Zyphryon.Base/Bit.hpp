@@ -16,6 +16,10 @@
 #include "Primitive.hpp"
 #include <bit>
 
+#if   defined(ZY_COMPILER_MSVC)
+#include <intrin.h>
+#endif
+
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -85,7 +89,17 @@ inline namespace ZyBase
     template<typename Type>
     constexpr Type CountBits(Type Word)
     {
-        return static_cast<Type>(std::popcount(static_cast<Unsigned<Type>>(Word)));
+        const Unsigned<Type> Bits = static_cast<Unsigned<Type>>(Word);
+
+        if consteval
+        {
+            return static_cast<Type>(std::popcount(Bits));
+        }
+#if   defined(ZY_COMPILER_MSVC)
+        return static_cast<Type>(__popcnt64(Bits));
+#else
+        return static_cast<Type>(__builtin_popcountll(Bits));
+#endif
     }
 
     /// \brief Returns the number of trailing zero bits in a non-zero \p Word.
@@ -97,7 +111,19 @@ inline namespace ZyBase
     {
         ZY_ASSERT(Word != 0, "CountTrailingZeros requires a non-zero value");
 
-        return static_cast<Type>(std::countr_zero(static_cast<Unsigned<Type>>(Word)));
+        const Unsigned<Type> Bits = static_cast<Unsigned<Type>>(Word);
+
+        if consteval
+        {
+            return static_cast<Type>(std::countr_zero(Bits));
+        }
+#if   defined(ZY_COMPILER_MSVC) && defined(ZY_ARCH_X86_64)
+        return static_cast<Type>(_tzcnt_u64(Bits));
+#elif defined(ZY_COMPILER_MSVC) && defined(ZY_ARCH_ARM64)
+        return static_cast<Type>(_CountTrailingZeros64(Bits));
+#else
+        return static_cast<Type>(__builtin_ctzll(Bits));
+#endif
     }
 
     /// \brief Returns the number of leading zero bits in a non-zero \p Word.
@@ -109,7 +135,19 @@ inline namespace ZyBase
     {
         ZY_ASSERT(Word != 0, "CountLeadingZeros requires a non-zero value");
 
-        return static_cast<Type>(std::countl_zero(static_cast<Unsigned<Type>>(Word)));
+        const Unsigned<Type> Bits = static_cast<Unsigned<Type>>(Word);
+
+        if consteval
+        {
+            return static_cast<Type>(std::countl_zero(Bits));
+        }
+#if   defined(ZY_COMPILER_MSVC)
+        unsigned long Highest;
+        _BitScanReverse64(&Highest, Bits);
+        return static_cast<Type>(sizeof(Type) * 8u - 1u - Highest);
+#else
+        return static_cast<Type>(__builtin_clzll(Bits) - (64u - sizeof(Type) * 8u));
+#endif
     }
 
     /// \brief Returns the smallest power of two greater than or equal to \p Value.

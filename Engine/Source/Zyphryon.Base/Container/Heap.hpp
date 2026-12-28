@@ -124,34 +124,26 @@ inline namespace ZyBase
 
             if (!mData.IsEmpty())
             {
-                UInt Hole = 0;
+                const Ptr<Type> Data  = mData.GetData();
+                const UInt      Limit = mData.GetSize();
+                UInt            Hole  = 0;
 
-                for (const UInt Limit = mData.GetSize(); ; )
+                for (UInt Child = 1; Child < Limit; Child = Hole * 2 + 1)
                 {
-                    const UInt Left  = Hole * 2 + 1;
-                    const UInt Right = Left + 1;
-
-                    UInt Target = Hole;
-
-                    if (Left < Limit && mData[Left] < Held)
+                    if (Child + 1 < Limit)
                     {
-                        Target = Left;
+                        Child += static_cast<UInt>(Data[Child + 1] < Data[Child]);
                     }
 
-                    if (Right < Limit && mData[Right] < (Target == Hole ? Held : mData[Left]))
-                    {
-                        Target = Right;
-                    }
-
-                    if (Target == Hole)
+                    if (!(Data[Child] < Held))
                     {
                         break;
                     }
 
-                    mData[Hole] = Move(mData[Target]);
-                    Hole        = Target;
+                    Data[Hole] = Move(Data[Child]);
+                    Hole       = Child;
                 }
-                mData[Hole] = Move(Held);
+                Data[Hole] = Move(Held);
             }
             return Smallest;
         }
