@@ -840,11 +840,22 @@ inline namespace ZyBase
 
         if (StrConsume(Content, Cursor, '.'))
         {
-            const UInt   Point   = Cursor;
-            const UInt64 IntFrac = StrExtractNumber<10, UInt64>(Content, Cursor);
+            const UInt Point   = Cursor;
+            UInt64     IntFrac = 0;
+            SInt32     Places  = 0;
+
+            for (; Cursor < Content.GetSize() && StrIsDigit(Content[Cursor]); ++Cursor)
+            {
+                // A digit the integer has no room for is read over, since it weighs less than a real can tell.
+                if (IntFrac <= (kMaximum<UInt64> - 9) / 10)
+                {
+                    IntFrac = IntFrac * 10 + static_cast<UInt64>(Content[Cursor] - '0');
+                    ++Places;
+                }
+            }
 
             Digits  = Digits || Cursor > Point;
-            Result += static_cast<Type>(IntFrac) / Pow10<Type>(static_cast<SInt32>(Cursor - Point));
+            Result += static_cast<Type>(IntFrac) / Pow10<Type>(Places);
         }
 
         if (Digits)
