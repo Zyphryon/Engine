@@ -80,6 +80,8 @@ float ZyHorizonOcclusion(
     vec3  Glow    = vec3(0.0);
     float Closed  = 0.0;
 
+    float Upright = dot(Normal, Viewer);
+
     for (int Slice = 0; Slice < ZY_OCCLUSION_SLICES; ++Slice)
     {
         float Turn   = (float(Slice) + Noise.x) * (ZY_PI / float(ZY_OCCLUSION_SLICES));
@@ -87,13 +89,11 @@ float ZyHorizonOcclusion(
         vec3  Ground = Across * Way.x + Down * Way.y;
         vec2  Reach  = Way * (Radius / max(length(Ground), 1e-6));
 
-        vec3  Side      = normalize(Ground - Viewer * dot(Ground, Viewer));
-        vec3  Axis      = normalize(cross(Side, Viewer));
-        vec3  Projected = Normal - Axis * dot(Normal, Axis);
-        float Length    = length(Projected);
-        float Facing    = ZySaturate(dot(Projected, Viewer) / max(Length, 1e-6));
-        float Lean      = sign(dot(Side, Projected)) * acos(Facing);
-        vec2  Limit     = vec2(cos(Lean + ZY_HALF_PI), cos(Lean - ZY_HALF_PI));
+        vec3  Side  = normalize(Ground - Viewer * dot(Ground, Viewer));
+        float Sway  = dot(Normal, Side);
+        vec2  Lean  = vec2(sign(Sway) * length(vec2(Sway, min(Upright, 0.0))), max(Upright, 0.0));
+        float Tilt  = Lean.x / max(length(Lean), 1e-6);
+        vec2  Limit = vec2(-Tilt, Tilt);
 
         vec2 Highest = Limit;
 
@@ -123,19 +123,14 @@ float ZyHorizonOcclusion(
             Highest = max(Highest, Lifted);
         }
 
-        float Horizon0 = Lean + max(-acos(clamp(Highest.y, -1.0, 1.0)) - Lean, -ZY_HALF_PI);
-        float Horizon1 = Lean + min( acos(clamp(Highest.x, -1.0, 1.0)) - Lean,  ZY_HALF_PI);
-        float Arc0     = (Facing + 2.0 * Horizon0 * sin(Lean) - cos(2.0 * Horizon0 - Lean)) * 0.25;
-        float Arc1     = (Facing + 2.0 * Horizon1 * sin(Lean) - cos(2.0 * Horizon1 - Lean)) * 0.25;
+        vec2 Cosine = clamp(Highest, -1.0, 1.0);
+        vec2 Sine   = sqrt(1.0 - Cosine * Cosine) * vec2(1.0, -1.0);
+        vec2 Angle  = acos(Cosine) * vec2(1.0, -1.0);
+        vec2 Cubic  = vec2(dot(Cosine * Cosine, Cosine), dot(Sine * Sine, Sine));
 
-        float Across0 = 6.0 * sin(Horizon0 - Lean) - sin(3.0 * Horizon0 - Lean);
-        float Across1 = 6.0 * sin(Horizon1 - Lean) - sin(3.0 * Horizon1 - Lean);
-        float Sideway = Across0 + Across1 + 16.0 * sin(Lean) - 3.0 * (sin(Horizon0 + Lean) + sin(Horizon1 + Lean));
-        float Upward  = 8.0 * cos(Lean) - cos(3.0 * Horizon0 - Lean) - cos(3.0 * Horizon1 - Lean)
-                            - 3.0 * (cos(Horizon0 + Lean) + cos(Horizon1 + Lean));
-
-        Visible += Length * (Arc0 + Arc1);
-        Open    += Length * (Side * Sideway + Viewer * Upward) / 12.0;
+        Visible += 0.5 * (Lean.y * dot(Sine, Sine) + Lean.x * (Angle.x + Angle.y - dot(Sine, Cosine)));
+        Open    += Side   * (Lean.y * Cubic.y + Lean.x * (4.0 - 3.0 * (Cosine.x + Cosine.y) + Cubic.x))
+                 + Viewer * (Lean.x * Cubic.y + Lean.y * (2.0 - Cubic.x));
     }
 
     float Seen = ZySaturate(Visible / float(ZY_OCCLUSION_SLICES));

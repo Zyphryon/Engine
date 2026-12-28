@@ -65,43 +65,23 @@ fs_Output main(fs_Input Input)
 
     const float2 Texel = 1.0 / Size;
 
-#if ZY_TIER >= 3
-    const float2 Corner = floor(Input.Position.xy);
-    const float4 Lower  = t_Reach.GatherRed(s_Reach, Corner / Size);
-    const float4 Right  = t_Reach.GatherRed(s_Reach, (Corner + float2(2.0, 0.0)) / Size);
-    const float4 Upper  = t_Reach.GatherRed(s_Reach, (Corner + float2(0.0, 2.0)) / Size);
-    const float4 Both   = t_Reach.GatherRed(s_Reach, (Corner + 2.0) / Size);
-
-    const float Reaches[16] =
-    {
-        Lower.w, Lower.z, Right.w, Right.z,
-        Lower.x, Lower.y, Right.x, Right.y,
-        Upper.w, Upper.z, Both.w,  Both.z,
-        Upper.x, Upper.y, Both.x,  Both.y
-    };
-    const float Along = Lower.y;
-#else
     const float Along = t_Reach.SampleLevel(s_Reach, Input.Texture, 0).r;
-#endif
 
     float4 Total  = 0.0;
     float4 Glow   = 0.0;
     float  Weight = 0.0;
 
     [unroll]
-    for (int Y = 0; Y < 4; ++Y)
+    for (int Y = -1; Y <= 1; ++Y)
     {
         [unroll]
-        for (int X = 0; X < 4; ++X)
+        for (int X = -1; X <= 1; ++X)
         {
-            const float2 Uv = Input.Texture + (float2(X, Y) - 1.5) * Texel;
-
-#if ZY_TIER >= 3
-            const float Reach = Reaches[Y * 4 + X];
-#else
-            const float Reach = t_Reach.SampleLevel(s_Reach, Uv, 0).r;
-#endif
-            const float Near  = saturate(1.0 - abs(Reach - Along) / u_Settle.y);
+            const float2 Way   = float2(X, Y);
+            const float2 Uv    = Input.Texture + Way * Texel * (4.0 / 3.0);
+            const float2 Share = 2.0 + abs(Way);
+            const float  Reach = t_Reach.SampleLevel(s_Reach, Input.Texture + Way * Texel, 0).r;
+            const float  Near  = saturate(1.0 - abs(Reach - Along) / u_Settle.y) * Share.x * Share.y;
 
             Total  += t_Occlusion.SampleLevel(s_Occlusion, Uv, 0) * Near;
             Glow   += t_Bounce.SampleLevel(s_Bounce, Uv, 0) * Near;
