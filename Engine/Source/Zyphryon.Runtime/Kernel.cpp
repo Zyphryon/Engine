@@ -155,10 +155,14 @@ namespace ZyRuntime
             Platform = Register<ZyPlatform::Service>();
 
             ConstRef<Startup::Window> Window = mStartup.GetWindow();
-            const Bool                Opened = Platform->Initialize(
-                Window.Monitor, Window.Title, Window.Width, Window.Height, Window.Borderless, Window.Fullscreen);
-
-            if (!Opened)
+            
+            if (!Platform->Initialize(
+                Window.Monitor,
+                Window.Title,
+                Window.Width,
+                Window.Height,
+                Window.Borderless,
+                Window.Fullscreen))
             {
                 LOG_E("Kernel: Failed to initialize platform service");
                 return false;
