@@ -111,9 +111,6 @@ namespace ZyGraphic::OGL
 
         mCompiler.Initialize();
 
-        // The context starts with the defaults of OpenGL, which the binder replaces with those of an empty draw.
-        mBinder.Invalidate();
-
         // Made once the context is current and its functions are loaded, on the thread every command is run on.
         mProfiler.Initialize(mDevice);
 

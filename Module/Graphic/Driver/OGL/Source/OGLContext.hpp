@@ -46,7 +46,7 @@ namespace ZyGraphic::OGL
         /// \return `true` when the context was created and made current, `false` otherwise.
         Bool Initialize(Ptr<void> Output, ConstRef<Configuration> Config, ConstRef<Loader> Loader, Ref<Device> Device);
 
-        /// \brief Checks what the driver requires of the device and sets the state the context never changes.
+        /// \brief Checks what the driver requires of the device and sets the state its draws start from.
         ///
         /// \param Device The device, already read and described.
         /// \return `true` when the context offers everything the driver requires, `false` otherwise.

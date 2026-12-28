@@ -104,6 +104,12 @@ namespace ZyGraphic::OGL
         // Front faces wind clockwise, as they do in D3D.
         glFrontFace(GL_CW);
 
+        // The binder starts from the state of an empty pipeline, which differs from OpenGL's own in these alone.
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glEnable(GL_CULL_FACE);
+        glScissor(0, 0, 0, 0);
+
         // ES and D3D11 behave as if these were always on, and only desktop leaves them off by default.
         if (Device.GetProfile() == Profile::Desktop)
         {

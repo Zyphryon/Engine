@@ -48,7 +48,7 @@ namespace ZyGraphic::OGL
         /// \param Pass The pass about to be cleared, whose height the display's scissor is flipped against.
         void Prepare(ConstRef<Pass> Pass);
 
-        /// \brief Puts the context in the state of an empty draw, after the driver bound objects or reused an id.
+        /// \brief Forgets what the last draw bound, after the driver bound objects itself or reused an id.
         void Invalidate();
 
         /// \brief Binds what a draw needs and differs from what the context holds.
@@ -61,27 +61,23 @@ namespace ZyGraphic::OGL
         /// \brief Sets the blend switch, write mask, factors and equations that differ from the mirror.
         ///
         /// \param Blend The blend state to bind.
-        /// \param Valid `true` when the mirror may be trusted, `false` to send everything.
-        void ApplyBlend(ConstRef<Blend> Blend, Bool Valid);
+        void ApplyBlend(ConstRef<Blend> Blend);
 
         /// \brief Sets the depth test, write mask, comparison, clamping and bias that differ from the mirror.
         ///
         /// \param Depth The depth state to bind.
-        /// \param Valid `true` when the mirror may be trusted, `false` to send everything.
-        void ApplyDepth(ConstRef<Depth> Depth, Bool Valid);
+        void ApplyDepth(ConstRef<Depth> Depth);
 
         /// \brief Sets the stencil test, write mask, functions and operations that differ from the mirror.
         ///
         /// \param Stencil   The stencil state to bind.
         /// \param Reference The reference value both faces compare against.
-        /// \param Valid     `true` when the mirror may be trusted, `false` to send everything.
-        void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference, Bool Valid);
+        void ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference);
 
         /// \brief Sets face culling, the scissor test and the polygon mode that differ from the mirror.
         ///
         /// \param Raster The rasterizer state to bind.
-        /// \param Valid  `true` when the mirror may be trusted, `false` to send everything.
-        void ApplyRaster(ConstRef<Raster> Raster, Bool Valid);
+        void ApplyRaster(ConstRef<Raster> Raster);
 
         /// \brief Sets the scissor rectangle, flipped against the window's height in the display pass.
         ///

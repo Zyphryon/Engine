@@ -283,22 +283,10 @@ namespace ZyGraphic::OGL
 
     void Binder::Invalidate()
     {
-        ConstRef<Pipeline> Empty = mPipelines[0];
-
-        // The context is put in the state of an empty draw, which is what the next draw is compared against.
+        // An upload or a reused id only moves what is bound, so the fixed state the context holds stays mirrored.
         mCommand = Command();
         mProgram = 0;
         mIndices = 0;
-        mScissor = IntRect();
-
-        glUseProgram(0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        glScissor(0, 0, 0, 0);
-
-        ApplyBlend(Empty.GetBlend(), false);
-        ApplyDepth(Empty.GetDepth(), false);
-        ApplyStencil(Empty.GetStencil(), 0, false);
-        ApplyRaster(Empty.GetRaster(), false);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -314,10 +302,10 @@ namespace ZyGraphic::OGL
             mProgram = Program;
         }
 
-        ApplyBlend(Pipeline.GetBlend(), true);
-        ApplyDepth(Pipeline.GetDepth(), true);
-        ApplyStencil(Pipeline.GetStencil(), Draw.Stencil, true);
-        ApplyRaster(Pipeline.GetRaster(), true);
+        ApplyBlend(Pipeline.GetBlend());
+        ApplyDepth(Pipeline.GetDepth());
+        ApplyStencil(Pipeline.GetStencil(), Draw.Stencil);
+        ApplyRaster(Pipeline.GetRaster());
 
         // A rectangle is only read with the scissor test on, so a draw without it leaves the last one bound.
         if (Pipeline.GetRaster().Scissor)
@@ -337,19 +325,19 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::ApplyBlend(ConstRef<Blend> Blend, Bool Valid)
+    void Binder::ApplyBlend(ConstRef<Blend> Blend)
     {
-        if (Valid && mBlend == Blend)
+        if (mBlend == Blend)
         {
             return;
         }
 
-        if (!Valid || mBlend.Enable != Blend.Enable)
+        if (mBlend.Enable != Blend.Enable)
         {
             Switch(GL_BLEND, Blend.Enable);
         }
 
-        if (!Valid || mBlend.Mask != Blend.Mask)
+        if (mBlend.Mask != Blend.Mask)
         {
             Write(Blend.Mask);
         }
@@ -358,7 +346,7 @@ namespace ZyGraphic::OGL
         mBlend.Mask   = Blend.Mask;
 
         // A disabled blend never reads its factors or equations, so they keep what the last enabled one set.
-        if (Valid && !Blend.Enable)
+        if (!Blend.Enable)
         {
             return;
         }
@@ -366,12 +354,12 @@ namespace ZyGraphic::OGL
         const Bool Factors = mBlend.SrcColor != Blend.SrcColor || mBlend.DstColor != Blend.DstColor
                           || mBlend.SrcAlpha != Blend.SrcAlpha || mBlend.DstAlpha != Blend.DstAlpha;
 
-        if (!Valid || Factors)
+        if (Factors)
         {
             glBlendFuncSeparate(Blend.SrcColor, Blend.DstColor, Blend.SrcAlpha, Blend.DstAlpha);
         }
 
-        if (!Valid || mBlend.EquationColor != Blend.EquationColor || mBlend.EquationAlpha != Blend.EquationAlpha)
+        if (mBlend.EquationColor != Blend.EquationColor || mBlend.EquationAlpha != Blend.EquationAlpha)
         {
             glBlendEquationSeparate(Blend.EquationColor, Blend.EquationAlpha);
         }
@@ -381,35 +369,35 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::ApplyDepth(ConstRef<Depth> Depth, Bool Valid)
+    void Binder::ApplyDepth(ConstRef<Depth> Depth)
     {
-        if (Valid && mDepth == Depth)
+        if (mDepth == Depth)
         {
             return;
         }
 
-        if (!Valid || mDepth.Enable != Depth.Enable)
+        if (mDepth.Enable != Depth.Enable)
         {
             Switch(GL_DEPTH_TEST, Depth.Enable);
         }
 
-        if (!Valid || mDepth.Write != Depth.Write)
+        if (mDepth.Write != Depth.Write)
         {
             glDepthMask(Depth.Write ? GL_TRUE : GL_FALSE);
         }
 
-        if (!Valid || mDepth.Test != Depth.Test)
+        if (mDepth.Test != Depth.Test)
         {
             glDepthFunc(Depth.Test);
         }
 
         // Without depth clamping every primitive is clipped, which is what most pipelines ask for anyway.
-        if (mDevice.Has(Feature::DepthClamp) && (!Valid || mDepth.Clip != Depth.Clip))
+        if (mDevice.Has(Feature::DepthClamp) && mDepth.Clip != Depth.Clip)
         {
             Switch(GL_DEPTH_CLAMP, !Depth.Clip);
         }
 
-        if (!Valid || mDepth.Bias != Depth.Bias || mDepth.Slope != Depth.Slope)
+        if (mDepth.Bias != Depth.Bias || mDepth.Slope != Depth.Slope)
         {
             Switch(GL_POLYGON_OFFSET_FILL, Depth.Bias != 0.0f || Depth.Slope != 0.0f);
             glPolygonOffset(Depth.Slope, Depth.Bias);
@@ -420,20 +408,20 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference, Bool Valid)
+    void Binder::ApplyStencil(ConstRef<Stencil> Stencil, UInt8 Reference)
     {
-        if (Valid && mStencil == Stencil && (!Stencil.Enable || mReference == Reference))
+        if (mStencil == Stencil && (!Stencil.Enable || mReference == Reference))
         {
             return;
         }
 
-        if (!Valid || mStencil.Enable != Stencil.Enable)
+        if (mStencil.Enable != Stencil.Enable)
         {
             Switch(GL_STENCIL_TEST, Stencil.Enable);
         }
 
         // A clear honours the write mask with the test off too, so the mask is kept apart from the test.
-        if (!Valid || mStencil.Write != Stencil.Write)
+        if (mStencil.Write != Stencil.Write)
         {
             glStencilMask(Stencil.Write);
         }
@@ -442,7 +430,7 @@ namespace ZyGraphic::OGL
         mStencil.Write  = Stencil.Write;
 
         // A disabled test never reads its functions or operations, so they keep what the last enabled one set.
-        if (Valid && !Stencil.Enable)
+        if (!Stencil.Enable)
         {
             return;
         }
@@ -450,7 +438,7 @@ namespace ZyGraphic::OGL
         const Bool Compare = mReference != Reference || mStencil.Read != Stencil.Read
                           || mStencil.Front.Test != Stencil.Front.Test || mStencil.Back.Test != Stencil.Back.Test;
 
-        if (!Valid || Compare)
+        if (Compare)
         {
             if (Stencil.Front.Test == Stencil.Back.Test)
             {
@@ -463,7 +451,7 @@ namespace ZyGraphic::OGL
             }
         }
 
-        if (!Valid || mStencil.Front != Stencil.Front || mStencil.Back != Stencil.Back)
+        if (mStencil.Front != Stencil.Front || mStencil.Back != Stencil.Back)
         {
             ConstRef<Stencil::Face> Front = Stencil.Front;
             ConstRef<Stencil::Face> Back  = Stencil.Back;
@@ -485,30 +473,30 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Binder::ApplyRaster(ConstRef<Raster> Raster, Bool Valid)
+    void Binder::ApplyRaster(ConstRef<Raster> Raster)
     {
-        if (Valid && mRaster == Raster)
+        if (mRaster == Raster)
         {
             return;
         }
 
-        if (!Valid || mRaster.Cull != Raster.Cull)
+        if (mRaster.Cull != Raster.Cull)
         {
             Switch(GL_CULL_FACE, Raster.Cull);
         }
 
-        if (!Valid || mRaster.Face != Raster.Face)
+        if (mRaster.Face != Raster.Face)
         {
             glCullFace(Raster.Face);
         }
 
-        if (!Valid || mRaster.Scissor != Raster.Scissor)
+        if (mRaster.Scissor != Raster.Scissor)
         {
             Switch(GL_SCISSOR_TEST, Raster.Scissor);
         }
 
         // The web has no polygon mode, and draws every polygon filled.
-        if (mDevice.Has(Feature::PolygonMode) && (!Valid || mRaster.Fill != Raster.Fill))
+        if (mDevice.Has(Feature::PolygonMode) && mRaster.Fill != Raster.Fill)
         {
             glPolygonMode(GL_FRONT_AND_BACK, Raster.Fill);
         }
