@@ -30,7 +30,7 @@ namespace ZyNavigation
         // A tile is filled a ring wider than it is meshed, by what its erosion and its slopes read past its edge.
         mBorder = static_cast<UInt16>(Recipe.Radius + (Recipe.Slope > 0.0f ? 2 : 1));
 
-        mChart.Reset(Scale.Span, Scale.Step / Scale.Cell, Recipe.Climb);
+        mChart.Reset(Scale.Span, Scale.Step / Scale.Cell);
         mSoiled.Clear();
     }
 
@@ -76,7 +76,7 @@ namespace ZyNavigation
                 Mesh Floor;
                 mBaker.Bake(mField, Recipe, Floor);
 
-                mChart.Add(X, Z, Move(Floor));
+                mChart.Add(X, Z, Move(Floor), Recipe.Climb);
             }
             else
             {

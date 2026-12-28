@@ -21,11 +21,10 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Chart::Reset(UInt32 Span, Real32 Rise, Real32 Climb)
+    void Chart::Reset(UInt32 Span, Real32 Rise)
     {
         mSpan     = static_cast<Real32>(Span);
         mRise     = Rise;
-        mClimb    = Climb;
         mCheapest = 1.0f;
         mCount    = 0;
 
@@ -38,7 +37,7 @@ namespace ZyNavigation
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Chart::Add(SInt32 X, SInt32 Z, AnyRef<Mesh> Floor)
+    void Chart::Add(SInt32 X, SInt32 Z, AnyRef<Mesh> Floor, UInt16 Climb)
     {
         UInt32 Slot = static_cast<UInt32>(mTiles.GetSize());
 
@@ -63,6 +62,7 @@ namespace ZyNavigation
         Held.X     = X;
         Held.Z     = Z;
         Held.Floor = Move(Floor);
+        Held.Climb = Climb;
 
         Lay(Held);
 
@@ -421,6 +421,7 @@ namespace ZyNavigation
             // A side links to every facing side it overlaps by more than a sliver.
             ConstRef<Tile>          Other = mTiles[Beside];
             ConstRef<Mesh::Polygon> Mine  = Held.Floor.GetPolygon(Door.Polygon);
+            const SInt32            Climb = Min(Held.Climb, Other.Climb);
 
             for (UInt32 At = 0; At < Other.Gates.GetSize(); ++At)
             {
@@ -437,7 +438,7 @@ namespace ZyNavigation
                 const Real32            From   = Max(Door.Lower, Facing.Lower);
                 const Real32            Into   = Min(Door.Upper, Facing.Upper);
 
-                if (Into - From > 0.01f && Apart <= mClimb)
+                if (Into - From > 0.01f && Apart <= Climb)
                 {
                     Links.Append((Beside << 16) | Facing.Polygon, From, Into);
 

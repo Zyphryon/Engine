@@ -42,7 +42,6 @@ namespace ZyNavigation
         ZY_INLINE Chart()
             : mSpan     { 1 },
               mRise     { 0 },
-              mClimb    { kMaximum<Real32> },
               mCheapest { 1 },
               mCount    { 0 }
         {
@@ -61,17 +60,17 @@ namespace ZyNavigation
 
         /// \brief Empties the chart, sets every area cost back to one, and sets the tile width and height weighting.
         ///
-        /// \param Span  The width of a tile along each axis, in cells.
-        /// \param Rise  The cells a height step counts as when snapping between stacked floors, or zero to ignore it.
-        /// \param Climb The largest height gap across a tile edge two polygons may still link over, in height steps.
-        void Reset(UInt32 Span, Real32 Rise = 0.0f, Real32 Climb = kMaximum<Real32>);
+        /// \param Span The width of a tile along each axis, in cells.
+        /// \param Rise The cells a height step counts as when snapping between stacked floors, or zero to ignore it.
+        void Reset(UInt32 Span, Real32 Rise = 0.0f);
 
         /// \brief Adds a tile, replacing any tile already there, and links it to the tiles beside it.
         ///
         /// \param X     The column of the tile, in tiles.
         /// \param Z     The row of the tile, in tiles.
         /// \param Floor The baked mesh of the tile, which the chart takes ownership of.
-        void Add(SInt32 X, SInt32 Z, AnyRef<Mesh> Floor);
+        /// \param Climb The largest height gap two tiles link over, in height steps, the lesser of the two counting.
+        void Add(SInt32 X, SInt32 Z, AnyRef<Mesh> Floor, UInt16 Climb = kMaximum<UInt16>);
 
         /// \brief Removes a tile, if there is one, and cuts the links the tiles beside it had into it.
         ///
@@ -257,6 +256,9 @@ namespace ZyNavigation
             /// The number of buckets along z.
             UInt32                    Rows    = 0;
 
+            /// The largest height gap its polygons link over into the tiles beside it, in height steps.
+            UInt16                    Climb   = kMaximum<UInt16>;
+
             /// The baked mesh of the tile.
             Mesh                      Floor;
 
@@ -365,7 +367,6 @@ namespace ZyNavigation
 
         Real32                mSpan;
         Real32                mRise;
-        Real32                mClimb;
         Real32                mCheapest;
         UInt32                mCount;
         Array<Real32, 256>    mCosts;

@@ -56,7 +56,7 @@ namespace ZyNavigation
         /// \brief Empties the atlas and sets how its tiles are filled, baked and measured.
         ///
         /// \param Scale  The way world units lie on cells and height steps.
-        /// \param Recipe The settings every tile is baked with, whose climb is also the most two tiles join across.
+        /// \param Recipe The settings each tile starts from, whose climb also bounds the links to the tiles beside it.
         /// \param Fill   The function asked for a tile's cells whenever the tile is baked.
         void Reset(ConstRef<Scale> Scale, ConstRef<Baker::Recipe> Recipe, AnyRef<Filler> Fill);
 
