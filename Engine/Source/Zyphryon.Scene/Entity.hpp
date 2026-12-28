@@ -621,18 +621,18 @@ namespace ZyScene
         template<typename Type, typename Value>
         void Store(UInt32 Identifier, SInt16 Column, AnyRef<Value> Data) const
         {
-            if (Column < 0
-                && !mStorage->mDeferral.IsWalking()
-                && !mStorage->IsWatched(Identifier, Pull::Added | Pull::Changed))
+            const Bool Fresh = Column < 0 && !mStorage->mDeferral.IsWalking();
+
+            if (Fresh && !mStorage->IsWatched(Identifier, Pull::Added | Pull::Changed))
             {
                 mStorage->Insert<Type>(GetIndex(), Identifier, Forward<Value>(Data));
             }
             else
             {
-                alignas(Type) Byte Fresh[sizeof(Type)];
-                ::Construct(reinterpret_cast<Ptr<Type>>(Fresh), Forward<Value>(Data));
+                alignas(Type) Byte Held[sizeof(Type)];
+                ::Construct(reinterpret_cast<Ptr<Type>>(Held), Forward<Value>(Data));
 
-                mStorage->Commit(GetHandle(), Identifier, Fresh);
+                mStorage->Commit(GetHandle(), Identifier, Held);
             }
         }
 

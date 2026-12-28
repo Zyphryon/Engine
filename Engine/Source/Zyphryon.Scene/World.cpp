@@ -290,9 +290,7 @@ namespace ZyScene
         Sequence<Entity> Roots;
         Reader           Stream(Input);
 
-        if (Stream.GetAvailable() < sizeof(UInt32) + sizeof(UInt16)
-            || Stream.Read<UInt32>() != kMagic
-            || Stream.Read<UInt16>() != kVersion)
+        if (!Expect(Stream))
         {
             LOG_W("Scene: The bytes are not a save this version reads");
             return Roots;
@@ -480,6 +478,18 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Bool World::Expect(Ref<Reader> Stream)
+    {
+        if (Stream.GetAvailable() < sizeof(kMagic) + sizeof(kVersion))
+        {
+            return false;
+        }
+        return Stream.Read<UInt32>() == kMagic && Stream.Read<UInt16>() == kVersion;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void World::Seal(Ref<Writer> Output, ConstSpan<Text> Names, ConstRef<Writer> Body, UInt32 Count)
     {
         Output.Write<UInt32>(kMagic);
@@ -507,9 +517,7 @@ namespace ZyScene
     {
         Reader Stream(Input);
 
-        if (Stream.GetAvailable() < sizeof(UInt32) + sizeof(UInt16)
-            || Stream.Read<UInt32>() != kMagic
-            || Stream.Read<UInt16>() != kVersion)
+        if (!Expect(Stream))
         {
             return false;
         }

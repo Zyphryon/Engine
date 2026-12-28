@@ -77,7 +77,7 @@ namespace ZyScene
 
         /// \brief Gets how many slot numbers exist, handed out or not, the fixed ones included.
         ///
-        /// \return One past the highest slot number an entity holds.
+        /// \return The number one past the highest slot an entity holds.
         ZY_INLINE UInt32 GetSize() const
         {
             return kMinRangeEntities + static_cast<UInt32>(mEntities.Slots.GetSize());
@@ -85,7 +85,7 @@ namespace ZyScene
 
         /// \brief Gets how far the archetype slots reach, handed out or not.
         ///
-        /// \return One past the highest archetype slot ever handed out, or the first one when none was.
+        /// \return The number one past the highest archetype slot ever handed out, or the first one when none was.
         ZY_INLINE UInt32 GetArchetypes() const
         {
             return Clamp(static_cast<UInt32>(mFixed.Slots.GetSize()), kMinRangeArchetypes + 1, kMaxRangeArchetypes + 1);

@@ -174,7 +174,7 @@ namespace ZyScene
 
         /// \brief Gets the handles that open the page a row sits in.
         ///
-        /// \param Row Any row of the page.
+        /// \param Row The row of the page to look up, whichever it is.
         /// \return The first handle of the page, which the place of each row in it indexes.
         ZY_INLINE Ptr<Handle> GetHandles(UInt32 Row) const
         {
@@ -183,7 +183,7 @@ namespace ZyScene
 
         /// \brief Gets the page a row sits in.
         ///
-        /// \param Row Any row of the page.
+        /// \param Row The row of the page to look up, whichever it is.
         /// \return The first byte of the page.
         ZY_INLINE Ptr<Byte> GetPage(UInt32 Row) const
         {
@@ -272,7 +272,7 @@ namespace ZyScene
         /// \brief Gets the tick a walk last wrote every row of a column in the page a row sits in.
         ///
         /// \param Index The column, as \ref Find returns it.
-        /// \param Row   Any row of the page.
+        /// \param Row   The row of the page to look up, whichever it is.
         /// \return The tick, or \ref kNever when no walk wrote them.
         ZY_INLINE UInt32 GetMark(UInt32 Index, UInt32 Row) const
         {

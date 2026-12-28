@@ -43,11 +43,10 @@ namespace ZyScene
                 return nullptr;
             }
 
-            ConstSpan<UInt32> Known = (* Found)->GetSignature();
+            const ConstSpan<UInt32> Known = (* Found)->GetSignature();
+            const Bool              Alike = (* Found)->GetBase() == Base && Known.GetSize() == Signature.GetSize();
 
-            if ((* Found)->GetBase() == Base
-                && Known.GetSize() == Signature.GetSize()
-                && Compare(Known.GetData(), Signature.GetData(), Signature.GetSize()))
+            if (Alike && Compare(Known.GetData(), Signature.GetData(), Signature.GetSize()))
             {
                 return * Found;
             }

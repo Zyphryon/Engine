@@ -340,6 +340,12 @@ namespace ZyScene
         /// \return `true` if something its tree reads from stands beneath another of them, `false` otherwise.
         Bool IsWaiting(UInt32 Index, UInt32 Root, ConstSpan<UInt32> Pending) const;
 
+        /// \brief Reads the header of a save, leaving the reader at its first chunk.
+        ///
+        /// \param Stream The reader at the start of the bytes.
+        /// \return `true` if the bytes are a save this version reads, `false` otherwise.
+        static Bool Expect(Ref<Reader> Stream);
+
         /// \brief Writes a save around its records, the names of the components they hold first.
         ///
         /// \param Output The writer to append the save to.
@@ -357,7 +363,11 @@ namespace ZyScene
         /// \param Exclude The components to leave out, a name this build does not know being always kept.
         /// \param Filter  The writer of each kept value, or an empty one to copy each as the save holds it.
         /// \return `true` if the save was copied, `false` if the bytes were not a save this version reads whole.
-        static Bool Strip(ConstSpan<Byte> Input, Ref<Writer> Output, ConstSpan<Component> Exclude, ConstRef<Filter> Filter);
+        static Bool Strip(
+            ConstSpan<Byte>      Input,
+            Ref<Writer>          Output,
+            ConstSpan<Component> Exclude,
+            ConstRef<Filter>     Filter);
 
     private:
 

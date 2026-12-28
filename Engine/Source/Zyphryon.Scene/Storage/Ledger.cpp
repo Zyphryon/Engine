@@ -83,9 +83,9 @@ namespace ZyScene
 
     void Ledger::Unsubscribe(UInt32 Subscription)
     {
-        if (Subscription == 0
-            || Subscription > mSubscriptions.GetSize()
-            || mSubscriptions[Subscription - 1].List == kVacant)
+        const Bool Known = Subscription > 0 && Subscription <= mSubscriptions.GetSize();
+
+        if (!Known || mSubscriptions[Subscription - 1].List == kVacant)
         {
             return;
         }

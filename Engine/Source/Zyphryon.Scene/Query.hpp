@@ -76,7 +76,7 @@ namespace ZyScene
             Walk::Run(* mOwner, * mState, Callback);
         }
 
-        /// \brief Hands every match to a callback spread over the workers when it pays, holding every structural change.
+        /// \brief Hands every match to a callback spread over the workers when it pays, holding structural changes.
         ///
         /// \param Callback The callable, safe to call from many threads at once, taking the entity first when it asks.
         template<typename Callable>
