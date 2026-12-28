@@ -62,8 +62,8 @@ namespace ZyNavigation
         /// \brief Empties the chart, sets every area cost back to one, and sets the tile width and height weighting.
         ///
         /// \param Span  The width of a tile along each axis, in cells.
-        /// \param Rise  The cells one height step counts as when snapping between stacked floors, or zero to ignore height.
-        /// \param Climb The largest height gap two polygons across a tile edge may have and still link, in height steps.
+        /// \param Rise  The cells a height step counts as when snapping between stacked floors, or zero to ignore it.
+        /// \param Climb The largest height gap across a tile edge two polygons may still link over, in height steps.
         void Reset(UInt32 Span, Real32 Rise = 0.0f, Real32 Climb = kMaximum<Real32>);
 
         /// \brief Adds a tile, replacing any tile already there, and links it to the tiles beside it.
@@ -154,7 +154,7 @@ namespace ZyNavigation
         ///
         /// \param Anchor  The tile the ends are counted from, whose corner is cell zero.
         /// \param Polygon The polygon to walk.
-        /// \param Action  The action invoked with the polygon past the side or \ref kNowhere, then the two ends in cells.
+        /// \param Action  The action given the polygon past the side or \ref kNowhere, then the two ends in cells.
         template<typename Callable>
         ZY_INLINE void Visit(IntVector2 Anchor, UInt32 Polygon, AnyRef<Callable> Action) const
         {

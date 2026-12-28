@@ -136,8 +136,8 @@ namespace ZyNavigation
         /// \param Solid     The relief to stamp, set down upright, which is turned about its height and nothing else.
         /// \param Placement The matrix from the relief's own space to cells from the tile's first and height steps.
         /// \param Area      The area of the floors the relief lays.
-        /// \param Climb     The highest step between two of its floors eased into one height, in the relief's own units.
-        /// \param Headroom  The room a body needs, in height steps, under which ground it lays no floor over is blocked.
+        /// \param Climb     The highest step between two floors eased into one height, in the relief's own units.
+        /// \param Headroom  The room in height steps a body needs, blocking ground with less that gets no floor.
         void Stamp(ConstRef<Relief> Solid, ConstRef<Matrix4x3> Placement, UInt8 Area, Real32 Climb, UInt16 Headroom);
 
         /// \brief Stamps a box as a slab over every cell its ground reaches into.

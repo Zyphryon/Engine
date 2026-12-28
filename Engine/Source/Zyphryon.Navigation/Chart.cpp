@@ -184,7 +184,9 @@ namespace ZyNavigation
                             }
 
                             // A polygon whose box is beyond reach, or farther than the best so far, cannot be nearer.
-                            if (Flat.GetDistanceSquared((Rect(Box) + Origin).GetNearest(Flat)) > Min(Reach * Reach, Closest))
+                            const Vector2 Beside = (Rect(Box) + Origin).GetNearest(Flat);
+
+                            if (Flat.GetDistanceSquared(Beside) > Min(Reach * Reach, Closest))
                             {
                                 continue;
                             }

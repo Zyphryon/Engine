@@ -41,7 +41,7 @@ namespace ZyNavigation
             /// The farthest a polygon side may stray from the cells it outlines, in cells.
             Real32 Tolerance = 1.3f;
 
-            /// The fewest cells an island of floor that touches no tile edge must cover to be kept, or zero to keep all.
+            /// The fewest cells an island of floor touching no tile edge must cover to be kept, or zero to keep all.
             UInt32 Island    = 0;
 
             /// The most cells a region spans along either axis before it is cut, or zero to never cut one.
@@ -84,13 +84,13 @@ namespace ZyNavigation
         /// \brief The label of a cell nothing may stand on, and of a side a wall lies past.
         static constexpr UInt16 kWall    = 0;
 
-        /// \brief The label of a cell past the tile edge that may be stood on.
+        /// \brief The label of a cell past the tile edge that may be walked on.
         static constexpr UInt16 kBeyond  = 0xFFFF;
 
         /// \brief The index that points at nothing.
         static constexpr UInt32 kNowhere = 0xFFFFFFFF;
 
-        /// \brief The bit a diagonal carries when another corner lies inside the triangle it clips, so the corner is no ear.
+        /// \brief The bit of a diagonal when another corner lies inside the triangle it clips, so the corner is no ear.
         static constexpr UInt32 kPinched = 0x80000000;
 
         /// \brief The steepest slope used, in height steps, so the squared rises still fit in 32 bits.
@@ -108,7 +108,7 @@ namespace ZyNavigation
             /// The area the run belongs to.
             UInt8  Area   = 0;
 
-            /// `true` when the cells of the run hold another floor over or under this one, `false` when it stands alone.
+            /// `true` when the run's cells hold another floor over or under this one, `false` when it is alone.
             Bool   Piled  = false;
 
             /// The height of its lowest floor, in height steps, or zero on plain ground.
@@ -148,7 +148,7 @@ namespace ZyNavigation
             /// The height of the floor, in height steps.
             UInt16           Floor = 0;
 
-            /// The highest a neighbouring floor may stand and still leave a body headroom under the ceiling over this one.
+            /// The highest a neighbouring floor may be and still leave a body headroom under this one's ceiling.
             UInt16           Roof  = 0xFFFF;
 
             /// The area of the floor, or \ref Field::kBlocked once it is too steep or too close to a wall.
@@ -246,7 +246,7 @@ namespace ZyNavigation
             /// The region, wall or tile edge past the side leaving it, or its own region once that side is a diagonal.
             UInt16 Past   = kWall;
 
-            /// The squared diagonal that clips it, with \ref kPinched set when it is no ear, or \ref kNowhere when reflex.
+            /// The squared diagonal clipping it, with \ref kPinched set when no ear, or \ref kNowhere when reflex.
             UInt32 Span   = kNowhere;
         };
 
@@ -330,7 +330,7 @@ namespace ZyNavigation
             UInt32           Next   = kNowhere;
         };
 
-        /// \brief Gets the index of a field cell among the open cells, which carry one blocked cell of padding round them.
+        /// \brief Gets the index of a field cell among the open cells, which carry a padding of one blocked cell.
         ///
         /// \param X The column of the cell in the field, from minus one to the width.
         /// \param Y The row of the cell in the field, from minus one to the height.
@@ -429,7 +429,7 @@ namespace ZyNavigation
             const UInt32 Beside = GetLabel(-StepZ, Z + StepX);
             UInt32       Held   = kNowhere;
 
-            // Sides facing lesser z are walked toward lesser x, and a corner is added only where what lies past changes.
+            // Sides facing lesser z are walked toward lesser x, and a corner is added where what lies past changes.
             for (SInt32 X = (Way == 3 ? Into - 1 : From); X >= From && X < Into; X += (Way == 3 ? -1 : 1))
             {
                 UInt32 Own  = kNowhere;
@@ -479,7 +479,7 @@ namespace ZyNavigation
         /// \brief Measures the diagonal that clipping a corner of the outline would leave.
         ///
         /// \param Here The corner to measure, among those not yet clipped.
-        /// \return The squared diagonal, with \ref kPinched set when it is no ear, or \ref kNowhere when reflex.
+        /// \return The squared diagonal, with \ref kPinched set when no ear, or \ref kNowhere when reflex.
         ZY_INLINE UInt32 GetSpan(UInt32 Here) const
         {
             ConstRef<Knot>  Held   = mRing[Here];
@@ -547,7 +547,8 @@ namespace ZyNavigation
         ZY_INLINE UInt16 Weld(ConstRef<Point> Corner, Ref<Mesh> Output)
         {
             const SInt32 Border = static_cast<SInt32>(mBorder);
-            Ref<UInt16>  Slot   = mCorners[static_cast<UInt32>(Corner.Z) * (mSpanX + 1) + static_cast<UInt32>(Corner.X)];
+            const UInt32 Row    = static_cast<UInt32>(Corner.Z) * (mSpanX + 1);
+            Ref<UInt16>  Slot   = mCorners[Row + static_cast<UInt32>(Corner.X)];
 
             // With stacked floors one position may hold a corner per floor, told apart by the floors joined round it.
             if (mLayered)
@@ -564,7 +565,9 @@ namespace ZyNavigation
                     }
                 }
 
-                const UInt16 Made = Output.AddVertex(static_cast<UInt16>(Corner.X), High, static_cast<UInt16>(Corner.Z));
+                const UInt16 X    = static_cast<UInt16>(Corner.X);
+                const UInt16 Z    = static_cast<UInt16>(Corner.Z);
+                const UInt16 Made = Output.AddVertex(X, High, Z);
 
                 mChain.Append(Slot);
                 mKeys.Append(Key);
@@ -574,7 +577,7 @@ namespace ZyNavigation
 
             if (Slot == 0)
             {
-                // A corner takes the height of the highest open cell touching it, all four of which lie inside the field.
+                // A corner takes the height of the highest open cell touching it, and all four lie inside the field.
                 UInt16 Height = 0;
 
                 for (SInt32 Z = Corner.Z - 1 + Border; Z <= Corner.Z + Border; ++Z)
@@ -689,7 +692,7 @@ namespace ZyNavigation
         ///
         /// \param Source The field to read.
         /// \param Height The headroom a body needs over a floor, in height steps.
-        /// \return `true` when some slab is stood on or walked under, `false` when every slab only blocks its cell.
+        /// \return `true` when some slab is walked on or under, `false` when every slab only blocks its cell.
         Bool IsStacked(ConstRef<Field> Source, SInt32 Height) const;
 
         /// \brief Copies the areas of the field, blocking every cell a slab rises over, to be baked as plain ground.
@@ -697,7 +700,7 @@ namespace ZyNavigation
         /// \param Source The field to read.
         void Shut(ConstRef<Field> Source);
 
-        /// \brief Builds the floors of every cell, the ground and each slab top over it, and joins them to their neighbours.
+        /// \brief Builds the floors of every cell, the ground and each slab top over it, and joins neighbouring ones.
         ///
         /// \param Source The field to read.
         /// \param Height The headroom a body needs over a floor, in height steps.
@@ -717,7 +720,7 @@ namespace ZyNavigation
         /// \brief Splits the open stacked floors of the tile into regions, as \ref Partition does for plain ground.
         void Cut();
 
-        /// \brief Keeps the floor just added to a cell when it is clear with headroom for a body, and drops it otherwise.
+        /// \brief Keeps the floor just added to a cell when it is clear with headroom for a body, or drops it.
         ///
         /// \param Slabs  The slabs of the field.
         /// \param Head   The first slab over the cell, counted from one, or zero for none.
@@ -826,7 +829,7 @@ namespace ZyNavigation
             }
         }
 
-        /// \brief Gets the distance from a floor joined on all four sides to the nearest one not clear, looking one way.
+        /// \brief Gets the distance from a floor joined on all sides to the nearest one not clear, looking one way.
         ///
         /// \param Index The floor to look from.
         /// \param Side  The way to look, at the neighbouring floor and the diagonal one a turn past it.
@@ -844,7 +847,7 @@ namespace ZyNavigation
         ///
         /// \param Left  The first floor.
         /// \param Right The second floor.
-        /// \return `true` when they share an area and both stand alone or both lie in one height band, `false` otherwise.
+        /// \return `true` when they share an area and both are alone or lie in one height band, `false` otherwise.
         ZY_INLINE Bool IsAlike(ConstRef<Storey> Left, ConstRef<Storey> Right) const
         {
             if (Left.Area != Right.Area || Left.Piled != Right.Piled)
@@ -854,7 +857,7 @@ namespace ZyNavigation
             return !Left.Piled || Left.Floor == Right.Floor || Left.Floor / mBand == Right.Floor / mBand;
         }
 
-        /// \brief Carries the regions of the row before through the runs of a row, starting a region where none carries on.
+        /// \brief Carries the regions of the row before through the runs of a row, starting one where none carries on.
         ///
         /// \param Start The first run of the row.
         /// \param End   The run past the last of the row.
@@ -893,7 +896,7 @@ namespace ZyNavigation
                 Region.Low    = Min(Region.Low, Made.Low);
                 Region.High   = Max(Region.High, Made.High);
 
-                // Plain ground labels every cell with its region, which the outline reads to tell what lies past a side.
+                // Plain ground labels every cell with its region, which tells the outline what lies past a side.
                 if (!mLayered)
                 {
                     Stamp(mLabels.GetData() + GetLabel(Made.Lower, Z), Made.Upper - Made.Lower, Made.Region);

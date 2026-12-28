@@ -69,7 +69,7 @@ namespace ZyNavigation
         ///
         /// \param Map    The chart whose polygon links and terrain costs determine the routes to the goal.
         /// \param Anchor The tile whose corner is cell zero for the goal and every start traced to it.
-        /// \param Goal   The polygon containing \p Into after \ref Chart::Snap, or \ref Chart::kNowhere to clear the field.
+        /// \param Goal   The polygon \ref Chart::Snap found for \p Into, or \ref Chart::kNowhere to clear the field.
         /// \param Into   The point from which crossing costs are measured, in cells from the anchor after snapping.
         /// \param Limit  The number of polygons the traces may expand in total, or zero to leave the field empty.
         void Spread(ConstRef<Chart> Map, IntVector2 Anchor, UInt32 Goal, Vector2 Into, UInt32 Limit);

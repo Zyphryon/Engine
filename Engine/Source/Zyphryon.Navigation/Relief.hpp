@@ -20,7 +20,7 @@
 
 namespace ZyNavigation
 {
-    /// \brief Represents the floors a solid lays to be stood on, as a grid of cells in the solid's own space.
+    /// \brief Represents the floors a solid lays to be walked on, as a grid of cells in the solid's own space.
     class Relief final
     {
     public:

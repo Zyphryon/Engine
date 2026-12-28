@@ -119,7 +119,7 @@ namespace ZyNavigation
         /// \param Anchor The tile both spots are counted from, whose corner is the origin.
         /// \param From   The spot walked from in world units from the anchor, which picks the floor that is walked.
         /// \param Into   The spot walked to in world units from the anchor, whose height is not read.
-        /// \return `true` if nothing stands in the straight way, `false` when a wall does or the start is off the floor.
+        /// \return `true` if nothing is in the straight way, `false` when a wall is or the start is off the floor.
         Bool IsClear(Ref<Finder> Work, IntVector2 Anchor, Vector3 From, Vector3 Into) const;
 
         /// \brief Finds a way between two spots, as the corners to walk straight between.

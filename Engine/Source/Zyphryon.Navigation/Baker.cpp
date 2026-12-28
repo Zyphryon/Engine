@@ -214,9 +214,9 @@ namespace ZyNavigation
 
             for (SInt32 X = 1; X < Last; ++X)
             {
-                const SInt32 Stood = Floor[X];
-                const SInt32 Along = Max(Abs(Floor[X - 1] - Stood), Abs(Floor[X + 1] - Stood));
-                const SInt32 Steep = Max(Along, Abs(Under[X] - Stood), Abs(Over[X] - Stood));
+                const SInt32 Own   = Floor[X];
+                const SInt32 Along = Max(Abs(Floor[X - 1] - Own), Abs(Floor[X + 1] - Own));
+                const SInt32 Steep = Max(Along, Abs(Under[X] - Own), Abs(Over[X] - Own));
                 const SInt32 Flat  = Min(Row[X], Row[X - 1], Row[X + 1], Lower[X], Upper[X]);
 
                 Clear[X] = static_cast<UInt8>(Clamp(Min(Flat, Reach - Steep) * 256, 0, Far));
@@ -348,16 +348,22 @@ namespace ZyNavigation
         }
 
         // The open border cells are what a side on the tile edge opens onto.
+        const auto Fence = [&](SInt32 X, SInt32 Z)
+        {
+            const Bool Open = mOpen[GetOpen(X + Border, Z + Border)] != Field::kBlocked;
+            mLabels[GetLabel(X, Z)] = Open ? kBeyond : kWall;
+        };
+
         for (SInt32 X = -1; X <= SpanX; ++X)
         {
-            mLabels[GetLabel(X, -1)]    = (mOpen[GetOpen(X + Border, Border - 1)] != Field::kBlocked)     ? kBeyond : kWall;
-            mLabels[GetLabel(X, SpanZ)] = (mOpen[GetOpen(X + Border, Border + SpanZ)] != Field::kBlocked) ? kBeyond : kWall;
+            Fence(X, -1);
+            Fence(X, SpanZ);
         }
 
         for (SInt32 Z = 0; Z < SpanZ; ++Z)
         {
-            mLabels[GetLabel(-1, Z)]    = (mOpen[GetOpen(Border - 1, Z + Border)] != Field::kBlocked)     ? kBeyond : kWall;
-            mLabels[GetLabel(SpanX, Z)] = (mOpen[GetOpen(Border + SpanX, Z + Border)] != Field::kBlocked) ? kBeyond : kWall;
+            Fence(-1, Z);
+            Fence(SpanX, Z);
         }
     }
 
@@ -466,7 +472,7 @@ namespace ZyNavigation
             mOrder.Append(Max(Low, High));
         }
 
-        // Each wall between two kept corners keeps its corner farthest off the line, while that one is out of tolerance.
+        // Each wall between two kept corners keeps the corner farthest off its line, while that is out of tolerance.
         const Real32 Limit = Tolerance * Tolerance;
         const UInt32 Kept  = static_cast<UInt32>(mOrder.GetSize());
 
@@ -481,6 +487,11 @@ namespace ZyNavigation
                 mPending.Append(mOrder[Index]);
             }
         }
+
+        const auto Advance = [Count](UInt32 Index)
+        {
+            return Index + 1 == Count ? 0 : Index + 1;
+        };
 
         while (!mPending.IsEmpty())
         {
@@ -498,7 +509,7 @@ namespace ZyNavigation
             Real32 Farthest = Limit;
             UInt32 Found    = kNowhere;
 
-            for (UInt32 Index = (From + 1 == Count) ? 0 : From + 1; Index != Into; Index = (Index + 1 == Count) ? 0 : Index + 1)
+            for (UInt32 Index = Advance(From); Index != Into; Index = Advance(Index))
             {
                 const Real32 OffsetX = static_cast<Real32>(mRaw[Index].X) - OriginX;
                 const Real32 OffsetZ = static_cast<Real32>(mRaw[Index].Z) - OriginZ;
@@ -1265,7 +1276,11 @@ namespace ZyNavigation
                     At = (++Upper < Limit && Next != kNowhere && IsAlike(Own, mStoreys[Next])) ? Next : kNowhere;
                 }
 
-                const Bool Whole = (Above != 1 || Joined == Min(Upper, mRuns[Parent].Upper) - Max(Lower, mRuns[Parent].Lower));
+                const auto Shared = [&](ConstRef<Run> Over)
+                {
+                    return Min(Upper, Over.Upper) - Max(Lower, Over.Lower);
+                };
+                const Bool Whole  = (Above != 1 || Joined == Shared(mRuns[Parent]));
 
                 mRuns.Append(Lower, Upper, Each.Area, Each.Piled, Low, High, Above, Parent, Whole);
             }
