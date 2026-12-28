@@ -78,10 +78,9 @@ namespace ZyRender
 
             Binding.Append(Bone);
 
-            if (Bone != Skeleton3D::kMissing
-                && !Entry.Position.IsEmpty()
-                && !Entry.Scale.IsEmpty()
-                && !Entry.Rotation.IsEmpty())
+            const Bool Partial = Entry.Position.IsEmpty() || Entry.Scale.IsEmpty() || Entry.Rotation.IsEmpty();
+
+            if (Bone != Skeleton3D::kMissing && !Partial)
             {
                 ++Reached;
             }

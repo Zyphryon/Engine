@@ -67,7 +67,7 @@ namespace ZyRender
         /// \brief Interns one run, opening a fresh page when the last one has no room left.
         ///
         /// \param Block The block every instance of the run reads.
-        /// \return Where the run landed, which its instances carry in place of the block itself.
+        /// \return The place the run landed at, which its instances carry in place of the block itself.
         ZY_INLINE Slot Intern(ConstRef<Type> Block)
         {
             if (mActives == 0 || mPages[mActives - 1].Blocks.GetSize() >= Capacity)

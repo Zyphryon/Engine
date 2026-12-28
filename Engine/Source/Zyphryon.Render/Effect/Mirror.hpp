@@ -44,7 +44,7 @@ namespace ZyRender
         /// \brief Sets where a point standing still was on the screen in the image before.
         ///
         /// \param Shift The move from this image back to the last, in clip space.
-        /// \param Scale The size the last image stood at against this one along each axis, one when the zoom held.
+        /// \param Scale The size of the last image against this one along each axis, one when the zoom held.
         ZY_INLINE void SetShift(Vector2 Shift, Vector2 Scale)
         {
             mLayout.Shift = Vector4(Shift.GetX(), Shift.GetY(), Scale.GetX(), Scale.GetY());
@@ -84,7 +84,7 @@ namespace ZyRender
             /// The point every line of sight leaves from, unused for an orthographic view.
             Vector4   Eye     = Vector4::Zero();
 
-            /// The move from this image back to the last in clip space, then the size the last stood at against it.
+            /// The move from this image back to the last in clip space, then the size of the last against it.
             Vector4   Shift   = Vector4(0.0f, 0.0f, 1.0f, 1.0f);
         };
 

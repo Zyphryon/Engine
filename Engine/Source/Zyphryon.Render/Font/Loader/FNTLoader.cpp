@@ -76,7 +76,8 @@ namespace ZyRender
                     return false;
                 }
 
-                ConstRetainer<ZyGraphic::Material> Material = Atlases.Append(Retainer<ZyGraphic::Material>::Create("Material"));
+                const Retainer<ZyGraphic::Material> Material = Retainer<ZyGraphic::Material>::Create("Material");
+                Atlases.Append(Material);
                 Material->SetPolicy(ZyContent::Resource::Policy::Exclusive);
                 Material->SetImage("Albedo"_Hash, Page);
                 Material->SetParameter(

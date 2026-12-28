@@ -113,8 +113,9 @@ namespace ZyRender
 
         ConstRef<Source>               Active = mLanes[Slot].Sources[mLanes[Slot].Active];
         const ConstSpan<Model3D::Clip> Clips  = mModel->GetClips();
-        const Bool                     Found  = Active.Place < Clips.GetSize() && Clips[Active.Place].Name == Active.Name;
-        return Found ? AddressOf(Clips[Active.Place]) : nullptr;
+        const UInt                     Place  = Active.Place;
+        const Bool                     Found  = Place < Clips.GetSize() && Clips[Place].Name == Active.Name;
+        return Found ? AddressOf(Clips[Place]) : nullptr;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

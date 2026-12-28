@@ -150,9 +150,11 @@ namespace ZyRender
 
         for (UInt Index = 0; Index < Destination.GetSize(); ++Index)
         {
+            Ref<Quaternion> Rotation = Destination.Rotation[Index];
+
             Destination.Position[Index] = Lerp(Destination.Position[Index], Source.Position[Index], Weight);
             Destination.Scale[Index]    = Lerp(Destination.Scale[Index], Source.Scale[Index], Weight);
-            Destination.Rotation[Index] = Quaternion::Slerp(Destination.Rotation[Index], Source.Rotation[Index], Weight);
+            Rotation                    = Quaternion::Slerp(Rotation, Source.Rotation[Index], Weight);
         }
     }
 

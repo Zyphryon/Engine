@@ -23,7 +23,13 @@ namespace ZyRender
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     template<typename Type>
-    static Bool ReadTrack(Ref<Reader> Input, Ref<Track<Type>> Track, Real32 Rate, UInt32 Count, Interpolation Mode, Bool Fixed)
+    static Bool ReadTrack(
+        Ref<Reader>      Input,
+        Ref<Track<Type>> Track,
+        Real32           Rate,
+        UInt32           Count,
+        Interpolation    Mode,
+        Bool             Fixed)
     {
         // A component the baker found unchanging is stored once instead of once per tick.
         const UInt32 Keys     = Fixed ? 1u : Count;
@@ -98,10 +104,14 @@ namespace ZyRender
             Entry.Name   = Name;
             Entry.Timing = Cadence(Rate, Count);
 
+            const auto Take = [&]<typename Type>(Component Part, Ref<Track<Type>> Track)
+            {
+                return !HasBit(Mask, Part) || ReadTrack(Input, Track, Rate, Count, Mode, HasBit(Fixed, Part));
+            };
             const Bool Complete
-                =  (!HasBit(Mask, Component::Position) || ReadTrack(Input, Entry.Position, Rate, Count, Mode, HasBit(Fixed, Component::Position)))
-                && (!HasBit(Mask, Component::Scale)    || ReadTrack(Input, Entry.Scale,    Rate, Count, Mode, HasBit(Fixed, Component::Scale)))
-                && (!HasBit(Mask, Component::Rotation) || ReadTrack(Input, Entry.Rotation, Rate, Count, Mode, HasBit(Fixed, Component::Rotation)));
+                =  Take(Component::Position, Entry.Position)
+                && Take(Component::Scale,    Entry.Scale)
+                && Take(Component::Rotation, Entry.Rotation);
 
             if (!Complete)
             {

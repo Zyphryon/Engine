@@ -56,7 +56,8 @@ namespace ZyRender
         const Vector2 SpanZ = Along(Forward.GetZ());
 
         // The wobble and the strongest wind lie on the ground axes, and the art hangs half its size and streak past.
-        const Real32  Half  = Max(mScale.GetX(), mScale.GetY()) * 0.5f * (1.0f + mVariance) + mSpeed.GetMaximum() * mLength;
+        const Real32  Size  = Max(mScale.GetX(), mScale.GetY()) * (1.0f + mVariance);
+        const Real32  Half  = Size * 0.5f + mSpeed.GetMaximum() * mLength;
         const Real32  Blown = mWind * kWindReach * Life;
         const Vector3 Edge(Half + mWander.GetX() + Blown, Half, Half + mWander.GetX() + Blown);
 

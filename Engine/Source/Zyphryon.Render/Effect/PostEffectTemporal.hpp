@@ -49,7 +49,7 @@ namespace ZyRender
         /// \brief Sets where a point standing still was on the screen in the image before.
         ///
         /// \param Shift The move from this image back to the last, in clip space.
-        /// \param Scale The size the last image stood at against this one along each axis, one when the zoom held.
+        /// \param Scale The size of the last image against this one along each axis, one when the zoom held.
         ZY_INLINE void SetShift(Vector2 Shift, Vector2 Scale)
         {
             mBlend[0]->SetShift(Shift, Scale);
@@ -104,7 +104,7 @@ namespace ZyRender
             /// \brief Sets where a point standing still was on the screen in the image before.
             ///
             /// \param Shift The move from this image back to the last, in clip space.
-            /// \param Scale The size the last image stood at against this one along each axis.
+            /// \param Scale The size of the last image against this one along each axis.
             ZY_INLINE void SetShift(Vector2 Shift, Vector2 Scale)
             {
                 mShift = Shift;

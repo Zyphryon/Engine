@@ -200,7 +200,7 @@ namespace ZyRender
             /// The texel of the source across and up, then the aberration across the image in texels.
             Vector4 Lens;
 
-            /// Above zero in `X` when the pass writes to the display the web encodes for, the graded share in `Y`, the peak in `Z`.
+            /// The web's display encoding in `X` when above zero, the graded share in `Y` and the peak in `Z`.
             Vector4 Output;
         };
 

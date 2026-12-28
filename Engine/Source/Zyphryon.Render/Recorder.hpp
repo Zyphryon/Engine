@@ -119,7 +119,10 @@ namespace ZyRender
         /// \param Encoder  The encoder that builds the resulting draw commands.
         /// \param Commands The batch the collector handed back.
         /// \param Uniform  The per-instance uniform stream the batch reads, where it reads one at all.
-        ZY_INLINE void Write(Ref<Encoder> Encoder, ConstSpan<Collector::Command> Commands, ZyGraphic::Stream Uniform = {})
+        ZY_INLINE void Write(
+            Ref<Encoder>                  Encoder,
+            ConstSpan<Collector::Command> Commands,
+            ZyGraphic::Stream             Uniform  = {})
         {
             for (UInt Start = 0, Count = Commands.GetSize(); Start < Count;)
             {

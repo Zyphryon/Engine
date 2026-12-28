@@ -40,7 +40,7 @@ namespace ZyRender
             /// The time the particle lives for, in seconds.
             Real32  Life    = 0.0f;
 
-            /// The height the emitter stood at when it was thrown, which is the ground it comes back down to.
+            /// The height of the emitter when it was thrown, which is the ground it comes back down to.
             Real32  Floor   = 0.0f;
 
             /// The particle's own roll of the dice, which sizes and wanders it apart from its neighbours.
