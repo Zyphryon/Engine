@@ -22,66 +22,54 @@ inline namespace ZyMath
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Sweep::Test(ConstRef<Box> First, ConstRef<Box> Second, Vector3 Motion, Ref<Manifold3D> Contact)
+    Bool Sweep::Test(ConstRef<Hull> First, ConstRef<Hull> Second, Vector3 Motion, Ref<Manifold3D> Contact)
     {
-        const Vector3 Apart = First.GetCenter() - Second.GetCenter();
-        const Vector3 Reach = First.GetExtents() + Second.GetExtents();
+        const Vector3 Apart   = First.Center - Second.Center;
+        const Vector3 Extents = First.Extents + Second.Extents;
+        const Real32  Reach   = First.Radius + Second.Radius;
 
         Interval Result;
 
-        const Bool Met = NarrowSlab(Apart.GetX(), Reach.GetX(), Motion.GetX(), Vector3::UnitX(), Result)
-                      && NarrowSlab(Apart.GetY(), Reach.GetY(), Motion.GetY(), Vector3::UnitY(), Result)
-                      && NarrowSlab(Apart.GetZ(), Reach.GetZ(), Motion.GetZ(), Vector3::UnitZ(), Result);
+        const Bool Met = NarrowSlab(Apart.GetY(), Extents.GetY(), Motion.GetY(), Vector3::UnitY(), Result)
+                      && NarrowGrown(Apart.GetXZ(), Extents.GetXZ(), Reach, Motion.GetXZ(), Result);
 
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Cylinder> First, ConstRef<Cylinder> Second, Vector3 Motion, Ref<Manifold3D> Contact)
-    {
-        const Vector3 Apart = First.GetCenter() - Second.GetCenter();
-
-        Interval Result;
-
-        const Bool Met =
-            NarrowSlab(Apart.GetY(), First.GetExtent() + Second.GetExtent(), Motion.GetY(), Vector3::UnitY(), Result)
-         && NarrowRound(Apart.GetXZ(), First.GetRadius() + Second.GetRadius(), Motion.GetXZ(), Result);
-
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Cylinder> First, ConstRef<Box> Second, Vector3 Motion, Ref<Manifold3D> Contact)
-    {
-        const Vector3 Apart   = First.GetCenter() - Second.GetCenter();
-        const Vector3 Extents = Second.GetExtents();
-
-        Interval Result;
-
-        // The box is the one that grows, and it grows by the cylinder's radius.
-        const Bool Met =
-            NarrowSlab(Apart.GetY(), First.GetExtent() + Extents.GetY(), Motion.GetY(), Vector3::UnitY(), Result)
-         && NarrowGrown(Apart.GetXZ(), Extents.GetXZ(), First.GetRadius(), Motion.GetXZ(), Result);
-
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Box> First, ConstRef<Cylinder> Second, Vector3 Motion, Ref<Manifold3D> Contact)
-    {
-        // The swapped pair, moving the other way, meets at the same time on the opposite face.
-        if (Test(Second, First, -Motion, Contact))
+        // A pair that already shares a spot has no face to have come in through, which is Collide's business.
+        if (!Met || Result.Normal.IsAlmostZero())
         {
-            Contact.SetNormal(-Contact.GetNormal());
-            return true;
+            return false;
         }
-        return false;
+
+        Contact.SetNormal(Result.Normal);
+        Contact.SetTime(Max(Result.Entry, 0.0f));
+
+        return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Real32 Sweep::Cast(
+        ConstRef<Hull>  First,
+        ConstRef<Hull>  Second,
+        Vector3         Motion,
+        Real32          Skin,
+        Ref<Manifold3D> Contact)
+    {
+        // A pair that already shares a spot is only kept from going deeper, its contact carrying the way out.
+        if (Collide::Test(First, Second, Contact))
+        {
+            return Vector3::Dot(Motion, Contact.GetNormal()) >= 0.0f ? 1.0f : 0.0f;
+        }
+
+        if (Test(First, Second, Motion, Contact))
+        {
+            // The motion stops a skin short, so a shape resting against a face can still be asked to slide along it.
+            const Real32 Closing = -Vector3::Dot(Motion, Contact.GetNormal());
+            const Real32 Backoff = (Closing > kMinimumReach ? Skin / Closing : 0.0f);
+
+            return Clamp(Contact.GetTime() - Backoff, 0.0f, 1.0f);
+        }
+        return 1.0f;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -89,13 +77,7 @@ inline namespace ZyMath
 
     Bool Sweep::Test(ConstRef<Shape3D> First, ConstRef<Shape3D> Second, Vector3 Motion, Ref<Manifold3D> Contact)
     {
-        return First.Visit([&]<typename Left>(ConstRef<Left> P0)
-        {
-            return Second.Visit([&]<typename Right>(ConstRef<Right> P1)
-            {
-                return Test(P0, P1, Motion, Contact);
-            });
-        });
+        return Test(Hull::From(First), Hull::From(Second), Motion, Contact);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -108,65 +90,7 @@ inline namespace ZyMath
         Real32            Skin,
         Ref<Manifold3D>   Contact)
     {
-        return Free(First, Second, Motion, Skin, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Rect> First, ConstRef<Rect> Second, Vector2 Motion, Ref<Manifold2D> Contact)
-    {
-        const Vector2 Apart = First.GetCenter() - Second.GetCenter();
-        const Vector2 Reach = (First.GetSize() + Second.GetSize()) * 0.5f;
-
-        Interval Result;
-
-        // The plane is narrowed as the ground is, its y riding on the ground's z.
-        const Bool Met = NarrowSlab(Apart.GetX(), Reach.GetX(), Motion.GetX(), Vector3::UnitX(), Result)
-                      && NarrowSlab(Apart.GetY(), Reach.GetY(), Motion.GetY(), Vector3::UnitZ(), Result);
-
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Circle> First, ConstRef<Circle> Second, Vector2 Motion, Ref<Manifold2D> Contact)
-    {
-        Interval Result;
-
-        const Bool Met = NarrowRound(
-            First.GetCenter() - Second.GetCenter(), First.GetRadius() + Second.GetRadius(), Motion, Result);
-
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Circle> First, ConstRef<Rect> Second, Vector2 Motion, Ref<Manifold2D> Contact)
-    {
-        Interval Result;
-
-        // The rectangle is the one that grows, and it grows by the circle's radius.
-        const Bool Met = NarrowGrown(
-            First.GetCenter() - Second.GetCenter(), Second.GetSize() * 0.5f, First.GetRadius(), Motion, Result);
-
-        return Close(Result, Met, Contact);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Test(ConstRef<Rect> First, ConstRef<Circle> Second, Vector2 Motion, Ref<Manifold2D> Contact)
-    {
-        // The swapped pair, moving the other way, meets at the same time on the opposite face.
-        if (Test(Second, First, -Motion, Contact))
-        {
-            Contact.SetNormal(-Contact.GetNormal());
-            return true;
-        }
-        return false;
+        return Cast(Hull::From(First), Hull::From(Second), Motion, Skin, Contact);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -174,13 +98,15 @@ inline namespace ZyMath
 
     Bool Sweep::Test(ConstRef<Shape2D> First, ConstRef<Shape2D> Second, Vector2 Motion, Ref<Manifold2D> Contact)
     {
-        return First.Visit([&]<typename Left>(ConstRef<Left> P0)
+        Manifold3D Meeting;
+
+        if (Test(Hull::From(First), Hull::From(Second), Vector3::FromXZ(Motion), Meeting))
         {
-            return Second.Visit([&]<typename Right>(ConstRef<Right> P1)
-            {
-                return Test(P0, P1, Motion, Contact);
-            });
-        });
+            Contact.SetNormal(Meeting.GetNormal().GetXZ());
+            Contact.SetTime(Meeting.GetTime());
+            return true;
+        }
+        return false;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -193,7 +119,15 @@ inline namespace ZyMath
         Real32            Skin,
         Ref<Manifold2D>   Contact)
     {
-        return Free(First, Second, Motion, Skin, Contact);
+        Manifold3D Meeting;
+
+        const Real32 Share = Cast(Hull::From(First), Hull::From(Second), Vector3::FromXZ(Motion), Skin, Meeting);
+
+        if (Meeting.IsValid())
+        {
+            Contact = Manifold2D(Meeting.GetNormal().GetXZ(), Meeting.GetTime(), Meeting.GetDepth());
+        }
+        return Share;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -245,7 +179,8 @@ inline namespace ZyMath
 
         const Real32 Root = Along * Along - Square * Beyond;
 
-        if (Root < 0.0f)
+        // A motion that only grazes the circle never enters it, so a shape touching another still slides past.
+        if (Root <= 0.0f)
         {
             return false;
         }
@@ -274,6 +209,12 @@ inline namespace ZyMath
 
     Bool Sweep::NarrowGrown(Vector2 Apart, Vector2 Extent, Real32 Reach, Vector2 Motion, Ref<Interval> Result)
     {
+        // A rectangle of no size grows into a circle, which needs none of its sides.
+        if (Extent.IsAlmostZero())
+        {
+            return NarrowRound(Apart, Reach, Motion, Result);
+        }
+
         // The rectangle that holds the grown one differs from it only past two of its sides at once.
         const Bool Met = NarrowSlab(Apart.GetX(), Extent.GetX() + Reach, Motion.GetX(), Vector3::UnitX(), Result)
                       && NarrowSlab(Apart.GetY(), Extent.GetY() + Reach, Motion.GetY(), Vector3::UnitZ(), Result);
@@ -283,94 +224,16 @@ inline namespace ZyMath
             return false;
         }
 
-        const auto Round = [&](Real32 Time, Ref<Interval> Piece)
+        const Vector2 Spot = Apart + Motion * Result.Entry;
+
+        if (Reach <= 0.0f || Abs(Spot.GetX()) <= Extent.GetX() || Abs(Spot.GetY()) <= Extent.GetY())
         {
-            const Vector2 Spot = Apart + Motion * Time;
-
-            if (Abs(Spot.GetX()) <= Extent.GetX() || Abs(Spot.GetY()) <= Extent.GetY())
-            {
-                return true;
-            }
-
-            const Vector2 Corner(Spot.GetX() < 0.0f ? -Extent.GetX() : Extent.GetX(),
-                                 Spot.GetY() < 0.0f ? -Extent.GetY() : Extent.GetY());
-            return NarrowRound(Apart - Corner, Reach, Motion, Piece);
-        };
-
-        // The corner it comes in by decides when it enters, and the one it goes out by when it leaves.
-        Interval Enter = Result;
-        Interval Leave = Result;
-
-        if (!Round(Result.Entry, Enter) || !Round(Result.Leave, Leave))
-        {
-            return false;
+            return true;
         }
 
-        Result.Entry  = Enter.Entry;
-        Result.Normal = Enter.Normal;
-        Result.Leave  = Leave.Leave;
-
-        return Result.Entry <= Result.Leave;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Close(ConstRef<Interval> Result, Bool Met, Ref<Manifold3D> Contact)
-    {
-        // A pair that already shares a spot has no face to have come in through, which is Collide's business.
-        if (!Met || Result.Normal.IsAlmostZero())
-        {
-            return false;
-        }
-
-        Contact.SetNormal(Result.Normal);
-        Contact.SetTime(Max(Result.Entry, 0.0f));
-
-        return true;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Sweep::Close(ConstRef<Interval> Result, Bool Met, Ref<Manifold2D> Contact)
-    {
-        if (!Met || Result.Normal.IsAlmostZero())
-        {
-            return false;
-        }
-
-        Contact.SetNormal(Result.Normal.GetXZ());
-        Contact.SetTime(Max(Result.Entry, 0.0f));
-
-        return true;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    template<typename Form, typename Vector>
-    Real32 Sweep::Free(
-        ConstRef<Form>           First,
-        ConstRef<Form>           Second,
-        Vector                   Motion,
-        Real32                   Skin,
-        Ref<AnyManifold<Vector>> Contact)
-    {
-        // A pair that already shares a spot is only kept from going deeper, its contact carrying the way out.
-        if (Collide::Test(First, Second, Contact))
-        {
-            return Vector::Dot(Motion, Contact.GetNormal()) >= 0.0f ? 1.0f : 0.0f;
-        }
-
-        if (Test(First, Second, Motion, Contact))
-        {
-            // The motion stops a skin short, so a shape resting against a face can still be asked to slide along it.
-            const Real32 Closing = -Vector::Dot(Motion, Contact.GetNormal());
-            const Real32 Backoff = (Closing > kMinimumReach ? Skin / Closing : 0.0f);
-
-            return Clamp(Contact.GetTime() - Backoff, 0.0f, 1.0f);
-        }
-        return 1.0f;
+        // A motion that comes in past two sides meets the round corner between them, or nothing at all.
+        const Vector2 Corner(Spot.GetX() < 0.0f ? -Extent.GetX() : Extent.GetX(),
+                             Spot.GetY() < 0.0f ? -Extent.GetY() : Extent.GetY());
+        return NarrowRound(Apart - Corner, Reach, Motion, Result);
     }
 }

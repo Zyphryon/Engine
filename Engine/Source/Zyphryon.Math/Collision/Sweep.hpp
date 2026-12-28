@@ -31,43 +31,31 @@ inline namespace ZyMath
 
     public:
 
-        /// \brief Finds where a moving box first meets a standing box.
+        /// \brief Finds where a moving hull first meets a standing one.
         ///
-        /// \param First   The volume being moved.
-        /// \param Second  The volume standing in its way.
-        /// \param Motion  The whole displacement of the first volume, in world units.
+        /// \param First   The hull being moved.
+        /// \param Second  The hull standing in its way.
+        /// \param Motion  The whole displacement of the first hull, in world units.
         /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
         /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Box> First, ConstRef<Box> Second, Vector3 Motion, Ref<Manifold3D> Contact);
+        static Bool Test(ConstRef<Hull> First, ConstRef<Hull> Second, Vector3 Motion, Ref<Manifold3D> Contact);
 
-        /// \brief Finds where a moving cylinder first meets a standing cylinder.
+        /// \brief Finds how much of a motion a hull may take before it comes within a skin of a standing one.
         ///
-        /// \param First   The volume being moved.
-        /// \param Second  The volume standing in its way.
-        /// \param Motion  The whole displacement of the first volume, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Cylinder> First, ConstRef<Cylinder> Second, Vector3 Motion, Ref<Manifold3D> Contact);
+        /// \param First   The hull being moved.
+        /// \param Second  The hull standing in its way.
+        /// \param Motion  The whole displacement of the first hull, in world units.
+        /// \param Skin    The gap the motion stops short of the contact by, in world units.
+        /// \param Contact Receives how the two meet, with a depth above zero when they already share a spot.
+        /// \return The fraction of the motion that is free, from 0 to 1, which is 0 for one sinking further in.
+        static Real32 Cast(
+            ConstRef<Hull>  First,
+            ConstRef<Hull>  Second,
+            Vector3         Motion,
+            Real32          Skin,
+            Ref<Manifold3D> Contact);
 
-        /// \brief Finds where a moving cylinder first meets a standing box.
-        ///
-        /// \param First   The volume being moved.
-        /// \param Second  The volume standing in its way.
-        /// \param Motion  The whole displacement of the first volume, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Cylinder> First, ConstRef<Box> Second, Vector3 Motion, Ref<Manifold3D> Contact);
-
-        /// \brief Finds where a moving box first meets a standing cylinder.
-        ///
-        /// \param First   The volume being moved.
-        /// \param Second  The volume standing in its way.
-        /// \param Motion  The whole displacement of the first volume, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Box> First, ConstRef<Cylinder> Second, Vector3 Motion, Ref<Manifold3D> Contact);
-
-        /// \brief Finds where a moving volume of any kind first meets a standing one, by the test their pair has.
+        /// \brief Finds where a moving volume of any kind first meets a standing one.
         ///
         /// \param First   The volume being moved.
         /// \param Second  The volume standing in its way.
@@ -91,43 +79,7 @@ inline namespace ZyMath
             Real32            Skin,
             Ref<Manifold3D>   Contact);
 
-        /// \brief Finds where a moving rectangle first meets a standing rectangle.
-        ///
-        /// \param First   The shape being moved.
-        /// \param Second  The shape standing in its way.
-        /// \param Motion  The whole displacement of the first shape, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Rect> First, ConstRef<Rect> Second, Vector2 Motion, Ref<Manifold2D> Contact);
-
-        /// \brief Finds where a moving circle first meets a standing circle.
-        ///
-        /// \param First   The shape being moved.
-        /// \param Second  The shape standing in its way.
-        /// \param Motion  The whole displacement of the first shape, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Circle> First, ConstRef<Circle> Second, Vector2 Motion, Ref<Manifold2D> Contact);
-
-        /// \brief Finds where a moving circle first meets a standing rectangle.
-        ///
-        /// \param First   The shape being moved.
-        /// \param Second  The shape standing in its way.
-        /// \param Motion  The whole displacement of the first shape, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Circle> First, ConstRef<Rect> Second, Vector2 Motion, Ref<Manifold2D> Contact);
-
-        /// \brief Finds where a moving rectangle first meets a standing circle.
-        ///
-        /// \param First   The shape being moved.
-        /// \param Second  The shape standing in its way.
-        /// \param Motion  The whole displacement of the first shape, in world units.
-        /// \param Contact Receives the face met and the time, its depth untouched, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Test(ConstRef<Rect> First, ConstRef<Circle> Second, Vector2 Motion, Ref<Manifold2D> Contact);
-
-        /// \brief Finds where a moving flat shape of any kind first meets a standing one, by the test their pair has.
+        /// \brief Finds where a moving flat shape of any kind first meets a standing one.
         ///
         /// \param First   The shape being moved.
         /// \param Second  The shape standing in its way.
@@ -188,43 +140,11 @@ inline namespace ZyMath
         /// \brief Narrows the interval to a rectangle grown by a radius, which is a larger one with round corners.
         ///
         /// \param Apart  The offset between the two shapes across the ground.
-        /// \param Extent The half-size of the rectangle across the ground.
-        /// \param Reach  The radius the rectangle is grown by.
+        /// \param Extent The half-size of the rectangle across the ground, or zero for a circle.
+        /// \param Reach  The radius the rectangle is grown by, or zero for square corners.
         /// \param Motion The displacement of the first shape across the ground.
-        /// \param Result Receives the narrowed interval, which stands for nothing when none of the motion survives.
+        /// \param Result Receives the entry and the face met, its leave good for no narrowing after this one.
         /// \return `true` if any of the motion survives the narrowing, `false` otherwise.
         static Bool NarrowGrown(Vector2 Apart, Vector2 Extent, Real32 Reach, Vector2 Motion, Ref<Interval> Result);
-
-        /// \brief Settles a narrowed interval into the contact two volumes meet by.
-        ///
-        /// \param Result  The interval every narrowing left behind.
-        /// \param Met     `true` when each narrowing in turn kept some of the motion, `false` once one emptied it.
-        /// \param Contact Receives the face met and the time, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Close(ConstRef<Interval> Result, Bool Met, Ref<Manifold3D> Contact);
-
-        /// \brief Settles a narrowed interval into the contact two flat shapes meet by, its way out read off x and z.
-        ///
-        /// \param Result  The interval every narrowing left behind.
-        /// \param Met     `true` when each narrowing in turn kept some of the motion, `false` once one emptied it.
-        /// \param Contact Receives the face met and the time, unchanged when they never meet.
-        /// \return `true` if the two meet within the motion, `false` when they never do or already overlap.
-        static Bool Close(ConstRef<Interval> Result, Bool Met, Ref<Manifold2D> Contact);
-
-        /// \brief Finds how much of a motion a shape may take before it comes within a skin, which both casts share.
-        ///
-        /// \param First   The shape being moved.
-        /// \param Second  The shape standing in its way.
-        /// \param Motion  The whole displacement of the first shape, in world units.
-        /// \param Skin    The gap the motion stops short of the contact by, in world units.
-        /// \param Contact Receives how the two meet, with a depth above zero when they already share a spot.
-        /// \return The fraction of the motion that is free, from 0 to 1, which is 0 for one sinking further in.
-        template<typename Form, typename Vector>
-        static Real32 Free(
-            ConstRef<Form>           First,
-            ConstRef<Form>           Second,
-            Vector                   Motion,
-            Real32                   Skin,
-            Ref<AnyManifold<Vector>> Contact);
     };
 }
