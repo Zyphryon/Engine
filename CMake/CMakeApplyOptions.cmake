@@ -6,6 +6,13 @@
 ## For a copy, see <https://opensource.org/licenses/MIT>.
 ## -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+IF    (MSVC)
+
+    STRING(REPLACE "/Ob1" "/Ob2" FLAGS "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
+    SET(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${FLAGS}" CACHE STRING "The C++ flags of RelWithDebInfo." FORCE)
+
+ENDIF ()
+
 # Applies the engine's standard compiler and linker settings to a target.
 #
 # Configurations:
