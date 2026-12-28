@@ -437,8 +437,6 @@ namespace ZyAudio
         if (FAILED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         {
             LOG_E("Audio: Failed to initialize COM");
-
-            Close();
             return false;
         }
 
@@ -451,7 +449,7 @@ namespace ZyAudio
         {
             LOG_E("Audio: Failed to create WASAPI device enumerator");
 
-            Close();
+            ::CoUninitialize();
             return false;
         }
 
@@ -471,12 +469,15 @@ namespace ZyAudio
 
     void Driver::Close()
     {
+        // COM stays started only while the enumerator is held, so without one there is nothing to end.
+        if (mBackend->Enumerator == nullptr)
+        {
+            return;
+        }
+
         Backend::WASAPIStop(* mBackend);
 
-        if (mBackend->Enumerator)
-        {
-            mBackend->Enumerator->UnregisterEndpointNotificationCallback(mBackend.Grab());
-        }
+        mBackend->Enumerator->UnregisterEndpointNotificationCallback(mBackend.Grab());
 
         WASAPIRelease(mBackend->Enumerator);
 

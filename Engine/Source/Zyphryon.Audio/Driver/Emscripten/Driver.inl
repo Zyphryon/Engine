@@ -35,6 +35,9 @@ namespace ZyAudio
         static constexpr UInt32 kBlock = 1024;
 #endif
 
+        /// `true` once the browser made the audio context, `false` while there is none to call.
+        Bool             Opened = false;
+
         /// The render callback the service installs, through which the mixer fills `Mix` each block.
         Driver::Callback Callback;
 
@@ -254,6 +257,7 @@ namespace ZyAudio
         mBackend->Scheduled = 0.0;
 
 #endif
+        mBackend->Opened = true;
         return true;
     }
 
@@ -262,6 +266,12 @@ namespace ZyAudio
 
     void Driver::Close()
     {
+        if (!mBackend->Opened)
+        {
+            return;
+        }
+        mBackend->Opened = false;
+
 #if defined(ZY_WEB_THREAD)
         emscripten_destroy_audio_context(mBackend->Context);
 #else
@@ -285,6 +295,12 @@ namespace ZyAudio
     void Driver::Advance([[maybe_unused]] Real64 Delta)
     {
 #if !defined(ZY_WEB_THREAD)
+
+        // A browser can refuse the context, which leaves the game running without sound.
+        if (!mBackend->Opened)
+        {
+            return;
+        }
 
         const Real64 Now = EM_ASM_DOUBLE(
         {
@@ -336,6 +352,11 @@ namespace ZyAudio
 
     void Driver::Suspend()
     {
+        if (!mBackend->Opened)
+        {
+            return;
+        }
+
 #if defined(ZY_WEB_THREAD)
         MAIN_THREAD_EM_ASM(
         {
@@ -351,6 +372,11 @@ namespace ZyAudio
 
     void Driver::Restore()
     {
+        if (!mBackend->Opened)
+        {
+            return;
+        }
+
 #if defined(ZY_WEB_THREAD)
         emscripten_resume_audio_context_async(mBackend->Context, nullptr, nullptr);
 #else
