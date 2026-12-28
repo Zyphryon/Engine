@@ -120,7 +120,13 @@ inline namespace ZyMath
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Matrix4x4 Matrix4x4::CreateOrthographic(Real32 Left, Real32 Right, Real32 Bottom, Real32 Top, Real32 ZNear, Real32 ZFar)
+    Matrix4x4 Matrix4x4::CreateOrthographic(
+        Real32 Left,
+        Real32 Right,
+        Real32 Bottom,
+        Real32 Top,
+        Real32 ZNear,
+        Real32 ZFar)
     {
         ZY_ASSERT(!::IsAlmostZero(Right - Left), "Invalid orthographic matrix: width is zero");
         ZY_ASSERT(!::IsAlmostZero(Top - Bottom), "Invalid orthographic matrix: height is zero");

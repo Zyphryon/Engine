@@ -222,7 +222,7 @@ inline namespace ZyMath
         /// \brief Adds another quaternion to this quaternion.
         ///
         /// \param Other The quaternion to add.
-        /// \return A new quaternion that is the sum of this quaternion and the input quaternion.
+        /// \return The sum of this quaternion and the input quaternion.
         ZY_INLINE Quaternion operator+(Quaternion Other) const
         {
             return Quaternion(mData + Other.mData);
@@ -230,7 +230,7 @@ inline namespace ZyMath
 
         /// \brief Negates the quaternion.
         ///
-        /// \return A new quaternion that is the negation of this quaternion.
+        /// \return The negation of this quaternion.
         ZY_INLINE Quaternion operator-() const
         {
             return Quaternion(- mData);
@@ -239,7 +239,7 @@ inline namespace ZyMath
         /// \brief Subtracts another quaternion from this quaternion.
         ///
         /// \param Other The quaternion to subtract.
-        /// \return A new quaternion that is the difference of the two quaternions.
+        /// \return The difference of the two quaternions.
         ZY_INLINE Quaternion operator-(Quaternion Other) const
         {
             return Quaternion(mData - Other.mData);
@@ -248,7 +248,7 @@ inline namespace ZyMath
         /// \brief Multiplies this quaternion by another (Hamilton product).
         ///
         /// \param Other The rotation applied before this one.
-        /// \return A new quaternion with the combined rotation.
+        /// \return The quaternion with the combined rotation.
         ZY_INLINE Quaternion operator*(Quaternion Other) const
         {
             ZY_ASSERT(IsNormalized(), "Quaternion must be normalized before rotating");
@@ -265,7 +265,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this quaternion by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new quaternion with the scalar multiplied by all components.
+        /// \return The quaternion with the scalar multiplied by all components.
         ZY_INLINE Quaternion operator*(Real32 Scalar) const
         {
             return Quaternion(mData * Scalar);
@@ -274,7 +274,7 @@ inline namespace ZyMath
         /// \brief Adds another quaternion to the current quaternion.
         ///
         /// \param Other The quaternion to add.
-        /// \return A reference to the updated quaternion.
+        /// \return This quaternion.
         ZY_INLINE Ref<Quaternion> operator+=(Quaternion Other)
         {
             mData += Other.mData;
@@ -284,7 +284,7 @@ inline namespace ZyMath
         /// \brief Subtracts another quaternion from the current quaternion.
         ///
         /// \param Other The quaternion to subtract.
-        /// \return A reference to the updated quaternion.
+        /// \return This quaternion.
         ZY_INLINE Ref<Quaternion> operator-=(Quaternion Other)
         {
             mData -= Other.mData;
@@ -294,7 +294,7 @@ inline namespace ZyMath
         /// \brief Multiplies this quaternion by another in place (Hamilton product).
         ///
         /// \param Other The rotation applied before this one.
-        /// \return A reference to the updated quaternion.
+        /// \return This quaternion.
         ZY_INLINE Ref<Quaternion> operator*=(Quaternion Other)
         {
             return (* this) = (* this) * Other;
@@ -303,7 +303,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this quaternion by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A reference to the updated quaternion.
+        /// \return This quaternion.
         ZY_INLINE Ref<Quaternion> operator*=(Real32 Scalar)
         {
             mData *= Scalar;

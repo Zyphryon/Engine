@@ -121,12 +121,10 @@ inline namespace ZyMath
 
     private:
 
-        /// \brief Represents four planes side by side, one register per coefficient, so all four are tested at once.
-        ///
-        /// \note The registers hold the X, Y and Z of the four normals, then the four distances.
+        /// \brief Represents four planes side by side, as the X, Y and Z of their normals and then their distances.
         using Quartet = Array<Vector4, 4>;
 
-        /// \brief Represents which of four normals point down each axis, one mask per axis, worked out once per frustum.
+        /// \brief Represents which of four normals point down each axis, one mask per axis, made once per frustum.
         using Facing  = Array<Vector4, 3>;
 
         /// \brief Scales four planes so each normal has unit length, leaving a plane with no normal as it is.

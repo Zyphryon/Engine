@@ -203,7 +203,8 @@ inline namespace ZyMath
             const Real32  Length    = Vector2::Dot(Direction, Direction);
 
             // Two points this near count as one, squared, measured against how large the coordinates at hand are.
-            const Real32 Extent = Max(1.0f, mStart.GetLengthSquared(), mEnd.GetLengthSquared(), Point.GetLengthSquared());
+            const Real32 Span   = Max(mStart.GetLengthSquared(), mEnd.GetLengthSquared());
+            const Real32 Extent = Max(1.0f, Span, Point.GetLengthSquared());
             const Real32 Reach  = kTolerance<Real32> * kTolerance<Real32> * Extent;
 
             // A line of no length is a point, which holds nothing but itself.
@@ -269,7 +270,7 @@ inline namespace ZyMath
         /// \brief Gets a unit line segment in a specified direction from the origin.
         ///
         /// \param Direction The direction vector for the unit line (will be normalized).
-        /// \return A unit line segment in the specified direction starting from origin.
+        /// \return The unit line segment in the specified direction starting from origin.
         ZY_INLINE static constexpr Line Unit(Vector2 Direction)
         {
             ZY_ASSERT(!Direction.IsAlmostZero(), "Direction must be non-zero");
@@ -279,7 +280,7 @@ inline namespace ZyMath
 
         /// \brief Gets a unit line segment along the X-axis from (0, 0) to (1, 0).
         ///
-        /// \return A unit line segment along the X-axis.
+        /// \return The unit line segment along the X-axis.
         ZY_INLINE static constexpr Line UnitX()
         {
             return Line(Vector2::Zero(), Vector2::UnitX());
@@ -287,7 +288,7 @@ inline namespace ZyMath
 
         /// \brief Gets a unit line segment along the Y-axis from (0, 0) to (0, 1).
         ///
-        /// \return A unit line segment along the Y-axis.
+        /// \return The unit line segment along the Y-axis.
         ZY_INLINE static constexpr Line UnitY()
         {
             return Line(Vector2::Zero(), Vector2::UnitY());
@@ -311,7 +312,7 @@ inline namespace ZyMath
         /// \param Start      The line at zero.
         /// \param End        The line at one.
         /// \param Percentage The interpolation percentage (range between 0 and 1).
-        /// \return A line interpolated between the start and end lines.
+        /// \return The line interpolated between the start and end lines.
         ZY_INLINE static constexpr Line Lerp(Line Start, Line End, Real32 Percentage)
         {
             ZY_ASSERT(Percentage >= 0.0f && Percentage <= 1.0f, "Percentage must be in [0, 1]");
@@ -330,11 +331,11 @@ inline namespace ZyMath
             const Vector4 RowX = Matrix.GetColumn(0);
             const Vector4 RowY = Matrix.GetColumn(1);
 
-            const Vector4 PointX(Source.mStart.GetX(), Source.mEnd.GetX(), 0.0f, 0.0f);
-            const Vector4 PointY(Source.mStart.GetY(), Source.mEnd.GetY(), 0.0f, 0.0f);
+            const Vector4 EndsX(Source.mStart.GetX(), Source.mEnd.GetX(), 0.0f, 0.0f);
+            const Vector4 EndsY(Source.mStart.GetY(), Source.mEnd.GetY(), 0.0f, 0.0f);
 
-            const Vector4 OutX = PointX * Vector4::SplatX(RowX) + PointY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
-            const Vector4 OutY = PointX * Vector4::SplatX(RowY) + PointY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
+            const Vector4 OutX = EndsX * Vector4::SplatX(RowX) + EndsY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
+            const Vector4 OutY = EndsX * Vector4::SplatX(RowY) + EndsY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
 
             return Line(Vector2(OutX.GetX(), OutY.GetX()), Vector2(OutX.GetY(), OutY.GetY()));
         }

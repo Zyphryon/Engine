@@ -89,7 +89,7 @@ inline namespace ZyMath
 
         /// \brief Computes the final transformation matrix.
         ///
-        /// \return A 4x3 transformation matrix that combines translation, scale, and rotation.
+        /// \return The 4x3 transformation matrix that combines translation, scale, and rotation.
         ZY_INLINE Matrix4x3 Compute() const
         {
             return Matrix4x3::FromTransform(mTranslation, mScale, mRotation);
@@ -98,7 +98,7 @@ inline namespace ZyMath
         /// \brief Sets the translation vector for the transform (Z component set to 0).
         ///
         /// \param Translation The translation to set.
-        /// \return A reference to this transform, modified by the new translation.
+        /// \return This transform, modified by the new translation.
         ZY_INLINE Ref<Transform> SetTranslation(Vector2 Translation)
         {
             mTranslation = Vector3(Translation, 0.0f);
@@ -108,7 +108,7 @@ inline namespace ZyMath
         /// \brief Sets the translation vector for the transform in 3D space.
         ///
         /// \param Translation The translation to set.
-        /// \return A reference to this transform, modified by the new translation.
+        /// \return This transform, modified by the new translation.
         ZY_INLINE Ref<Transform> SetTranslation(Vector3 Translation)
         {
             mTranslation = Translation;
@@ -126,7 +126,7 @@ inline namespace ZyMath
         /// \brief Sets the scale vector for the transform (Z scale = 1.0f).
         ///
         /// \param Scale The scale to set.
-        /// \return A reference to this transform, modified by the new scale.
+        /// \return This transform, modified by the new scale.
         ZY_INLINE Ref<Transform> SetScale(Vector2 Scale)
         {
             return SetScale(Vector3(Scale, 1.0f));
@@ -135,7 +135,7 @@ inline namespace ZyMath
         /// \brief Sets the scale vector for the transform.
         ///
         /// \param Scale The scale to set.
-        /// \return A reference to this transform, modified by the new scale.
+        /// \return This transform, modified by the new scale.
         ZY_INLINE Ref<Transform> SetScale(Vector3 Scale)
         {
             mScale = Scale;
@@ -153,7 +153,7 @@ inline namespace ZyMath
         /// \brief Sets the rotation for the transform.
         ///
         /// \param Rotation The rotation to set.
-        /// \return A reference to this transform, modified by the new rotation.
+        /// \return This transform, modified by the new rotation.
         ZY_INLINE Ref<Transform> SetRotation(Quaternion Rotation)
         {
             mRotation = Rotation;
@@ -171,7 +171,7 @@ inline namespace ZyMath
         /// \brief Translates the transform by the given 2D vector.
         ///
         /// \param Translation The 2D translation vector to apply.
-        /// \return A reference to this transform, modified by the translation.
+        /// \return This transform, modified by the translation.
         ZY_INLINE Ref<Transform> Translate(Vector2 Translation)
         {
             return Translate(Vector3(Translation, 0.0f));
@@ -180,7 +180,7 @@ inline namespace ZyMath
         /// \brief Translates the transform by the given 3D vector.
         ///
         /// \param Translation The 3D translation vector to apply.
-        /// \return A reference to this transform, modified by the translation.
+        /// \return This transform, modified by the translation.
         ZY_INLINE Ref<Transform> Translate(Vector3 Translation)
         {
             mTranslation += Translation;
@@ -190,7 +190,7 @@ inline namespace ZyMath
         /// \brief Scales the transform uniformly by a scalar value.
         ///
         /// \param Scalar The scalar value to apply as a scale factor.
-        /// \return A reference to this transform, modified by the scale.
+        /// \return This transform, modified by the scale.
         ZY_INLINE Ref<Transform> Scale(Real32 Scalar)
         {
             ZY_ASSERT(Scalar != 0.0f, "Scale factor must not be zero");
@@ -202,7 +202,7 @@ inline namespace ZyMath
         /// \brief Scales the transform non-uniformly by a 2D vector (Z scale = 1.0f).
         ///
         /// \param Vector The 2D scale factors to apply.
-        /// \return A reference to this transform, modified by the scale.
+        /// \return This transform, modified by the scale.
         ZY_INLINE Ref<Transform> Scale(Vector2 Vector)
         {
             return Scale(Vector3(Vector, 1.0f));
@@ -211,7 +211,7 @@ inline namespace ZyMath
         /// \brief Scales the transform non-uniformly by a 3D vector.
         ///
         /// \param Vector The 3D scale factors to apply.
-        /// \return A reference to this transform, modified by the scale.
+        /// \return This transform, modified by the scale.
         ZY_INLINE Ref<Transform> Scale(Vector3 Vector)
         {
             ZY_ASSERT(Vector.GetX() != 0.0f, "Scale X must not be zero");
@@ -225,7 +225,7 @@ inline namespace ZyMath
         /// \brief Rotates the transform in world space by the specified quaternion.
         ///
         /// \param Rotation The quaternion representing the rotation to apply.
-        /// \return A reference to this transform, modified by the rotation.
+        /// \return This transform, modified by the rotation.
         ZY_INLINE Ref<Transform> Rotate(Quaternion Rotation)
         {
             mRotation = Rotation * mRotation;
@@ -235,7 +235,7 @@ inline namespace ZyMath
         /// \brief Rotates the transform in world space by pitch and yaw (X = pitch, Y = yaw, in radians).
         ///
         /// \param Angles The 2D vector containing pitch (X) and yaw (Y) in radians.
-        /// \return A reference to this transform, modified by the rotation.
+        /// \return This transform, modified by the rotation.
         ZY_INLINE Ref<Transform> Rotate(Vector2 Angles)
         {
             return Rotate(Quaternion::FromEulerAngles(Vector3(Angles, 0.0f)));
@@ -244,7 +244,7 @@ inline namespace ZyMath
         /// \brief Rotates the transform in world space using Euler angles (X = pitch, Y = yaw, Z = roll, in radians).
         ///
         /// \param Angles The 3D vector containing Euler angles for rotation.
-        /// \return A reference to this transform, modified by the rotation.
+        /// \return This transform, modified by the rotation.
         ZY_INLINE Ref<Transform> Rotate(Vector3 Angles)
         {
             return Rotate(Quaternion::FromEulerAngles(Angles));
@@ -254,7 +254,7 @@ inline namespace ZyMath
         ///
         /// \param Rotation The angle to rotate by.
         /// \param Axis     The axis around which to rotate (must be normalized).
-        /// \return A reference to this transform, modified by the rotation.
+        /// \return This transform, modified by the rotation.
         ZY_INLINE Ref<Transform> Rotate(Angle Rotation, Vector3 Axis)
         {
             return Rotate(Quaternion::FromAngles(Rotation, Axis));
@@ -287,7 +287,7 @@ inline namespace ZyMath
         /// \param Start      The starting transformation.
         /// \param End        The ending transformation.
         /// \param Percentage The interpolation percentage (range between 0 and 1).
-        /// \return A transformation interpolated between the start and end transformations.
+        /// \return The transformation interpolated between the start and end transformations.
         ZY_INLINE static Transform Lerp(ConstRef<Transform> Start, ConstRef<Transform> End, Real32 Percentage)
         {
             const Vector3    Translation = ::Lerp(Start.GetTranslation(), End.GetTranslation(), Percentage);

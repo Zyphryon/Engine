@@ -50,9 +50,7 @@ inline namespace ZyMath
         {
         }
 
-        /// \brief Aims the tween at a new value, starting over from wherever it now stands.
-        ///
-        /// \note The delay is kept, so the tween holds where it stands for the whole delay again before it moves.
+        /// \brief Aims the tween at a new value, starting over from where it is now with its whole delay.
         ///
         /// \param End  The target value of the tween.
         /// \param Time The total duration of the tween in seconds.

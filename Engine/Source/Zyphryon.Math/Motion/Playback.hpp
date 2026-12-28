@@ -160,9 +160,7 @@ inline namespace ZyMath
 
         /// \brief Sets how many laps a looping or mirrored cursor runs before it stops.
         ///
-        /// \note A mirrored lap is one pass in one direction, so two laps run there and back.
-        ///
-        /// \param Laps The number of laps, where `0` runs forever.
+        /// \param Laps The number of laps, each one pass in one direction, where `0` runs forever.
         ZY_INLINE void SetLaps(UInt32 Laps)
         {
             mLaps = Laps;

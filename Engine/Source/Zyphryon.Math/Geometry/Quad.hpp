@@ -108,7 +108,7 @@ inline namespace ZyMath
 
         /// \brief Calculates the axis-aligned bounding rectangle that contains the quadrilateral.
         ///
-        /// \return A Rect representing the bounding box that contains all corners of the quadrilateral.
+        /// \return The Rect representing the bounding box that contains all corners of the quadrilateral.
         ZY_INLINE constexpr Rect GetBoundaries() const
         {
             const Real32 MinX = ::Min(mCorners[0].GetX(), mCorners[1].GetX(), mCorners[2].GetX(), mCorners[3].GetX());
@@ -191,9 +191,7 @@ inline namespace ZyMath
 
         /// \brief Checks if this quadrilateral intersects with another quadrilateral.
         ///
-        /// \note Both quadrilaterals must be parallelograms, since only two edges of each are tested.
-        ///
-        /// \param Other The other quadrilateral to check.
+        /// \param Other The other quadrilateral to check, a parallelogram as this one has to be.
         /// \return `true` if the quadrilaterals overlap or touch, `false` otherwise.
         ZY_INLINE constexpr Bool Test(ConstRef<Quad> Other) const
         {
@@ -225,7 +223,7 @@ inline namespace ZyMath
 
         /// \brief Gets an empty quadrilateral.
         ///
-        /// \return An empty quadrilateral.
+        /// \return The empty quadrilateral.
         ZY_INLINE static constexpr Quad Zero()
         {
             return Quad(Vector2(0.0f, 0.0f), Vector2(0.0f, 0.0f), Vector2(0.0f, 0.0f), Vector2(0.0f, 0.0f));
@@ -233,7 +231,7 @@ inline namespace ZyMath
 
         /// \brief Gets the unit quadrilateral with size 1.
         ///
-        /// \return A unit quadrilateral.
+        /// \return The unit quadrilateral.
         ZY_INLINE static constexpr Quad One()
         {
             return Quad(Vector2(0.0f, 0.0f), Vector2(1.0f, 0.0f), Vector2(1.0f, 1.0f), Vector2(0.0f, 1.0f));
@@ -243,7 +241,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first quadrilateral.
         /// \param Second The second quadrilateral.
-        /// \return A quadrilateral with the component-wise minimum values.
+        /// \return The quadrilateral with the component-wise minimum values.
         ZY_INLINE static constexpr Quad Min(ConstRef<Quad> First, ConstRef<Quad> Second)
         {
             return Quad(Vector2::Min(First.mCorners[0], Second.mCorners[0]),
@@ -256,7 +254,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first quadrilateral.
         /// \param Second The second quadrilateral.
-        /// \return A quadrilateral with the component-wise maximum values.
+        /// \return The quadrilateral with the component-wise maximum values.
         ZY_INLINE static constexpr Quad Max(ConstRef<Quad> First, ConstRef<Quad> Second)
         {
             return Quad(Vector2::Max(First.mCorners[0], Second.mCorners[0]),
@@ -270,7 +268,7 @@ inline namespace ZyMath
         /// \param Start      The quadrilateral at zero.
         /// \param End        The quadrilateral at one.
         /// \param Percentage The interpolation percentage (range between 0 and 1).
-        /// \return A quadrilateral interpolated between the start and end quads.
+        /// \return The quadrilateral interpolated between the start and end quads.
         ZY_INLINE static constexpr Quad Lerp(ConstRef<Quad> Start, ConstRef<Quad> End, Real32 Percentage)
         {
             return Quad(::Lerp(Start.mCorners[0], End.mCorners[0], Percentage),
@@ -283,19 +281,19 @@ inline namespace ZyMath
         ///
         /// \param Source The rectangle to transform.
         /// \param Matrix The affine transformation matrix to apply.
-        /// \return A quadrilateral resulting from transforming the rectangle with the matrix.
+        /// \return The quadrilateral resulting from transforming the rectangle with the matrix.
         ZY_INLINE static Quad Transform(Rect Source, ConstRef<Matrix4x3> Matrix)
         {
-            const Vector4 CornerX(Source.GetMinimumX(), Source.GetMaximumX(),
-                                  Source.GetMaximumX(), Source.GetMinimumX());
-            const Vector4 CornerY(Source.GetMinimumY(), Source.GetMinimumY(),
-                                  Source.GetMaximumY(), Source.GetMaximumY());
+            const Vector4 PointX(Source.GetMinimumX(), Source.GetMaximumX(),
+                                 Source.GetMaximumX(), Source.GetMinimumX());
+            const Vector4 PointY(Source.GetMinimumY(), Source.GetMinimumY(),
+                                 Source.GetMaximumY(), Source.GetMaximumY());
 
             const Vector4 RowX = Matrix.GetColumn(0);
             const Vector4 RowY = Matrix.GetColumn(1);
 
-            const Vector4 PX = CornerX * Vector4::SplatX(RowX) + CornerY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
-            const Vector4 PY = CornerX * Vector4::SplatX(RowY) + CornerY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
+            const Vector4 PX = PointX * Vector4::SplatX(RowX) + PointY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
+            const Vector4 PY = PointX * Vector4::SplatX(RowY) + PointY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
 
             ZY_ALIGN(16) Real32 VectorX[4];
             ZY_ALIGN(16) Real32 VectorY[4];
@@ -312,7 +310,7 @@ inline namespace ZyMath
         ///
         /// \param Source The rectangle to transform.
         /// \param Matrix The 3x2 transformation matrix to apply.
-        /// \return A quadrilateral resulting from transforming the rectangle with the matrix.
+        /// \return The quadrilateral resulting from transforming the rectangle with the matrix.
         ZY_INLINE static constexpr Quad Transform(Rect Source, ConstRef<Matrix3x2> Matrix)
         {
             const Real32 MinX = Source.GetMinimumX();

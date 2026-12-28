@@ -76,7 +76,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-top-front corner (0.0, 1.0, 1.0).
         ///
-        /// \return A pivot point representing the left-top-front corner.
+        /// \return The left-top-front corner.
         ZY_INLINE static constexpr Pivot3D LeftTopFront()
         {
             return Pivot3D(0.0f, 1.0f, 1.0f);
@@ -84,7 +84,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-top-middle edge (0.0, 1.0, 0.5).
         ///
-        /// \return A pivot point representing the left-top-middle edge.
+        /// \return The left-top-middle edge.
         ZY_INLINE static constexpr Pivot3D LeftTopMiddle()
         {
             return Pivot3D(0.0f, 1.0f, 0.5f);
@@ -92,7 +92,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-top-back corner (0.0, 1.0, 0.0).
         ///
-        /// \return A pivot point representing the left-top-back corner.
+        /// \return The left-top-back corner.
         ZY_INLINE static constexpr Pivot3D LeftTopBack()
         {
             return Pivot3D(0.0f, 1.0f, 0.0f);
@@ -100,7 +100,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-middle-front edge (0.0, 0.5, 1.0).
         ///
-        /// \return A pivot point representing the left-middle-front edge.
+        /// \return The left-middle-front edge.
         ZY_INLINE static constexpr Pivot3D LeftMiddleFront()
         {
             return Pivot3D(0.0f, 0.5f, 1.0f);
@@ -108,7 +108,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-middle-middle face (0.0, 0.5, 0.5).
         ///
-        /// \return A pivot point representing the left-middle-middle face.
+        /// \return The left-middle-middle face.
         ZY_INLINE static constexpr Pivot3D LeftMiddleMiddle()
         {
             return Pivot3D(0.0f, 0.5f, 0.5f);
@@ -116,7 +116,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-middle-back edge (0.0, 0.5, 0.0).
         ///
-        /// \return A pivot point representing the left-middle-back edge.
+        /// \return The left-middle-back edge.
         ZY_INLINE static constexpr Pivot3D LeftMiddleBack()
         {
             return Pivot3D(0.0f, 0.5f, 0.0f);
@@ -124,7 +124,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-bottom-front corner (0.0, 0.0, 1.0).
         ///
-        /// \return A pivot point representing the left-bottom-front corner.
+        /// \return The left-bottom-front corner.
         ZY_INLINE static constexpr Pivot3D LeftBottomFront()
         {
             return Pivot3D(0.0f, 0.0f, 1.0f);
@@ -132,7 +132,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-bottom-middle edge (0.0, 0.0, 0.5).
         ///
-        /// \return A pivot point representing the left-bottom-middle edge.
+        /// \return The left-bottom-middle edge.
         ZY_INLINE static constexpr Pivot3D LeftBottomMiddle()
         {
             return Pivot3D(0.0f, 0.0f, 0.5f);
@@ -140,7 +140,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-bottom-back corner (0.0, 0.0, 0.0).
         ///
-        /// \return A pivot point representing the left-bottom-back corner.
+        /// \return The left-bottom-back corner.
         ZY_INLINE static constexpr Pivot3D LeftBottomBack()
         {
             return Pivot3D(0.0f, 0.0f, 0.0f);
@@ -148,7 +148,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-top-front edge (0.5, 1.0, 1.0).
         ///
-        /// \return A pivot point representing the center-top-front edge.
+        /// \return The center-top-front edge.
         ZY_INLINE static constexpr Pivot3D CenterTopFront()
         {
             return Pivot3D(0.5f, 1.0f, 1.0f);
@@ -156,7 +156,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-top-middle face (0.5, 1.0, 0.5).
         ///
-        /// \return A pivot point representing the center-top-middle face.
+        /// \return The center-top-middle face.
         ZY_INLINE static constexpr Pivot3D CenterTopMiddle()
         {
             return Pivot3D(0.5f, 1.0f, 0.5f);
@@ -164,7 +164,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-top-back edge (0.5, 1.0, 0.0).
         ///
-        /// \return A pivot point representing the center-top-back edge.
+        /// \return The center-top-back edge.
         ZY_INLINE static constexpr Pivot3D CenterTopBack()
         {
             return Pivot3D(0.5f, 1.0f, 0.0f);
@@ -172,7 +172,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-middle-front face (0.5, 0.5, 1.0).
         ///
-        /// \return A pivot point representing the center-middle-front face.
+        /// \return The center-middle-front face.
         ZY_INLINE static constexpr Pivot3D CenterMiddleFront()
         {
             return Pivot3D(0.5f, 0.5f, 1.0f);
@@ -180,7 +180,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center (0.5, 0.5, 0.5).
         ///
-        /// \return A pivot point representing the center.
+        /// \return The center.
         ZY_INLINE static constexpr Pivot3D CenterMiddleMiddle()
         {
             return Pivot3D(0.5f, 0.5f, 0.5f);
@@ -188,7 +188,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-middle-back face (0.5, 0.5, 0.0).
         ///
-        /// \return A pivot point representing the center-middle-back face.
+        /// \return The center-middle-back face.
         ZY_INLINE static constexpr Pivot3D CenterMiddleBack()
         {
             return Pivot3D(0.5f, 0.5f, 0.0f);
@@ -196,7 +196,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-bottom-front edge (0.5, 0.0, 1.0).
         ///
-        /// \return A pivot point representing the center-bottom-front edge.
+        /// \return The center-bottom-front edge.
         ZY_INLINE static constexpr Pivot3D CenterBottomFront()
         {
             return Pivot3D(0.5f, 0.0f, 1.0f);
@@ -204,7 +204,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-bottom-middle face (0.5, 0.0, 0.5).
         ///
-        /// \return A pivot point representing the center-bottom-middle face.
+        /// \return The center-bottom-middle face.
         ZY_INLINE static constexpr Pivot3D CenterBottomMiddle()
         {
             return Pivot3D(0.5f, 0.0f, 0.5f);
@@ -212,7 +212,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-bottom-back edge (0.5, 0.0, 0.0).
         ///
-        /// \return A pivot point representing the center-bottom-back edge.
+        /// \return The center-bottom-back edge.
         ZY_INLINE static constexpr Pivot3D CenterBottomBack()
         {
             return Pivot3D(0.5f, 0.0f, 0.0f);
@@ -220,7 +220,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-top-front corner (1.0, 1.0, 1.0).
         ///
-        /// \return A pivot point representing the right-top-front corner.
+        /// \return The right-top-front corner.
         ZY_INLINE static constexpr Pivot3D RightTopFront()
         {
             return Pivot3D(1.0f, 1.0f, 1.0f);
@@ -228,7 +228,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-top-middle edge (1.0, 1.0, 0.5).
         ///
-        /// \return A pivot point representing the right-top-middle edge.
+        /// \return The right-top-middle edge.
         ZY_INLINE static constexpr Pivot3D RightTopMiddle()
         {
             return Pivot3D(1.0f, 1.0f, 0.5f);
@@ -236,7 +236,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-top-back corner (1.0, 1.0, 0.0).
         ///
-        /// \return A pivot point representing the right-top-back corner.
+        /// \return The right-top-back corner.
         ZY_INLINE static constexpr Pivot3D RightTopBack()
         {
             return Pivot3D(1.0f, 1.0f, 0.0f);
@@ -244,7 +244,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-middle-front edge (1.0, 0.5, 1.0).
         ///
-        /// \return A pivot point representing the right-middle-front edge.
+        /// \return The right-middle-front edge.
         ZY_INLINE static constexpr Pivot3D RightMiddleFront()
         {
             return Pivot3D(1.0f, 0.5f, 1.0f);
@@ -252,7 +252,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-middle-middle face (1.0, 0.5, 0.5).
         ///
-        /// \return A pivot point representing the right-middle-middle face.
+        /// \return The right-middle-middle face.
         ZY_INLINE static constexpr Pivot3D RightMiddleMiddle()
         {
             return Pivot3D(1.0f, 0.5f, 0.5f);
@@ -260,7 +260,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-middle-back edge (1.0, 0.5, 0.0).
         ///
-        /// \return A pivot point representing the right-middle-back edge.
+        /// \return The right-middle-back edge.
         ZY_INLINE static constexpr Pivot3D RightMiddleBack()
         {
             return Pivot3D(1.0f, 0.5f, 0.0f);
@@ -268,7 +268,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-bottom-front corner (1.0, 0.0, 1.0).
         ///
-        /// \return A pivot point representing the right-bottom-front corner.
+        /// \return The right-bottom-front corner.
         ZY_INLINE static constexpr Pivot3D RightBottomFront()
         {
             return Pivot3D(1.0f, 0.0f, 1.0f);
@@ -276,7 +276,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-bottom-middle edge (1.0, 0.0, 0.5).
         ///
-        /// \return A pivot point representing the right-bottom-middle edge.
+        /// \return The right-bottom-middle edge.
         ZY_INLINE static constexpr Pivot3D RightBottomMiddle()
         {
             return Pivot3D(1.0f, 0.0f, 0.5f);
@@ -284,7 +284,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-bottom-back corner (1.0, 0.0, 0.0).
         ///
-        /// \return A pivot point representing the right-bottom-back corner.
+        /// \return The right-bottom-back corner.
         ZY_INLINE static constexpr Pivot3D RightBottomBack()
         {
             return Pivot3D(1.0f, 0.0f, 0.0f);

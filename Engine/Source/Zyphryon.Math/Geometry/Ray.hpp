@@ -168,7 +168,7 @@ inline namespace ZyMath
 
         /// \brief Gets a ray that travels nowhere, which fails \ref IsValid and must not be cast.
         ///
-        /// \return A ray with a zero direction.
+        /// \return The ray with a zero direction.
         ZY_INLINE static constexpr Ray Invalid()
         {
             return Ray(Vector3::Zero(), Vector3::Zero());
@@ -281,11 +281,9 @@ inline namespace ZyMath
 
         /// \brief Finds the nearest intersection between a ray and a sphere.
         ///
-        /// \note An origin inside the sphere yields a distance of zero rather than the exit distance.
-        ///
         /// \param Source   The ray to cast.
         /// \param Volume   The sphere to test against.
-        /// \param Distance Receives the distance to the entry point, unchanged when the ray misses.
+        /// \param Distance Receives the distance to the entry point, zero from inside and unchanged on a miss.
         /// \param Limit    The furthest distance along the ray to consider.
         /// \return `true` if the ray meets the sphere within the limit, `false` otherwise.
         ZY_INLINE static Bool Intersects(

@@ -176,7 +176,7 @@ inline namespace ZyMath
         /// \brief Gets a mutable reference to a column vector.
         ///
         /// \param Column The zero-based column index (0-2).
-        /// \return A mutable reference to the requested column vector.
+        /// \return The mutable reference to the requested column vector.
         ZY_INLINE Ref<Vector4> GetColumn(UInt32 Column)
         {
             ZY_ASSERT(Column < 3, "GetColumn index out of range");
@@ -302,7 +302,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A new matrix that is the product of the two matrices.
+        /// \return The product of the two matrices.
         ZY_INLINE Matrix4x3 operator*(ConstRef<Matrix4x3> Other) const
         {
             return Matrix4x3(
@@ -325,7 +325,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix in-place.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A reference to the updated matrix.
+        /// \return This matrix.
         ZY_INLINE Ref<Matrix4x3> operator*=(ConstRef<Matrix4x3> Other)
         {
             return (* this) = (* this) * Other;
@@ -451,7 +451,7 @@ inline namespace ZyMath
         /// \param Eye   The camera position in world space.
         /// \param Focus The target position the camera looks toward.
         /// \param Up    The world-space up direction (must be normalized and non-parallel to the view direction).
-        /// \return A look-at view matrix.
+        /// \return The look-at view matrix.
         ZY_INLINE static Matrix4x3 CreateLook(Vector3 Eye, Vector3 Focus, Vector3 Up)
         {
             return CreateDirection(Eye, Vector3::Normalize(Focus - Eye), Up);
@@ -462,7 +462,7 @@ inline namespace ZyMath
         /// \param Eye       The camera position in world space.
         /// \param Direction The normalized forward direction the camera is facing.
         /// \param Up        The world-space up direction (must be normalized and non-parallel to Direction).
-        /// \return A view matrix oriented along the given direction.
+        /// \return The view matrix oriented along the given direction.
         static Matrix4x3 CreateDirection(Vector3 Eye, Vector3 Direction, Vector3 Up);
 
         /// \brief Computes the inverse of the matrix.
@@ -482,7 +482,7 @@ inline namespace ZyMath
         /// \brief Packs a matrix into the twelve loose floats a shader reads a `float4x3` from.
         ///
         /// \param Matrix The matrix to pack, whose stored columns are its rows.
-        /// \return Each row of the basis followed by its translation, three times over.
+        /// \return The rows of the basis, each followed by its translation.
         ZY_INLINE static Array<Real32, 12> Pack(ConstRef<Matrix4x3> Matrix)
         {
             ZY_ALIGN(16) Array<Real32, 12> Result;
@@ -512,7 +512,7 @@ inline namespace ZyMath
         /// \param AxisY  The direction local Y runs along, its length the scale along it.
         /// \param AxisZ  The direction local Z runs along, its length the scale along it.
         /// \param Origin The place the local origin ends up at.
-        /// \return A matrix that lays local space out along the given axes from the given origin.
+        /// \return The matrix that lays local space out along the given axes from the given origin.
         ZY_INLINE static Matrix4x3 FromAxes(Vector3 AxisX, Vector3 AxisY, Vector3 AxisZ, Vector3 Origin)
         {
             return Matrix4x3(
@@ -536,7 +536,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world X axis (pitch).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the X axis.
+        /// \return The matrix that rotates about the X axis.
         ZY_INLINE static Matrix4x3 FromRotationX(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -551,7 +551,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world Y axis (yaw).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the Y axis.
+        /// \return The matrix that rotates about the Y axis.
         ZY_INLINE static Matrix4x3 FromRotationY(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -566,7 +566,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world Z axis (roll).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the Z axis.
+        /// \return The matrix that rotates about the Z axis.
         ZY_INLINE static Matrix4x3 FromRotationZ(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -636,7 +636,11 @@ inline namespace ZyMath
         /// \param Scale       The per-axis scale factors.
         /// \param Rotation    The rotation quaternion (should be normalized).
         /// \return The combined TRS transformation matrix built around the given origin.
-        ZY_INLINE static Matrix4x3 FromTransform(Vector3 Origin, Vector3 Translation, Vector3 Scale, Quaternion Rotation)
+        ZY_INLINE static Matrix4x3 FromTransform(
+            Vector3    Origin,
+            Vector3    Translation,
+            Vector3    Scale,
+            Quaternion Rotation)
         {
             const Matrix4x3 Matrix = FromTransform(Translation, Scale, Rotation);
 

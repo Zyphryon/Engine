@@ -125,7 +125,7 @@ inline namespace ZyMath
 
         /// \brief Gets the run's frames.
         ///
-        /// \return A read-only view over the frames, in the order they are shown.
+        /// \return The read-only view over the frames, in the order they are shown.
         ZY_INLINE ConstSpan<Frame> GetFrames() const
         {
             return mFrames;

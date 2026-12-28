@@ -357,7 +357,7 @@ inline namespace ZyMath
         /// \brief Adds another rectangle to this rectangle.
         ///
         /// \param Other The rectangle to add.
-        /// \return A new rectangle that is the sum of the two rectangles.
+        /// \return The sum of the two rectangles.
         ZY_INLINE constexpr AnyRect operator+(AnyRect Other) const
         {
             return AnyRect(mMinimumX + Other.mMinimumX,
@@ -369,7 +369,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar to all coordinates of this rectangle.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A new rectangle with the scalar added to all coordinates.
+        /// \return The rectangle with the scalar added to all coordinates.
         ZY_INLINE constexpr AnyRect operator+(Type Scalar) const
         {
             return AnyRect(mMinimumX + Scalar, mMinimumY + Scalar, mMaximumX + Scalar, mMaximumY + Scalar);
@@ -378,7 +378,7 @@ inline namespace ZyMath
         /// \brief Adds a vector to all coordinates of this rectangle.
         ///
         /// \param Vector The vector to add.
-        /// \return A new rectangle with the vector added to all coordinates.
+        /// \return The rectangle with the vector added to all coordinates.
         ZY_INLINE constexpr AnyRect operator+(AnyVector2<Type> Vector) const
         {
             return AnyRect(mMinimumX + Vector.GetX(),
@@ -390,7 +390,7 @@ inline namespace ZyMath
         /// \brief Subtracts another rectangle from this rectangle.
         ///
         /// \param Other The rectangle to subtract.
-        /// \return A new rectangle that is the difference of the two rectangles.
+        /// \return The difference of the two rectangles.
         ZY_INLINE constexpr AnyRect operator-(AnyRect Other) const
         {
             return AnyRect(mMinimumX - Other.mMinimumX,
@@ -402,7 +402,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar from all coordinates of this rectangle.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A new rectangle with the scalar subtracted from all coordinates.
+        /// \return The rectangle with the scalar subtracted from all coordinates.
         ZY_INLINE constexpr AnyRect operator-(Type Scalar) const
         {
             return AnyRect(mMinimumX - Scalar, mMinimumY - Scalar, mMaximumX - Scalar, mMaximumY - Scalar);
@@ -411,7 +411,7 @@ inline namespace ZyMath
         /// \brief Subtracts a vector from all coordinates of this rectangle.
         ///
         /// \param Vector The vector to subtract.
-        /// \return A new rectangle with the vector subtracted from all coordinates.
+        /// \return The rectangle with the vector subtracted from all coordinates.
         ZY_INLINE constexpr AnyRect operator-(AnyVector2<Type> Vector) const
         {
             return AnyRect(mMinimumX - Vector.GetX(),
@@ -423,7 +423,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this rectangle by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new rectangle with all coordinates multiplied by the scalar.
+        /// \return The rectangle with all coordinates multiplied by the scalar.
         ZY_INLINE constexpr AnyRect operator*(Type Scalar) const
         {
             return AnyRect(mMinimumX * Scalar, mMinimumY * Scalar, mMaximumX * Scalar, mMaximumY * Scalar);
@@ -432,7 +432,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this rectangle by a vector.
         ///
         /// \param Vector The vector to multiply by.
-        /// \return A new rectangle with coordinates multiplied per-axis.
+        /// \return The rectangle with coordinates multiplied per-axis.
         ZY_INLINE constexpr AnyRect operator*(AnyVector2<Type> Vector) const
         {
             return AnyRect(mMinimumX * Vector.GetX(),
@@ -444,7 +444,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this rectangle by a scalar.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A new rectangle with all coordinates divided by the scalar.
+        /// \return The rectangle with all coordinates divided by the scalar.
         ZY_INLINE constexpr AnyRect operator/(Type Scalar) const
         {
             ZY_ASSERT(!::IsAlmostZero(Scalar), "Division by zero");
@@ -455,7 +455,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this rectangle by a vector.
         ///
         /// \param Vector The vector to divide by.
-        /// \return A new rectangle with coordinates divided per-axis.
+        /// \return The rectangle with coordinates divided per-axis.
         ZY_INLINE constexpr AnyRect operator/(AnyVector2<Type> Vector) const
         {
             ZY_ASSERT(!::IsAlmostZero(Vector.GetX()), "Division by zero (X)");
@@ -470,7 +470,7 @@ inline namespace ZyMath
         /// \brief Shifts left all coordinates of this rectangle by a scalar.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A new rectangle with all coordinates shifted left by the scalar.
+        /// \return The rectangle with all coordinates shifted left by the scalar.
         ZY_INLINE constexpr AnyRect operator<<(Type Scalar) const
             requires(IsIntegral<Type>)
         {
@@ -485,7 +485,7 @@ inline namespace ZyMath
         /// \brief Shifts right all coordinates of this rectangle by a scalar.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A new rectangle with all coordinates shifted right by the scalar.
+        /// \return The rectangle with all coordinates shifted right by the scalar.
         ZY_INLINE constexpr AnyRect operator>>(Type Scalar) const
             requires(IsIntegral<Type>)
         {
@@ -500,7 +500,7 @@ inline namespace ZyMath
         /// \brief Adds another rectangle to the current rectangle.
         ///
         /// \param Other The rectangle to add.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator+=(AnyRect Other)
         {
             return (* this) = (* this) + Other;
@@ -509,7 +509,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar value to the rectangle.
         ///
         /// \param Scalar The scalar value to add.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator+=(Type Scalar)
         {
             return (* this) = (* this) + Scalar;
@@ -518,7 +518,7 @@ inline namespace ZyMath
         /// \brief Adds a vector to the rectangle.
         ///
         /// \param Vector The vector to add.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator+=(AnyVector2<Type> Vector)
         {
             return (* this) = (* this) + Vector;
@@ -527,7 +527,7 @@ inline namespace ZyMath
         /// \brief Subtracts another rectangle from the current rectangle.
         ///
         /// \param Other The rectangle to subtract.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator-=(AnyRect Other)
         {
             return (* this) = (* this) - Other;
@@ -536,7 +536,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar value from the rectangle.
         ///
         /// \param Scalar The scalar value to subtract.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator-=(Type Scalar)
         {
             return (* this) = (* this) - Scalar;
@@ -545,7 +545,7 @@ inline namespace ZyMath
         /// \brief Subtracts a vector from the rectangle.
         ///
         /// \param Vector The vector to subtract.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator-=(AnyVector2<Type> Vector)
         {
             return (* this) = (* this) - Vector;
@@ -554,7 +554,7 @@ inline namespace ZyMath
         /// \brief Multiplies the rectangle coordinates by a scalar value.
         ///
         /// \param Scalar The scalar value to multiply.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator*=(Type Scalar)
         {
             return (* this) = (* this) * Scalar;
@@ -563,7 +563,7 @@ inline namespace ZyMath
         /// \brief Multiplies the rectangle coordinates by a vector.
         ///
         /// \param Vector The vector to multiply.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator*=(AnyVector2<Type> Vector)
         {
             return (* this) = (* this) * Vector;
@@ -572,7 +572,7 @@ inline namespace ZyMath
         /// \brief Divides the rectangle coordinates by a scalar value.
         ///
         /// \param Scalar The scalar value to divide by.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator/=(Type Scalar)
         {
             return (* this) = (* this) / Scalar;
@@ -581,7 +581,7 @@ inline namespace ZyMath
         /// \brief Divides the rectangle coordinates by a vector.
         ///
         /// \param Vector The vector to divide by.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator/=(AnyVector2<Type> Vector)
         {
             return (* this) = (* this) / Vector;
@@ -590,7 +590,7 @@ inline namespace ZyMath
         /// \brief Shifts left all coordinates of the rectangle by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator<<=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -600,7 +600,7 @@ inline namespace ZyMath
         /// \brief Shifts right all coordinates of the rectangle by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated rectangle.
+        /// \return This rectangle.
         ZY_INLINE constexpr Ref<AnyRect> operator>>=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -611,7 +611,7 @@ inline namespace ZyMath
 
         /// \brief Gets a rectangle that fails every validity check and is the identity of \ref Union.
         ///
-        /// \return A rectangle whose minimum sits above its maximum on both axes.
+        /// \return The rectangle whose minimum sits above its maximum on both axes.
         ZY_INLINE static constexpr AnyRect Invalid()
         {
             return AnyRect(kMaximum<Type>, kMaximum<Type>, Lowest(), Lowest());
@@ -619,7 +619,7 @@ inline namespace ZyMath
 
         /// \brief Gets an empty rectangle.
         ///
-        /// \return An empty rectangle.
+        /// \return The empty rectangle.
         ZY_INLINE static constexpr AnyRect Zero()
         {
             return AnyRect(Type(0), Type(0), Type(0), Type(0));
@@ -627,7 +627,7 @@ inline namespace ZyMath
 
         /// \brief Gets the unit rectangle with size 1.
         ///
-        /// \return A unit rectangle.
+        /// \return The unit rectangle.
         ZY_INLINE static constexpr AnyRect One()
         {
             return AnyRect(Type(0), Type(0), Type(1), Type(1));
@@ -677,7 +677,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first rectangle.
         /// \param Second The second rectangle.
-        /// \return A rectangle with the component-wise minimum values.
+        /// \return The rectangle with the component-wise minimum values.
         ZY_INLINE static constexpr AnyRect Min(AnyRect First, AnyRect Second)
         {
             return AnyRect(
@@ -691,7 +691,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first rectangle.
         /// \param Second The second rectangle.
-        /// \return A rectangle with the component-wise maximum values.
+        /// \return The rectangle with the component-wise maximum values.
         ZY_INLINE static constexpr AnyRect Max(AnyRect First, AnyRect Second)
         {
             return AnyRect(
@@ -704,7 +704,7 @@ inline namespace ZyMath
         /// \brief Gets a rectangle with all coordinates floored to the nearest integer.
         ///
         /// \param Source The source rectangle with real-valued coordinates.
-        /// \return A rectangle with all coordinates rounded down.
+        /// \return The rectangle with all coordinates rounded down.
         ZY_INLINE static constexpr AnyRect Floor(AnyRect Source)
             requires(IsReal<Type>)
         {
@@ -718,7 +718,7 @@ inline namespace ZyMath
         /// \brief Gets a rectangle with all coordinates ceiled to the nearest integer.
         ///
         /// \param Source The source rectangle with real-valued coordinates.
-        /// \return A rectangle with all coordinates rounded up.
+        /// \return The rectangle with all coordinates rounded up.
         ZY_INLINE static constexpr AnyRect Ceil(AnyRect Source)
             requires(IsReal<Type>)
         {
@@ -755,7 +755,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first rectangle.
         /// \param Second The second rectangle.
-        /// \return A rectangle that fully contains both inputs.
+        /// \return The rectangle that fully contains both inputs.
         ZY_INLINE static constexpr AnyRect Union(AnyRect First, AnyRect Second)
         {
             return AnyRect(
@@ -768,7 +768,7 @@ inline namespace ZyMath
         /// \brief Computes an integer-aligned rectangle that fully encloses the given rectangle.
         ///
         /// \param Source The source rectangle with real-valued coordinates.
-        /// \return A rectangle with integer-aligned edges that fully contains the input.
+        /// \return The rectangle with integer-aligned edges that fully contains the input.
         template<typename Target>
         ZY_INLINE static constexpr AnyRect<Target> Enclose(AnyRect Source)
             requires(IsReal<Type> && IsIntegral<Target>)
@@ -799,11 +799,9 @@ inline namespace ZyMath
 
         /// \brief Gets the cells of a grid a rectangle reaches into, both rectangles inclusive of their maximum.
         ///
-        /// \note Division rounds toward negative infinity, so a coordinate below zero lands in the cell that holds it.
-        ///
         /// \param Source The rectangle, whose maximum is the last coordinate inside it.
         /// \param Cell   The size of one cell along both axes.
-        /// \return The range of cells, whose maximum is the last cell inside it.
+        /// \return The range of cells rounded toward negative infinity, whose maximum is the last cell inside it.
         template<typename Target>
         ZY_INLINE static constexpr AnyRect<Target> Quantize(AnyRect Source, Type Cell)
             requires(IsIntegral<Type> && IsIntegral<Target>)
@@ -854,16 +852,16 @@ inline namespace ZyMath
         ZY_INLINE static AnyRect Transform(AnyRect Source, ConstRef<Matrix4x3> Matrix)
             requires (IsReal<Type>)
         {
-            const Vector4 CornerX(Source.GetMinimumX(), Source.GetMaximumX(),
-                                  Source.GetMaximumX(), Source.GetMinimumX());
-            const Vector4 CornerY(Source.GetMaximumY(), Source.GetMaximumY(),
-                                  Source.GetMinimumY(), Source.GetMinimumY());
+            const Vector4 PointX(Source.GetMinimumX(), Source.GetMaximumX(),
+                                 Source.GetMaximumX(), Source.GetMinimumX());
+            const Vector4 PointY(Source.GetMaximumY(), Source.GetMaximumY(),
+                                 Source.GetMinimumY(), Source.GetMinimumY());
 
             const Vector4 RowX = Matrix.GetColumn(0);
             const Vector4 RowY = Matrix.GetColumn(1);
 
-            const Vector4 PX = CornerX * Vector4::SplatX(RowX) + CornerY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
-            const Vector4 PY = CornerX * Vector4::SplatX(RowY) + CornerY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
+            const Vector4 PX = PointX * Vector4::SplatX(RowX) + PointY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
+            const Vector4 PY = PointX * Vector4::SplatX(RowY) + PointY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
             return AnyRect(PX.ReduceMin(), PY.ReduceMin(), PX.ReduceMax(), PY.ReduceMax());
         }
 

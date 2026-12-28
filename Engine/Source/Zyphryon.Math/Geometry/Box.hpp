@@ -202,7 +202,7 @@ inline namespace ZyMath
 
         /// \brief Gets the box flattened onto the XY plane.
         ///
-        /// \return A new rect spanning the (x, y) extents of the box.
+        /// \return The rect spanning the (x, y) extents of the box.
         ZY_INLINE constexpr AnyRect<Type> GetXY() const
         {
             return AnyRect<Type>(mMinimum.GetXY(), mMaximum.GetXY());
@@ -210,9 +210,7 @@ inline namespace ZyMath
 
         /// \brief Gets the box flattened onto the XZ plane.
         ///
-        /// \note Drops the height extent, so a y-up box yields its ground footprint with z on the rect's y axis.
-        ///
-        /// \return A new rect spanning the (x, z) extents of the box.
+        /// \return The rect spanning the (x, z) extents of the box, with z on its y axis.
         ZY_INLINE constexpr AnyRect<Type> GetXZ() const
         {
             return AnyRect<Type>(mMinimum.GetXZ(), mMaximum.GetXZ());
@@ -408,7 +406,7 @@ inline namespace ZyMath
         /// \brief Adds another box to this box (component-wise).
         ///
         /// \param Other The box to add.
-        /// \return A new box that is the component-wise sum.
+        /// \return The component-wise sum.
         ZY_INLINE constexpr AnyBox operator+(AnyBox Other) const
         {
             return AnyBox(mMinimum + Other.mMinimum, mMaximum + Other.mMaximum);
@@ -417,7 +415,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar to all coordinates of this box.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A new box with the scalar added to all coordinates.
+        /// \return The box with the scalar added to all coordinates.
         ZY_INLINE constexpr AnyBox operator+(Type Scalar) const
         {
             return AnyBox(mMinimum + Scalar, mMaximum + Scalar);
@@ -426,7 +424,7 @@ inline namespace ZyMath
         /// \brief Translates the box by a 3D vector.
         ///
         /// \param Vector The vector to add.
-        /// \return A new box translated by the vector.
+        /// \return The box translated by the vector.
         ZY_INLINE constexpr AnyBox operator+(AnyVector3<Type> Vector) const
         {
             return AnyBox(mMinimum + Vector, mMaximum + Vector);
@@ -435,7 +433,7 @@ inline namespace ZyMath
         /// \brief Subtracts another box from this box (component-wise).
         ///
         /// \param Other The box to subtract.
-        /// \return A new box that is the component-wise difference.
+        /// \return The component-wise difference.
         ZY_INLINE constexpr AnyBox operator-(AnyBox Other) const
         {
             return AnyBox(mMinimum - Other.mMinimum, mMaximum - Other.mMaximum);
@@ -444,7 +442,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar from all coordinates of this box.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A new box with the scalar subtracted from all coordinates.
+        /// \return The box with the scalar subtracted from all coordinates.
         ZY_INLINE constexpr AnyBox operator-(Type Scalar) const
         {
             return AnyBox(mMinimum - Scalar, mMaximum - Scalar);
@@ -453,7 +451,7 @@ inline namespace ZyMath
         /// \brief Translates the box by the negation of a 3D vector.
         ///
         /// \param Vector The vector to subtract.
-        /// \return A new box translated by the negation of the vector.
+        /// \return The box translated by the negation of the vector.
         ZY_INLINE constexpr AnyBox operator-(AnyVector3<Type> Vector) const
         {
             return AnyBox(mMinimum - Vector, mMaximum - Vector);
@@ -462,7 +460,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this box by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new box with all coordinates scaled.
+        /// \return The box with all coordinates scaled.
         ZY_INLINE constexpr AnyBox operator*(Type Scalar) const
         {
             return AnyBox(mMinimum * Scalar, mMaximum * Scalar);
@@ -471,7 +469,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this box by a 3D vector.
         ///
         /// \param Vector The vector to multiply by.
-        /// \return A new box with coordinates scaled per-axis.
+        /// \return The box with coordinates scaled per-axis.
         ZY_INLINE constexpr AnyBox operator*(AnyVector3<Type> Vector) const
         {
             return AnyBox(mMinimum * Vector, mMaximum * Vector);
@@ -480,7 +478,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this box by a scalar.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A new box with all coordinates divided by the scalar.
+        /// \return The box with all coordinates divided by the scalar.
         ZY_INLINE constexpr AnyBox operator/(Type Scalar) const
         {
             return AnyBox(mMinimum / Scalar, mMaximum / Scalar);
@@ -489,7 +487,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this box by a 3D vector.
         ///
         /// \param Vector The vector to divide by.
-        /// \return A new box with coordinates divided per-axis.
+        /// \return The box with coordinates divided per-axis.
         ZY_INLINE constexpr AnyBox operator/(AnyVector3<Type> Vector) const
         {
             return AnyBox(mMinimum / Vector, mMaximum / Vector);
@@ -498,7 +496,7 @@ inline namespace ZyMath
         /// \brief Adds another box to this box in place.
         ///
         /// \param Other The box to add.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator+=(AnyBox Other)
         {
             return (* this) = (* this) + Other;
@@ -507,7 +505,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar to all coordinates of this box in place.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator+=(Type Scalar)
         {
             return (* this) = (* this) + Scalar;
@@ -516,7 +514,7 @@ inline namespace ZyMath
         /// \brief Translates the box by a 3D vector in place.
         ///
         /// \param Vector The vector to add.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator+=(AnyVector3<Type> Vector)
         {
             return (* this) = (* this) + Vector;
@@ -525,7 +523,7 @@ inline namespace ZyMath
         /// \brief Subtracts another box from this box in place.
         ///
         /// \param Other The box to subtract.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator-=(AnyBox Other)
         {
             return (* this) = (* this) - Other;
@@ -534,7 +532,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar from all coordinates of this box in place.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator-=(Type Scalar)
         {
             return (* this) = (* this) - Scalar;
@@ -543,7 +541,7 @@ inline namespace ZyMath
         /// \brief Translates the box by the negation of a 3D vector in place.
         ///
         /// \param Vector The vector to subtract.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator-=(AnyVector3<Type> Vector)
         {
             return (* this) = (* this) - Vector;
@@ -552,7 +550,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this box by a scalar in place.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator*=(Type Scalar)
         {
             return (* this) = (* this) * Scalar;
@@ -561,7 +559,7 @@ inline namespace ZyMath
         /// \brief Multiplies all coordinates of this box by a 3D vector in place.
         ///
         /// \param Vector The vector to multiply by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator*=(AnyVector3<Type> Vector)
         {
             return (* this) = (* this) * Vector;
@@ -570,7 +568,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this box by a scalar in place.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator/=(Type Scalar)
         {
             return (* this) = (* this) / Scalar;
@@ -579,7 +577,7 @@ inline namespace ZyMath
         /// \brief Divides all coordinates of this box by a 3D vector in place.
         ///
         /// \param Vector The vector to divide by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator/=(AnyVector3<Type> Vector)
         {
             return (* this) = (* this) / Vector;
@@ -588,7 +586,7 @@ inline namespace ZyMath
         /// \brief Shifts left all coordinates of the box by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator<<=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -598,7 +596,7 @@ inline namespace ZyMath
         /// \brief Shifts right all coordinates of the box by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated box.
+        /// \return This box.
         ZY_INLINE constexpr Ref<AnyBox> operator>>=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -609,7 +607,7 @@ inline namespace ZyMath
 
         /// \brief Gets a box that fails every validity check and is the identity of \ref Union.
         ///
-        /// \return A box whose minimum sits above its maximum on every axis.
+        /// \return The box whose minimum sits above its maximum on every axis.
         ZY_INLINE static constexpr AnyBox Invalid()
         {
             return AnyBox(kMaximum<Type>, kMaximum<Type>, kMaximum<Type>, Lowest(), Lowest(), Lowest());
@@ -617,7 +615,7 @@ inline namespace ZyMath
 
         /// \brief Gets a zero box with all coordinates set to zero.
         ///
-        /// \return A zero box.
+        /// \return The zero box.
         ZY_INLINE static constexpr AnyBox Zero()
         {
             return AnyBox(Type(0), Type(0), Type(0), Type(0), Type(0), Type(0));
@@ -625,7 +623,7 @@ inline namespace ZyMath
 
         /// \brief Gets a unit box spanning from (0,0,0) to (1,1,1).
         ///
-        /// \return A unit box.
+        /// \return The unit box.
         ZY_INLINE static constexpr AnyBox One()
         {
             return AnyBox(Type(0), Type(0), Type(0), Type(1), Type(1), Type(1));
@@ -636,7 +634,7 @@ inline namespace ZyMath
         /// \param XY       The rect supplying the x and y extents.
         /// \param MinimumZ The minimum depth of the box.
         /// \param MaximumZ The maximum depth of the box.
-        /// \return A new box spanning the rect over the given depth range.
+        /// \return The box spanning the rect over the given depth range.
         ZY_INLINE static constexpr AnyBox FromXY(AnyRect<Type> XY, Type MinimumZ = Type(0), Type MaximumZ = Type(0))
         {
             return AnyBox(XY.GetMinimumX(), XY.GetMinimumY(), MinimumZ, XY.GetMaximumX(), XY.GetMaximumY(), MaximumZ);
@@ -647,7 +645,7 @@ inline namespace ZyMath
         /// \param XZ       The rect supplying the x and z extents, with z on its y axis.
         /// \param MinimumY The minimum height of the box.
         /// \param MaximumY The maximum height of the box.
-        /// \return A new box spanning the rect over the given height range.
+        /// \return The box spanning the rect over the given height range.
         ZY_INLINE static constexpr AnyBox FromXZ(AnyRect<Type> XZ, Type MinimumY = Type(0), Type MaximumY = Type(0))
         {
             return AnyBox(XZ.GetMinimumX(), MinimumY, XZ.GetMinimumY(), XZ.GetMaximumX(), MaximumY, XZ.GetMaximumY());
@@ -667,7 +665,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first box.
         /// \param Second The second box.
-        /// \return A box with the component-wise minimum values.
+        /// \return The box with the component-wise minimum values.
         ZY_INLINE static constexpr AnyBox Min(AnyBox First, AnyBox Second)
         {
             return AnyBox(AnyVector3<Type>::Min(First.mMinimum, Second.mMinimum),
@@ -678,7 +676,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first box.
         /// \param Second The second box.
-        /// \return A box with the component-wise maximum values.
+        /// \return The box with the component-wise maximum values.
         ZY_INLINE static constexpr AnyBox Max(AnyBox First, AnyBox Second)
         {
             return AnyBox(AnyVector3<Type>::Max(First.mMinimum, Second.mMinimum),
@@ -688,7 +686,7 @@ inline namespace ZyMath
         /// \brief Gets a box with all coordinates floored to the nearest integer.
         ///
         /// \param Source The source box with real-valued coordinates.
-        /// \return A box with all coordinates rounded down.
+        /// \return The box with all coordinates rounded down.
         ZY_INLINE static constexpr AnyBox Floor(AnyBox Source)
             requires (IsReal<Type>)
         {
@@ -698,7 +696,7 @@ inline namespace ZyMath
         /// \brief Gets a box with all coordinates ceiled to the nearest integer.
         ///
         /// \param Source The source box with real-valued coordinates.
-        /// \return A box with all coordinates rounded up.
+        /// \return The box with all coordinates rounded up.
         ZY_INLINE static constexpr AnyBox Ceil(AnyBox Source)
             requires (IsReal<Type>)
         {
@@ -731,7 +729,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first box.
         /// \param Second The second box.
-        /// \return A box that fully contains both inputs.
+        /// \return The box that fully contains both inputs.
         ZY_INLINE static constexpr AnyBox Union(AnyBox First, AnyBox Second)
         {
             return AnyBox(AnyVector3<Type>::Min(First.mMinimum, Second.mMinimum),
@@ -741,7 +739,7 @@ inline namespace ZyMath
         /// \brief Computes an integer-aligned box that fully encloses the given box.
         ///
         /// \param Source The source box with real-valued coordinates.
-        /// \return A box with integer-aligned bounds that fully contains the input.
+        /// \return The box with integer-aligned bounds that fully contains the input.
         template<typename Target>
         ZY_INLINE static constexpr AnyBox<Target> Enclose(AnyBox Source)
             requires(IsReal<Type> && IsIntegral<Target>)

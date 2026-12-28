@@ -248,7 +248,7 @@ inline namespace ZyMath
 
         /// \brief Gets the unit circle centered at origin with radius 1.0.
         ///
-        /// \return A unit circle.
+        /// \return The unit circle.
         ZY_INLINE static constexpr Circle Unit()
         {
             return Circle(Vector2::Zero(), 1.0f);
@@ -257,7 +257,7 @@ inline namespace ZyMath
         /// \brief Canonicalizes a circle by ensuring its radius is non-negative.
         ///
         /// \param Source The circle whose radius may be negative.
-        /// \return A circle with non-negative radius.
+        /// \return The circle with non-negative radius.
         ZY_INLINE static constexpr Circle Canonicalize(Circle Source)
         {
             return Circle(Source.mCenter, Abs(Source.mRadius));
@@ -307,7 +307,7 @@ inline namespace ZyMath
         /// \param Start      The circle at zero.
         /// \param End        The circle at one.
         /// \param Percentage The interpolation percentage (range between 0 and 1).
-        /// \return A circle interpolated between the start and end circle.
+        /// \return The circle interpolated between the start and end circle.
         ZY_INLINE static constexpr Circle Lerp(Circle Start, Circle End, Real32 Percentage)
         {
             ZY_ASSERT(Percentage >= 0.0f && Percentage <= 1.0f, "Percentage must be in [0, 1]");

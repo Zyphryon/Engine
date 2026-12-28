@@ -39,7 +39,7 @@ inline namespace ZyMath
 
         /// \brief Generates the next random integer of the specified type.
         ///
-        /// \return A random integer of the specified type.
+        /// \return The random integer of the specified type.
         template<typename Type>
         ZY_INLINE constexpr Type NextInteger()
             requires(IsIntegral<Type>)
@@ -51,7 +51,7 @@ inline namespace ZyMath
         ///
         /// \param Minimum The lower bound of the range, inclusive.
         /// \param Maximum The upper bound of the range, inclusive.
-        /// \return A random integer within the specified range.
+        /// \return The random integer within the specified range.
         template<typename Type>
         ZY_INLINE constexpr Type NextInteger(Type Minimum, Type Maximum)
             requires(IsIntegral<Type>)
@@ -82,7 +82,7 @@ inline namespace ZyMath
 
         /// \brief Generates the next random real number of the specified type in the range [0, 1).
         ///
-        /// \return A random real number in the range [0, 1).
+        /// \return The random real number in the range [0, 1).
         template<typename Type>
         ZY_INLINE constexpr Type NextReal()
             requires(IsReal<Type>)
@@ -103,7 +103,7 @@ inline namespace ZyMath
         ///
         /// \param Minimum The lower bound of the range, inclusive.
         /// \param Maximum The upper bound of the range, exclusive.
-        /// \return A random real number in the range [Minimum, Maximum).
+        /// \return The random real number in the range [Minimum, Maximum).
         template<typename Type>
         ZY_INLINE constexpr Type NextReal(Type Minimum, Type Maximum)
             requires(IsReal<Type>)
@@ -115,7 +115,7 @@ inline namespace ZyMath
 
         /// \brief Generates a random angle, anywhere round the circle.
         ///
-        /// \return A random angle in the range [0, 2π).
+        /// \return The random angle in the range [0, 2π).
         ZY_INLINE Angle NextAngle()
         {
             return Angle::FromTurns(NextReal<Real32>());
@@ -189,7 +189,7 @@ inline namespace ZyMath
 
         /// \brief Constructs a generator seeded unpredictably from the platform's own entropy.
         ///
-        /// \return A generator seeded from platform entropy, or from a seed of zero where the platform had none.
+        /// \return The generator seeded from platform entropy, or from a seed of zero where the platform had none.
         ZY_INLINE static Random Seeded()
         {
             Random Generator;

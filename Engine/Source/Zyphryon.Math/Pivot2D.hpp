@@ -65,7 +65,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-top corner (0.0, 1.0).
         ///
-        /// \return A pivot point representing the left-top corner.
+        /// \return The left-top corner.
         ZY_INLINE static constexpr Pivot2D LeftTop()
         {
             return Pivot2D(0.0f, 1.0f);
@@ -73,7 +73,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-middle edge (0.0, 0.5).
         ///
-        /// \return A pivot point representing the left-middle edge.
+        /// \return The left-middle edge.
         ZY_INLINE static constexpr Pivot2D LeftMiddle()
         {
             return Pivot2D(0.0f, 0.5f);
@@ -81,7 +81,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the left-bottom corner (0.0, 0.0).
         ///
-        /// \return A pivot point representing the left-bottom corner.
+        /// \return The left-bottom corner.
         ZY_INLINE static constexpr Pivot2D LeftBottom()
         {
             return Pivot2D(0.0f, 0.0f);
@@ -89,7 +89,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-top edge (0.5, 1.0).
         ///
-        /// \return A pivot point representing the center-top edge.
+        /// \return The center-top edge.
         ZY_INLINE static constexpr Pivot2D CenterTop()
         {
             return Pivot2D(0.5f, 1.0f);
@@ -97,7 +97,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center (0.5, 0.5).
         ///
-        /// \return A pivot point representing the center.
+        /// \return The center.
         ZY_INLINE static constexpr Pivot2D CenterMiddle()
         {
             return Pivot2D(0.5f, 0.5f);
@@ -105,7 +105,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the center-bottom edge (0.5, 0.0).
         ///
-        /// \return A pivot point representing the center-bottom edge.
+        /// \return The center-bottom edge.
         ZY_INLINE static constexpr Pivot2D CenterBottom()
         {
             return Pivot2D(0.5f, 0.0f);
@@ -113,7 +113,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-top corner (1.0, 1.0).
         ///
-        /// \return A pivot point representing the right-top corner.
+        /// \return The right-top corner.
         ZY_INLINE static constexpr Pivot2D RightTop()
         {
             return Pivot2D(1.0f, 1.0f);
@@ -121,7 +121,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-middle edge (1.0, 0.5).
         ///
-        /// \return A pivot point representing the right-middle edge.
+        /// \return The right-middle edge.
         ZY_INLINE static constexpr Pivot2D RightMiddle()
         {
             return Pivot2D(1.0f, 0.5f);
@@ -129,7 +129,7 @@ inline namespace ZyMath
 
         /// \brief Gets the pivot at the right-bottom corner (1.0, 0.0).
         ///
-        /// \return A pivot point representing the right-bottom corner.
+        /// \return The right-bottom corner.
         ZY_INLINE static constexpr Pivot2D RightBottom()
         {
             return Pivot2D(1.0f, 0.0f);

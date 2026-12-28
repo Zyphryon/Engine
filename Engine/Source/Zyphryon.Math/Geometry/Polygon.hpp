@@ -20,9 +20,7 @@
 
 inline namespace ZyMath
 {
-    /// \brief Represents a 2D polygon defined by an ordered ring of vertices.
-    ///
-    /// \note The ring is implicitly closed, so the last vertex joins back to the first without being repeated.
+    /// \brief Represents a 2D polygon as an ordered ring of vertices, whose last joins back to the first.
     ///
     /// \tparam Count The vertex capacity, or zero to grow on the heap as vertices are added.
     template<UInt Count = 0>
@@ -273,7 +271,7 @@ inline namespace ZyMath
         ///
         /// \param Source The polygon to transform.
         /// \param Matrix The affine transformation matrix to apply.
-        /// \return A polygon resulting from transforming every vertex with the matrix.
+        /// \return The polygon resulting from transforming every vertex with the matrix.
         ZY_INLINE static AnyPolygon Transform(ConstRef<AnyPolygon> Source, ConstRef<Matrix4x3> Matrix)
         {
             AnyPolygon Result = Source;
@@ -286,7 +284,7 @@ inline namespace ZyMath
         ///
         /// \param Source The polygon to transform.
         /// \param Matrix The 3x2 transformation matrix to apply.
-        /// \return A polygon resulting from transforming every vertex with the matrix.
+        /// \return The polygon resulting from transforming every vertex with the matrix.
         ZY_INLINE static AnyPolygon Transform(ConstRef<AnyPolygon> Source, ConstRef<Matrix3x2> Matrix)
         {
             AnyPolygon Result;

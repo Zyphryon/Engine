@@ -64,7 +64,7 @@ inline namespace ZyMath
         /// \brief Gets a mutable reference to a column vector.
         ///
         /// \param Column The zero-based column index (0-1).
-        /// \return A mutable reference to the requested column vector.
+        /// \return The mutable reference to the requested column vector.
         ZY_INLINE constexpr Ref<Vector3> GetColumn(UInt32 Column)
         {
             ZY_ASSERT(Column < 2, "GetColumn index out of range");
@@ -128,7 +128,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A new matrix that is the product of the two matrices.
+        /// \return The product of the two matrices.
         ZY_INLINE constexpr Matrix3x2 operator*(ConstRef<Matrix3x2> Other) const
         {
             const Vector3 A0 = mColumns[0];
@@ -149,7 +149,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix in-place.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A reference to the updated matrix.
+        /// \return This matrix.
         ZY_INLINE constexpr Ref<Matrix3x2> operator*=(ConstRef<Matrix3x2> Other)
         {
             return (* this) = (* this) * Other;

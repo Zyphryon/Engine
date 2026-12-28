@@ -149,7 +149,7 @@ inline namespace ZyMath
         /// \brief Gets a mutable reference to a column vector.
         ///
         /// \param Column The zero-based column index (0-3).
-        /// \return A mutable reference to the requested column vector.
+        /// \return The mutable reference to the requested column vector.
         ZY_INLINE Ref<Vector4> GetColumn(UInt32 Column)
         {
             ZY_ASSERT(Column < 4, "GetColumn index out of range");
@@ -246,7 +246,7 @@ inline namespace ZyMath
 
         /// \brief Gets the rotation component of the transformation matrix as a quaternion.
         ///
-        /// \return The rotation encoded in the upper-left 3x3, normalized first so neither scale nor a mirror reaches it.
+        /// \return The rotation of the upper-left 3x3, normalized first so neither scale nor a mirror reaches it.
         ZY_INLINE Quaternion GetRotation() const
         {
             return Quaternion::FromDirection(
@@ -257,7 +257,7 @@ inline namespace ZyMath
         /// \brief Adds another matrix to this matrix element-wise.
         ///
         /// \param Other The matrix to add.
-        /// \return A new matrix that is the element-wise sum.
+        /// \return The element-wise sum.
         ZY_INLINE Matrix4x4 operator+(ConstRef<Matrix4x4> Other) const
         {
             return Matrix4x4(
@@ -270,7 +270,7 @@ inline namespace ZyMath
         /// \brief Subtracts another matrix from this matrix element-wise.
         ///
         /// \param Other The matrix to subtract.
-        /// \return A new matrix that is the element-wise difference.
+        /// \return The element-wise difference.
         ZY_INLINE Matrix4x4 operator-(ConstRef<Matrix4x4> Other) const
         {
             return Matrix4x4(
@@ -283,7 +283,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A new matrix that is the product of the two matrices.
+        /// \return The product of the two matrices.
         ZY_INLINE Matrix4x4 operator*(ConstRef<Matrix4x4> Other) const
         {
             const Vector4 Col0 = mColumns[0] * Vector4::SplatX(Other.mColumns[0]) +
@@ -312,7 +312,7 @@ inline namespace ZyMath
         /// \brief Scales all elements of this matrix by a scalar value.
         ///
         /// \param Scalar The scalar to multiply every element by.
-        /// \return A new matrix with all elements scaled by the given value.
+        /// \return The matrix with all elements scaled by the given value.
         ZY_INLINE Matrix4x4 operator*(Real32 Scalar) const
         {
             return Matrix4x4(
@@ -325,7 +325,7 @@ inline namespace ZyMath
         /// \brief Divides all elements of this matrix by a scalar value.
         ///
         /// \param Scalar The scalar to divide every element by.
-        /// \return A new matrix with all elements divided by the given value.
+        /// \return The matrix with all elements divided by the given value.
         ZY_INLINE Matrix4x4 operator/(Real32 Scalar) const
         {
             ZY_ASSERT(!::IsAlmostZero(Scalar), "Division by zero");
@@ -337,7 +337,7 @@ inline namespace ZyMath
         /// \brief Adds another matrix to this matrix in-place.
         ///
         /// \param Other The matrix to add.
-        /// \return A reference to the updated matrix.
+        /// \return This matrix.
         ZY_INLINE Ref<Matrix4x4> operator+=(ConstRef<Matrix4x4> Other)
         {
             return (* this) = (* this) + Other;
@@ -346,7 +346,7 @@ inline namespace ZyMath
         /// \brief Subtracts another matrix from this matrix in-place.
         ///
         /// \param Other The matrix to subtract.
-        /// \return A reference to the updated matrix.
+        /// \return This matrix.
         ZY_INLINE Ref<Matrix4x4> operator-=(ConstRef<Matrix4x4> Other)
         {
             return (* this) = (* this) - Other;
@@ -355,7 +355,7 @@ inline namespace ZyMath
         /// \brief Multiplies this matrix by another matrix in-place.
         ///
         /// \param Other The right-hand matrix operand, applied before this one.
-        /// \return A reference to the updated matrix.
+        /// \return This matrix.
         ZY_INLINE Ref<Matrix4x4> operator*=(ConstRef<Matrix4x4> Other)
         {
             return (* this) = (* this) * Other;
@@ -491,18 +491,14 @@ inline namespace ZyMath
 
         /// \brief Creates a left-handed perspective projection matrix with depth in [0, 1].
         ///
-        /// \note Left-handed to match \ref Matrix4x3::CreateLook.
-        ///
         /// \param FovY   The vertical field-of-view angle.
         /// \param Aspect The viewport aspect ratio (width / height).
         /// \param ZNear  The distance to the near clip plane (must be greater than 0).
         /// \param ZFar   The distance to the far clip plane (must be greater than ZNear).
-        /// \return A perspective projection matrix.
+        /// \return The perspective projection matrix.
         static Matrix4x4 CreatePerspective(Angle FovY, Real32 Aspect, Real32 ZNear, Real32 ZFar);
 
         /// \brief Creates a left-handed orthographic projection matrix with depth in [0, 1].
-        ///
-        /// \note Left-handed to match \ref Matrix4x3::CreateLook.
         ///
         /// \param Left   The left boundary of the view volume.
         /// \param Right  The right boundary of the view volume.
@@ -510,7 +506,7 @@ inline namespace ZyMath
         /// \param Top    The top boundary of the view volume.
         /// \param ZNear  The near plane distance.
         /// \param ZFar   The far plane distance.
-        /// \return An orthographic projection matrix.
+        /// \return The orthographic projection matrix.
         static Matrix4x4 CreateOrthographic(
             Real32 Left, Real32 Right, Real32 Bottom, Real32 Top, Real32 ZNear, Real32 ZFar);
 
@@ -549,7 +545,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world X axis (pitch).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the X axis.
+        /// \return The matrix that rotates about the X axis.
         ZY_INLINE static Matrix4x4 FromRotationX(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -564,7 +560,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world Y axis (yaw).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the Y axis.
+        /// \return The matrix that rotates about the Y axis.
         ZY_INLINE static Matrix4x4 FromRotationY(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -579,7 +575,7 @@ inline namespace ZyMath
         /// \brief Creates a rotation matrix around the world Z axis (roll).
         ///
         /// \param Rotation The angle to rotate by.
-        /// \return A matrix that rotates about the Z axis.
+        /// \return The matrix that rotates about the Z axis.
         ZY_INLINE static Matrix4x4 FromRotationZ(Angle Rotation)
         {
             const Real32 C = Angle::Cosine(Rotation);
@@ -634,7 +630,7 @@ inline namespace ZyMath
         /// \brief Promotes a 2D affine Matrix3x2 to a column-major 4x4 matrix.
         ///
         /// \param Matrix The 2D affine matrix to promote.
-        /// \return A 4x4 matrix equivalent to the 2D affine transform.
+        /// \return The 4x4 matrix equivalent to the 2D affine transform.
         ZY_INLINE static Matrix4x4 FromMatrix3x2(ConstRef<Matrix3x2> Matrix)
         {
             const Vector3 C0 = Matrix.GetColumn(0);
@@ -649,7 +645,7 @@ inline namespace ZyMath
         /// \brief Promotes a 3D affine Matrix4x3 to a column-major 4x4 matrix.
         ///
         /// \param Matrix The 3D affine matrix to promote.
-        /// \return A 4x4 matrix equivalent to the 3D affine transform.
+        /// \return The 4x4 matrix equivalent to the 3D affine transform.
         ZY_INLINE static Matrix4x4 FromMatrix4x3(ConstRef<Matrix4x3> Matrix)
         {
             const Vector4 Row0 = Matrix.GetColumn(0);

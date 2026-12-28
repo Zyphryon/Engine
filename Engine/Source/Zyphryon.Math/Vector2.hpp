@@ -147,7 +147,7 @@ inline namespace ZyMath
         ///
         /// \param X The x-component to set.
         /// \param Y The y-component to set.
-        /// \return A reference to this vector after the update.
+        /// \return The reference to this vector after the update.
         ZY_INLINE constexpr Ref<AnyVector2> Set(Type X, Type Y)
         {
             mX = X;
@@ -158,7 +158,7 @@ inline namespace ZyMath
         /// \brief Sets the x-component of the vector.
         ///
         /// \param X The x-component to set.
-        /// \return A reference to this vector after the update.
+        /// \return The reference to this vector after the update.
         ZY_INLINE constexpr Ref<AnyVector2> SetX(Type X)
         {
             mX = X;
@@ -176,7 +176,7 @@ inline namespace ZyMath
         /// \brief Sets the y-component of the vector.
         ///
         /// \param Y The y-component to set.
-        /// \return A reference to this vector after the update.
+        /// \return The reference to this vector after the update.
         ZY_INLINE constexpr Ref<AnyVector2> SetY(Type Y)
         {
             mY = Y;
@@ -302,7 +302,7 @@ inline namespace ZyMath
         /// \brief Adds another vector to this vector.
         ///
         /// \param Other The vector to add.
-        /// \return A new vector that is the sum of this vector and the input vector.
+        /// \return The sum of this vector and the input vector.
         ZY_INLINE constexpr AnyVector2 operator+(AnyVector2 Other) const
         {
             return AnyVector2(mX + Other.mX, mY + Other.mY);
@@ -311,7 +311,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar to all components of this vector.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A new vector with the scalar added to all components.
+        /// \return The vector with the scalar added to all components.
         ZY_INLINE constexpr AnyVector2 operator+(Type Scalar) const
         {
             return AnyVector2(mX + Scalar, mY + Scalar);
@@ -319,7 +319,7 @@ inline namespace ZyMath
 
         /// \brief Negates the vector.
         ///
-        /// \return A new vector that is the negation of this vector.
+        /// \return The negation of this vector.
         ZY_INLINE constexpr AnyVector2 operator-() const
         {
             return AnyVector2(-mX, -mY);
@@ -328,7 +328,7 @@ inline namespace ZyMath
         /// \brief Subtracts another vector from this vector.
         ///
         /// \param Other The vector to subtract.
-        /// \return A new vector that is the difference of the two vectors.
+        /// \return The difference of the two vectors.
         ZY_INLINE constexpr AnyVector2 operator-(AnyVector2 Other) const
         {
             return AnyVector2(mX - Other.mX, mY - Other.mY);
@@ -337,7 +337,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar from all components of this vector.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A new vector with the scalar subtracted from all components.
+        /// \return The vector with the scalar subtracted from all components.
         ZY_INLINE constexpr AnyVector2 operator-(Type Scalar) const
         {
             return AnyVector2(mX - Scalar, mY - Scalar);
@@ -346,7 +346,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this vector by another vector.
         ///
         /// \param Other The vector to multiply by.
-        /// \return A new vector that is the product of the two vectors.
+        /// \return The product of the two vectors.
         ZY_INLINE constexpr AnyVector2 operator*(AnyVector2 Other) const
         {
             return AnyVector2(mX * Other.mX, mY * Other.mY);
@@ -355,7 +355,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new vector with the scalar multiplied by all components.
+        /// \return The vector with the scalar multiplied by all components.
         ZY_INLINE constexpr AnyVector2 operator*(Type Scalar) const
         {
             return AnyVector2(mX * Scalar, mY * Scalar);
@@ -364,7 +364,7 @@ inline namespace ZyMath
         /// \brief Divides all components of this vector by another vector.
         ///
         /// \param Other The vector to divide by.
-        /// \return A new vector that is the quotient of the two vectors.
+        /// \return The quotient of the two vectors.
         ZY_INLINE constexpr AnyVector2 operator/(AnyVector2 Other) const
         {
             ZY_ASSERT(!::IsAlmostZero(Other.GetX()), "Division by zero (X)");
@@ -376,7 +376,7 @@ inline namespace ZyMath
         /// \brief Divides all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A new vector with all components divided by the scalar.
+        /// \return The vector with all components divided by the scalar.
         ZY_INLINE constexpr AnyVector2 operator/(Type Scalar) const
         {
             ZY_ASSERT(!::IsAlmostZero(Scalar), "Division by zero");
@@ -387,7 +387,7 @@ inline namespace ZyMath
         /// \brief Shifts left all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A new vector with the components shifted.
+        /// \return The vector with the components shifted.
         ZY_INLINE constexpr AnyVector2 operator<<(Type Scalar) const
             requires(IsIntegral<Type>)
         {
@@ -399,7 +399,7 @@ inline namespace ZyMath
         /// \brief Shifts right all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A new vector with the components shifted.
+        /// \return The vector with the components shifted.
         ZY_INLINE constexpr AnyVector2 operator>>(Type Scalar) const
             requires(IsIntegral<Type>)
         {
@@ -410,7 +410,7 @@ inline namespace ZyMath
 
         /// \brief Pre-increments all components of the vector.
         ///
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator++()
         {
             return (* this) += Type(1);
@@ -418,7 +418,7 @@ inline namespace ZyMath
 
         /// \brief Pre-decrements all components of the vector.
         ///
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator--()
         {
             return (* this) -= Type(1);
@@ -427,7 +427,7 @@ inline namespace ZyMath
         /// \brief Adds another vector to the current vector.
         ///
         /// \param Other The vector to add.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator+=(AnyVector2 Other)
         {
             return (* this) = (* this) + Other;
@@ -436,7 +436,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar value to all components of the vector.
         ///
         /// \param Scalar The scalar value to add.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator+=(Type Scalar)
         {
             return (* this) = (* this) + Scalar;
@@ -445,7 +445,7 @@ inline namespace ZyMath
         /// \brief Subtracts another vector from the current vector.
         ///
         /// \param Other The vector to subtract.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator-=(AnyVector2 Other)
         {
             return (* this) = (* this) - Other;
@@ -454,7 +454,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar value from all components of the vector.
         ///
         /// \param Scalar The scalar value to subtract.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator-=(Type Scalar)
         {
             return (* this) = (* this) - Scalar;
@@ -463,7 +463,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of the vector by another vector.
         ///
         /// \param Other The vector to multiply by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator*=(AnyVector2 Other)
         {
             return (* this) = (* this) * Other;
@@ -472,7 +472,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of the vector by a scalar value.
         ///
         /// \param Scalar The scalar value to multiply by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator*=(Type Scalar)
         {
             return (* this) = (* this) * Scalar;
@@ -481,7 +481,7 @@ inline namespace ZyMath
         /// \brief Divides all components of the vector by another vector.
         ///
         /// \param Other The vector to divide by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator/=(AnyVector2 Other)
         {
             return (* this) = (* this) / Other;
@@ -490,7 +490,7 @@ inline namespace ZyMath
         /// \brief Divides all components of the vector by a scalar value.
         ///
         /// \param Scalar The scalar value to divide by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator/=(Type Scalar)
         {
             return (* this) = (* this) / Scalar;
@@ -499,7 +499,7 @@ inline namespace ZyMath
         /// \brief Shifts left all components of the vector by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator<<=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -509,7 +509,7 @@ inline namespace ZyMath
         /// \brief Shifts right all components of the vector by a scalar value.
         ///
         /// \param Scalar The scalar to shift by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE constexpr Ref<AnyVector2> operator>>=(Type Scalar)
             requires(IsIntegral<Type>)
         {
@@ -649,7 +649,7 @@ inline namespace ZyMath
         /// \brief Normalizes the given vector.
         ///
         /// \param Vector The vector to normalize.
-        /// \return A normalized vector.
+        /// \return The normalized vector.
         ZY_INLINE static AnyVector2 Normalize(AnyVector2 Vector)
             requires(IsReal<Type>)
         {
@@ -689,7 +689,7 @@ inline namespace ZyMath
         ///
         /// \param Vector   The vector to rotate.
         /// \param Rotation The angle to rotate the vector by.
-        /// \return A new rotated vector.
+        /// \return The rotated vector.
         ZY_INLINE static AnyVector2 Rotate(AnyVector2 Vector, Angle Rotation)
             requires(IsReal<Type>)
         {
@@ -781,7 +781,7 @@ inline namespace ZyMath
         ///
         /// \param P0 The first vector.
         /// \param P1 The second vector.
-        /// \return A vector with the component-wise minimum values.
+        /// \return The vector with the component-wise minimum values.
         ZY_INLINE static constexpr AnyVector2 Min(AnyVector2 P0, AnyVector2 P1)
         {
             return AnyVector2(::Min(P0.mX, P1.mX), ::Min(P0.mY, P1.mY));
@@ -791,7 +791,7 @@ inline namespace ZyMath
         ///
         /// \param P0 The first vector.
         /// \param P1 The second vector.
-        /// \return A vector with the component-wise maximum values.
+        /// \return The vector with the component-wise maximum values.
         ZY_INLINE static constexpr AnyVector2 Max(AnyVector2 P0, AnyVector2 P1)
         {
             return AnyVector2(::Max(P0.mX, P1.mX), ::Max(P0.mY, P1.mY));
@@ -800,7 +800,7 @@ inline namespace ZyMath
         /// \brief Gets the component-wise absolute value of a vector.
         ///
         /// \param Vector The vector to take the absolute value of.
-        /// \return A vector with the absolute value of each component.
+        /// \return The vector with the absolute value of each component.
         ZY_INLINE static constexpr AnyVector2 Abs(AnyVector2 Vector)
         {
             return AnyVector2(::Abs(Vector.mX), ::Abs(Vector.mY));
@@ -811,7 +811,7 @@ inline namespace ZyMath
         /// \param Vector  The source vector to clamp.
         /// \param Minimum The vector specifying the minimum bounds.
         /// \param Maximum The vector specifying the maximum bounds.
-        /// \return A vector with each component clamped between the min and max values.
+        /// \return The vector with each component clamped between the min and max values.
         ZY_INLINE static constexpr AnyVector2 Clamp(AnyVector2 Vector, AnyVector2 Minimum, AnyVector2 Maximum)
         {
             return AnyVector2(::Clamp(Vector.mX, Minimum.mX, Maximum.mX), ::Clamp(Vector.mY, Minimum.mY, Maximum.mY));
@@ -820,7 +820,7 @@ inline namespace ZyMath
         /// \brief Gets a vector with each component floored to the nearest integer.
         ///
         /// \param Vector The source vector with real-valued components.
-        /// \return A vector with all components rounded down.
+        /// \return The vector with all components rounded down.
         ZY_INLINE static constexpr AnyVector2 Floor(AnyVector2 Vector)
             requires(IsReal<Type>)
         {
@@ -830,7 +830,7 @@ inline namespace ZyMath
         /// \brief Gets a vector with each component ceiled to the nearest integer.
         ///
         /// \param Vector The source vector with real-valued components.
-        /// \return A vector with all components rounded up.
+        /// \return The vector with all components rounded up.
         ZY_INLINE static constexpr AnyVector2 Ceil(AnyVector2 Vector)
             requires(IsReal<Type>)
         {

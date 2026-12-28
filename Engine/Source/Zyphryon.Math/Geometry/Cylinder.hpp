@@ -181,7 +181,7 @@ inline namespace ZyMath
 
         /// \brief Gets the cylinder flattened onto the XZ plane.
         ///
-        /// \return A new circle holding the (x, z) center and the cylinder's radius.
+        /// \return The circle holding the (x, z) center and the cylinder's radius.
         ZY_INLINE constexpr Circle GetXZ() const
         {
             return Circle(mCenter.GetXZ(), mRadius);
@@ -290,7 +290,7 @@ inline namespace ZyMath
 
         /// \brief Gets a cylinder that fails every validity check.
         ///
-        /// \return A cylinder with a radius and half height of minus one.
+        /// \return The cylinder with a radius and half height of minus one.
         ZY_INLINE static constexpr Cylinder Invalid()
         {
             return Cylinder(Vector3::Zero(), -1.0f, -1.0f);
@@ -298,7 +298,7 @@ inline namespace ZyMath
 
         /// \brief Gets the unit cylinder centered at origin with radius and half height 1.0.
         ///
-        /// \return A unit cylinder.
+        /// \return The unit cylinder.
         ZY_INLINE static constexpr Cylinder Unit()
         {
             return Cylinder(Vector3::Zero(), 1.0f, 1.0f);
@@ -309,7 +309,7 @@ inline namespace ZyMath
         /// \param Base   The point the cylinder stands on.
         /// \param Radius The radius across the ground.
         /// \param Height The height it rises to.
-        /// \return A new cylinder resting on the given point.
+        /// \return The cylinder resting on the given point.
         ZY_INLINE static constexpr Cylinder FromBase(Vector3 Base, Real32 Radius, Real32 Height)
         {
             const Real32 Extent = Height * 0.5f;
@@ -321,7 +321,7 @@ inline namespace ZyMath
         /// \param XZ     The circle supplying the (x, z) center and the radius.
         /// \param Y      The height to place the center at.
         /// \param Extent The half height.
-        /// \return A new cylinder centered on the circle at the given height.
+        /// \return The cylinder centered on the circle at the given height.
         ZY_INLINE static constexpr Cylinder FromXZ(Circle XZ, Real32 Y = 0.0f, Real32 Extent = 0.0f)
         {
             return Cylinder(Vector3::FromXZ(XZ.GetCenter(), Y), XZ.GetRadius(), Extent);
@@ -330,7 +330,7 @@ inline namespace ZyMath
         /// \brief Canonicalizes a cylinder by ensuring its radius and half height are non-negative.
         ///
         /// \param Source The cylinder whose radius or half height may be negative.
-        /// \return A cylinder with non-negative radius and half height.
+        /// \return The cylinder with non-negative radius and half height.
         ZY_INLINE static constexpr Cylinder Canonicalize(Cylinder Source)
         {
             return Cylinder(Source.mCenter, Abs(Source.mRadius), Abs(Source.mExtent));

@@ -114,7 +114,7 @@ inline namespace ZyMath
         /// \brief Takes a value from somewhere between the bounds.
         ///
         /// \param Random The source the value is drawn from.
-        /// \return A value between the bounds, either of which it may land on.
+        /// \return The value between the bounds, either of which it may land on.
         ZY_INLINE Type Pick(Ref<Random> Random) const
         {
             if constexpr (IsReal<Type>)

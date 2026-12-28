@@ -188,7 +188,7 @@ inline namespace ZyMath
 
         /// \brief Gets the track's values.
         ///
-        /// \return A read-only view over the values, in ascending time order.
+        /// \return The read-only view over the values, in ascending time order.
         ZY_INLINE ConstSpan<Type> GetValues() const
         {
             return mValues;
@@ -223,7 +223,7 @@ inline namespace ZyMath
 
         /// \brief Gets the tangent arriving at each sample.
         ///
-        /// \return A read-only view over the incoming tangents, or an empty view when the track has none.
+        /// \return The read-only view over the incoming tangents, or an empty view when the track has none.
         ZY_INLINE ConstSpan<Type> GetIncoming() const
         {
             return mIncoming;
@@ -231,7 +231,7 @@ inline namespace ZyMath
 
         /// \brief Gets the tangent leaving each sample.
         ///
-        /// \return A read-only view over the outgoing tangents, or an empty view when the track has none.
+        /// \return The read-only view over the outgoing tangents, or an empty view when the track has none.
         ZY_INLINE ConstSpan<Type> GetOutgoing() const
         {
             return mOutgoing;
@@ -239,7 +239,7 @@ inline namespace ZyMath
 
         /// \brief Gets the track's sample times.
         ///
-        /// \return A read-only view over the times, or an empty view when the track is on a cadence.
+        /// \return The read-only view over the times, or an empty view when the track is on a cadence.
         ZY_INLINE ConstSpan<Real64> GetTimes() const
         {
             return mTimes;

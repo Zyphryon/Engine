@@ -127,7 +127,7 @@ inline namespace ZyMath
 
         /// \brief Packs color components into a 32-bit RGBA format.
         ///
-        /// \return A 32-bit unsigned integer representing the packed RGBA value.
+        /// \return The 32-bit unsigned integer representing the packed RGBA value.
         ZY_INLINE constexpr UInt32 ToRGBA8() const
         {
             const UInt32 R = Narrow(mComponents[0]);
@@ -152,9 +152,7 @@ inline namespace ZyMath
 
         /// \brief Converts the color from sRGB into linear space.
         ///
-        /// \note Alpha is never gamma-encoded, so it carries over untouched.
-        ///
-        /// \return The color with its channels decoded into linear space.
+        /// \return The color with its channels decoded into linear space, its alpha untouched.
         ZY_INLINE AnyColor ToLinear() const
             requires(IsReal<Type>)
         {
@@ -163,9 +161,7 @@ inline namespace ZyMath
 
         /// \brief Converts the color from linear into sRGB space.
         ///
-        /// \note Alpha is never gamma-encoded, so it carries over untouched.
-        ///
-        /// \return The color with its channels encoded into sRGB space.
+        /// \return The color with its channels encoded into sRGB space, its alpha untouched.
         ZY_INLINE AnyColor ToSRGB() const
             requires(IsReal<Type>)
         {
@@ -175,7 +171,7 @@ inline namespace ZyMath
         /// \brief Adds another color to this color (component-wise RGBA).
         ///
         /// \param Other The color to add.
-        /// \return A new color that is the sum of this color and the input color.
+        /// \return The sum of this color and the input color.
         ZY_INLINE constexpr AnyColor operator+(AnyColor Other) const
         {
             return AnyColor(
@@ -188,7 +184,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar to all channels of this color.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A new color with the scalar added to all channels.
+        /// \return The color with the scalar added to all channels.
         ZY_INLINE constexpr AnyColor operator+(Type Scalar) const
         {
             return (* this) + AnyColor(Scalar, Scalar, Scalar, Scalar);
@@ -197,7 +193,7 @@ inline namespace ZyMath
         /// \brief Subtracts another color from this color (component-wise RGBA).
         ///
         /// \param Other The color to subtract.
-        /// \return A new color that is the difference of the two colors.
+        /// \return The difference of the two colors.
         ZY_INLINE constexpr AnyColor operator-(AnyColor Other) const
         {
             return AnyColor(
@@ -210,7 +206,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar from all channels of this color.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A new color with the scalar subtracted from all channels.
+        /// \return The color with the scalar subtracted from all channels.
         ZY_INLINE constexpr AnyColor operator-(Type Scalar) const
         {
             return (* this) - AnyColor(Scalar, Scalar, Scalar, Scalar);
@@ -219,7 +215,7 @@ inline namespace ZyMath
         /// \brief Multiplies this color by another color (component-wise RGBA).
         ///
         /// \param Other The color to multiply by.
-        /// \return A new color that is the product of the two colors.
+        /// \return The product of the two colors.
         ZY_INLINE constexpr AnyColor operator*(AnyColor Other) const
         {
             return AnyColor(
@@ -232,7 +228,7 @@ inline namespace ZyMath
         /// \brief Multiplies all channels of this color by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new color with all channels multiplied by the scalar.
+        /// \return The color with all channels multiplied by the scalar.
         ZY_INLINE constexpr AnyColor operator*(Type Scalar) const
         {
             return (* this) * AnyColor(Scalar, Scalar, Scalar, Scalar);
@@ -241,7 +237,7 @@ inline namespace ZyMath
         /// \brief Divides this color by another color (component-wise RGBA).
         ///
         /// \param Other The color to divide by.
-        /// \return A new color that is the quotient of the two colors.
+        /// \return The quotient of the two colors.
         ZY_INLINE constexpr AnyColor operator/(AnyColor Other) const
         {
             ZY_ASSERT(!::IsAlmostZero(Other.mComponents[0]), "Division by zero (Red)");
@@ -259,7 +255,7 @@ inline namespace ZyMath
         /// \brief Divides all channels of this color by a scalar.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A new color with all channels divided by the scalar.
+        /// \return The color with all channels divided by the scalar.
         ZY_INLINE constexpr AnyColor operator/(Type Scalar) const
         {
             return (* this) / AnyColor(Scalar, Scalar, Scalar, Scalar);
@@ -268,7 +264,7 @@ inline namespace ZyMath
         /// \brief Adds another color to the current color (component-wise RGBA).
         ///
         /// \param Other The color to add.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator+=(AnyColor Other)
         {
             return (* this) = (* this) + Other;
@@ -277,7 +273,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar value to all channels of the color.
         ///
         /// \param Scalar The scalar value to add.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator+=(Type Scalar)
         {
             return (* this) = (* this) + Scalar;
@@ -286,7 +282,7 @@ inline namespace ZyMath
         /// \brief Subtracts another color from the current color (component-wise RGBA).
         ///
         /// \param Other The color to subtract.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator-=(AnyColor Other)
         {
             return (* this) = (* this) - Other;
@@ -295,7 +291,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar value from all channels of the color.
         ///
         /// \param Scalar The scalar value to subtract.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator-=(Type Scalar)
         {
             return (* this) = (* this) - Scalar;
@@ -304,7 +300,7 @@ inline namespace ZyMath
         /// \brief Multiplies all channels of the color by another color (component-wise RGBA).
         ///
         /// \param Other The color to multiply.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator*=(AnyColor Other)
         {
             return (* this) = (* this) * Other;
@@ -313,7 +309,7 @@ inline namespace ZyMath
         /// \brief Multiplies all channels of the color by a scalar value.
         ///
         /// \param Scalar The scalar value to multiply.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator*=(Type Scalar)
         {
             return (* this) = (* this) * Scalar;
@@ -322,7 +318,7 @@ inline namespace ZyMath
         /// \brief Divides all channels of the color by another color (component-wise RGBA).
         ///
         /// \param Other The color to divide by.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator/=(AnyColor Other)
         {
             return (* this) = (* this) / Other;
@@ -331,7 +327,7 @@ inline namespace ZyMath
         /// \brief Divides all channels of the color by a scalar value.
         ///
         /// \param Scalar The scalar value to divide by.
-        /// \return A reference to the updated color.
+        /// \return This color.
         ZY_INLINE constexpr Ref<AnyColor> operator/=(Type Scalar)
         {
             return (* this) = (* this) / Scalar;
@@ -501,7 +497,7 @@ inline namespace ZyMath
 
         /// \brief Returns a fully transparent black color.
         ///
-        /// \return A color representing transparent black.
+        /// \return The color representing transparent black.
         ZY_INLINE static constexpr AnyColor Transparent()
         {
             return AnyColor(Type(0), Type(0), Type(0), Type(0));
@@ -509,7 +505,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque black color.
         ///
-        /// \return A color representing opaque black.
+        /// \return The color representing opaque black.
         ZY_INLINE static constexpr AnyColor Black()
         {
             return AnyColor(Type(0), Type(0), Type(0), Limit());
@@ -518,7 +514,7 @@ inline namespace ZyMath
         /// \brief Returns a black color with the specified opacity.
         ///
         /// \param Opacity The alpha value for the black color, where 0 is fully transparent.
-        /// \return A color representing black with the specified opacity.
+        /// \return The color representing black with the specified opacity.
         ZY_INLINE static constexpr AnyColor Black(Type Opacity)
         {
             return AnyColor(Type(0), Type(0), Type(0), Opacity);
@@ -526,7 +522,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque white color.
         ///
-        /// \return A color representing opaque white.
+        /// \return The color representing opaque white.
         ZY_INLINE static constexpr AnyColor White()
         {
             return AnyColor(Limit(), Limit(), Limit(), Limit());
@@ -535,7 +531,7 @@ inline namespace ZyMath
         /// \brief Returns a white color with the specified opacity.
         ///
         /// \param Opacity The alpha value for the white color, where 0 is fully transparent.
-        /// \return A color representing white with the specified opacity.
+        /// \return The color representing white with the specified opacity.
         ZY_INLINE static constexpr AnyColor White(Type Opacity)
         {
             return AnyColor(Limit(), Limit(), Limit(), Opacity);
@@ -543,7 +539,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque 50% gray color.
         ///
-        /// \return A color representing opaque gray.
+        /// \return The color representing opaque gray.
         ZY_INLINE static constexpr AnyColor Gray()
         {
             return Gray(Limit() / Type(2));
@@ -553,7 +549,7 @@ inline namespace ZyMath
         ///
         /// \param Intensity The value replicated across the red, green, and blue components.
         /// \param Alpha     The alpha component value.
-        /// \return A grayscale color with the given intensity and alpha.
+        /// \return The grayscale color with the given intensity and alpha.
         ZY_INLINE static constexpr AnyColor Gray(Type Intensity, Type Alpha = Limit())
         {
             return AnyColor(Intensity, Intensity, Intensity, Alpha);
@@ -561,7 +557,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque red color.
         ///
-        /// \return A color with maximum red, zero green and blue, and full alpha.
+        /// \return The color with maximum red, zero green and blue, and full alpha.
         ZY_INLINE static constexpr AnyColor Red()
         {
             return AnyColor(Limit(), Type(0), Type(0), Limit());
@@ -569,7 +565,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque green color.
         ///
-        /// \return A color with maximum green, zero red and blue, and full alpha.
+        /// \return The color with maximum green, zero red and blue, and full alpha.
         ZY_INLINE static constexpr AnyColor Green()
         {
             return AnyColor(Type(0), Limit(), Type(0), Limit());
@@ -577,7 +573,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque blue color.
         ///
-        /// \return A color with maximum blue, zero red and green, and full alpha.
+        /// \return The color with maximum blue, zero red and green, and full alpha.
         ZY_INLINE static constexpr AnyColor Blue()
         {
             return AnyColor(Type(0), Type(0), Limit(), Limit());
@@ -585,7 +581,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque yellow color.
         ///
-        /// \return A color with maximum red and green, zero blue, and full alpha.
+        /// \return The color with maximum red and green, zero blue, and full alpha.
         ZY_INLINE static constexpr AnyColor Yellow()
         {
             return AnyColor(Limit(), Limit(), Type(0), Limit());
@@ -593,7 +589,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque cyan color.
         ///
-        /// \return A color with maximum green and blue, zero red, and full alpha.
+        /// \return The color with maximum green and blue, zero red, and full alpha.
         ZY_INLINE static constexpr AnyColor Cyan()
         {
             return AnyColor(Type(0), Limit(), Limit(), Limit());
@@ -601,7 +597,7 @@ inline namespace ZyMath
 
         /// \brief Returns an opaque magenta color.
         ///
-        /// \return A color with maximum red and blue, zero green, and full alpha.
+        /// \return The color with maximum red and blue, zero green, and full alpha.
         ZY_INLINE static constexpr AnyColor Magenta()
         {
             return AnyColor(Limit(), Type(0), Limit(), Limit());
@@ -611,7 +607,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first color.
         /// \param Second The second color.
-        /// \return A color with the component-wise minimum values.
+        /// \return The color with the component-wise minimum values.
         ZY_INLINE static constexpr AnyColor Min(AnyColor First, AnyColor Second)
         {
             return AnyColor(
@@ -625,7 +621,7 @@ inline namespace ZyMath
         ///
         /// \param First  The first color.
         /// \param Second The second color.
-        /// \return A color with the component-wise maximum values.
+        /// \return The color with the component-wise maximum values.
         ZY_INLINE static constexpr AnyColor Max(AnyColor First, AnyColor Second)
         {
             return AnyColor(
@@ -640,7 +636,7 @@ inline namespace ZyMath
         /// \param Color   The color to clamp.
         /// \param Minimum The minimum allowed channel value.
         /// \param Maximum The maximum allowed channel value.
-        /// \return A color with the component values clamped.
+        /// \return The color with the component values clamped.
         ZY_INLINE static constexpr AnyColor Clamp(AnyColor Color, Type Minimum, Type Maximum)
         {
             return AnyColor(
@@ -653,7 +649,7 @@ inline namespace ZyMath
         /// \brief Clamps all channels of a color to the valid range [0, Limit].
         ///
         /// \param Color The color to clamp.
-        /// \return A color with all channels saturated to the legal range.
+        /// \return The color with all channels saturated to the legal range.
         ZY_INLINE static constexpr AnyColor Saturate(AnyColor Color)
         {
             return Clamp(Color, Type(0), Limit());
@@ -663,7 +659,7 @@ inline namespace ZyMath
         ///
         /// \param First  The color to modulate.
         /// \param Second The color whose RGB channels scale it.
-        /// \return A color with modulated RGB and the alpha of \p First.
+        /// \return The color with modulated RGB and the alpha of \p First.
         ZY_INLINE static constexpr AnyColor Modulate(AnyColor First, AnyColor Second)
             requires(IsReal<Type>)
         {
@@ -677,7 +673,7 @@ inline namespace ZyMath
         ///
         /// \param Color  The color to scale.
         /// \param Scalar The factor applied to the red, green, and blue channels.
-        /// \return A color with modulated RGB and the alpha of \p Color.
+        /// \return The color with modulated RGB and the alpha of \p Color.
         ZY_INLINE static constexpr AnyColor Modulate(AnyColor Color, Type Scalar)
             requires(IsReal<Type>)
         {
@@ -691,7 +687,7 @@ inline namespace ZyMath
         ///
         /// \param First  The color to modulate.
         /// \param Second The real color whose channels scale it.
-        /// \return A color with modulated RGB and the alpha of \p First.
+        /// \return The color with modulated RGB and the alpha of \p First.
         ZY_INLINE static constexpr AnyColor Modulate(AnyColor First, AnyColor<Real32> Second)
             requires(!IsReal<Type>)
         {
@@ -725,7 +721,7 @@ inline namespace ZyMath
         ///
         /// \param Color The input color, whose RGB channels are kept.
         /// \param Alpha The alpha the result takes.
-        /// \return A color with the RGB channels of \p Color and the given alpha.
+        /// \return The color with the RGB channels of \p Color and the given alpha.
         ZY_INLINE static constexpr AnyColor WithAlpha(AnyColor Color, Type Alpha)
         {
             return AnyColor(Color.GetRed(), Color.GetGreen(), Color.GetBlue(), Alpha);
@@ -735,7 +731,7 @@ inline namespace ZyMath
         ///
         /// \param Color   The input color, whose RGB channels are kept.
         /// \param Opacity The factor the alpha is scaled by, where 0 is fully transparent and 1 leaves it as it is.
-        /// \return A color with the RGB channels of \p Color and its alpha scaled by \p Opacity.
+        /// \return The color with the RGB channels of \p Color and its alpha scaled by \p Opacity.
         ZY_INLINE static constexpr AnyColor Fade(AnyColor Color, Real32 Opacity)
         {
             if constexpr (IsReal<Type>)

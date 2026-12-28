@@ -95,7 +95,7 @@ inline namespace ZyMath
         /// \brief Adds another angle to the current angle.
         ///
         /// \param Other The angle to add.
-        /// \return A reference to the updated angle.
+        /// \return This angle.
         ZY_INLINE constexpr Ref<Angle> operator+=(Angle Other)
         {
             return (* this) = (* this) + Other;
@@ -104,7 +104,7 @@ inline namespace ZyMath
         /// \brief Subtracts another angle from the current angle.
         ///
         /// \param Other The angle to subtract.
-        /// \return A reference to the updated angle.
+        /// \return This angle.
         ZY_INLINE constexpr Ref<Angle> operator-=(Angle Other)
         {
             return (* this) = (* this) - Other;
@@ -113,7 +113,7 @@ inline namespace ZyMath
         /// \brief Multiplies the angle by a scalar value.
         ///
         /// \param Scalar The scalar value to multiply.
-        /// \return A reference to the updated angle.
+        /// \return This angle.
         ZY_INLINE constexpr Ref<Angle> operator*=(Real32 Scalar)
         {
             return (* this) = (* this) * Scalar;

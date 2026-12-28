@@ -22,8 +22,6 @@
 inline namespace ZyMath
 {
     /// \brief Provides the tests for whether two shapes standing where they are meet, and the shortest way out.
-    ///
-    /// \note This is the case \ref Sweep declines, as a pair already overlapping has no face the motion entered by.
     class ZY_API Collide final
     {
     public:

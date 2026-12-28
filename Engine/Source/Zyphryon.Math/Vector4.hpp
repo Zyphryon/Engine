@@ -148,7 +148,7 @@ inline namespace ZyMath
 
         /// \brief Gets the (x, y) components as a 2D vector.
         ///
-        /// \return A new 2D vector holding the (x, y) components.
+        /// \return The 2D vector holding the (x, y) components.
         ZY_INLINE Vector2 GetXY() const
         {
             return Vector2(GetX(), GetY());
@@ -156,7 +156,7 @@ inline namespace ZyMath
 
         /// \brief Gets the (x, y, z) components as a 3D vector.
         ///
-        /// \return A new 3D vector holding the (x, y, z) components.
+        /// \return The 3D vector holding the (x, y, z) components.
         ZY_INLINE Vector3 GetXYZ() const
         {
             return Vector3(GetX(), GetY(), GetZ());
@@ -236,13 +236,13 @@ inline namespace ZyMath
         /// \brief Adds another vector to this vector.
         ///
         /// \param Other The vector to add.
-        /// \return A new vector that is the sum of this vector and the input vector.
+        /// \return The sum of this vector and the input vector.
         ZY_INLINE Vector4 operator+(Vector4 Other) const;
 
         /// \brief Adds a scalar to all components of this vector.
         ///
         /// \param Scalar The scalar to add.
-        /// \return A new vector with the scalar added to all components.
+        /// \return The vector with the scalar added to all components.
         ZY_INLINE Vector4 operator+(Real32 Scalar) const
         {
             return (* this) + Vector4(Scalar);
@@ -250,19 +250,19 @@ inline namespace ZyMath
 
         /// \brief Negates the vector.
         ///
-        /// \return A new vector that is the negation of this vector.
+        /// \return The negation of this vector.
         ZY_INLINE Vector4 operator-() const;
 
         /// \brief Subtracts another vector from this vector.
         ///
         /// \param Other The vector to subtract.
-        /// \return A new vector that is the difference of the two vectors.
+        /// \return The difference of the two vectors.
         ZY_INLINE Vector4 operator-(Vector4 Other) const;
 
         /// \brief Subtracts a scalar from all components of this vector.
         ///
         /// \param Scalar The scalar to subtract.
-        /// \return A new vector with the scalar subtracted from all components.
+        /// \return The vector with the scalar subtracted from all components.
         ZY_INLINE Vector4 operator-(Real32 Scalar) const
         {
             return (* this) - Vector4(Scalar);
@@ -271,13 +271,13 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this vector by another vector.
         ///
         /// \param Other The vector to multiply by.
-        /// \return A new vector that is the product of the two vectors.
+        /// \return The product of the two vectors.
         ZY_INLINE Vector4 operator*(Vector4 Other) const;
 
         /// \brief Multiplies all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to multiply by.
-        /// \return A new vector with the scalar multiplied by all components.
+        /// \return The vector with the scalar multiplied by all components.
         ZY_INLINE Vector4 operator*(Real32 Scalar) const
         {
             return (* this) * Vector4(Scalar);
@@ -286,13 +286,13 @@ inline namespace ZyMath
         /// \brief Divides all components of this vector by another vector.
         ///
         /// \param Other The vector to divide by.
-        /// \return A new vector that is the quotient of the two vectors.
+        /// \return The quotient of the two vectors.
         ZY_INLINE Vector4 operator/(Vector4 Other) const;
 
         /// \brief Divides all components of this vector by a scalar.
         ///
         /// \param Scalar The scalar to divide by.
-        /// \return A new vector with all components divided by the scalar.
+        /// \return The vector with all components divided by the scalar.
         ZY_INLINE Vector4 operator/(Real32 Scalar) const
         {
             return (* this) / Vector4(Scalar);
@@ -300,31 +300,31 @@ inline namespace ZyMath
 
         /// \brief Computes the bitwise NOT of this vector.
         ///
-        /// \return A new vector with all bits inverted.
+        /// \return The vector with all bits inverted.
         ZY_INLINE Vector4 operator~() const;
 
         /// \brief Computes the bitwise AND of this vector with another vector.
         ///
         /// \param Other The vector to AND with.
-        /// \return A new vector with component-wise bitwise AND.
+        /// \return The vector with component-wise bitwise AND.
         ZY_INLINE Vector4 operator&(Vector4 Other) const;
 
         /// \brief Computes the bitwise OR of this vector with another vector.
         ///
         /// \param Other The vector to OR with.
-        /// \return A new vector with component-wise bitwise OR.
+        /// \return The vector with component-wise bitwise OR.
         ZY_INLINE Vector4 operator|(Vector4 Other) const;
 
         /// \brief Computes the bitwise XOR of this vector with another vector.
         ///
         /// \param Other The vector to XOR with.
-        /// \return A new vector with component-wise bitwise XOR.
+        /// \return The vector with component-wise bitwise XOR.
         ZY_INLINE Vector4 operator^(Vector4 Other) const;
 
         /// \brief Adds another vector to this vector in-place.
         ///
         /// \param Other The vector to add.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator+=(Vector4 Other)
         {
             return (* this) = (* this) + Other;
@@ -333,7 +333,7 @@ inline namespace ZyMath
         /// \brief Adds a scalar value to all components of this vector in-place.
         ///
         /// \param Scalar The scalar value to add.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator+=(Real32 Scalar)
         {
             return (* this) = (* this) + Scalar;
@@ -342,7 +342,7 @@ inline namespace ZyMath
         /// \brief Subtracts another vector from this vector in-place.
         ///
         /// \param Other The vector to subtract.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator-=(Vector4 Other)
         {
             return (* this) = (* this) - Other;
@@ -351,7 +351,7 @@ inline namespace ZyMath
         /// \brief Subtracts a scalar value from all components of this vector in-place.
         ///
         /// \param Scalar The scalar value to subtract.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator-=(Real32 Scalar)
         {
             return (* this) = (* this) - Scalar;
@@ -360,7 +360,7 @@ inline namespace ZyMath
         /// \brief Multiplies this vector by another vector in-place.
         ///
         /// \param Other The vector to multiply by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator*=(Vector4 Other)
         {
             return (* this) = (* this) * Other;
@@ -369,7 +369,7 @@ inline namespace ZyMath
         /// \brief Multiplies all components of this vector by a scalar value in-place.
         ///
         /// \param Scalar The scalar value to multiply.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator*=(Real32 Scalar)
         {
             return (* this) = (* this) * Scalar;
@@ -378,7 +378,7 @@ inline namespace ZyMath
         /// \brief Divides this vector by another vector in-place.
         ///
         /// \param Other The vector to divide by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator/=(Vector4 Other)
         {
             return (* this) = (* this) / Other;
@@ -387,7 +387,7 @@ inline namespace ZyMath
         /// \brief Divides all components of this vector by a scalar value in-place.
         ///
         /// \param Scalar The scalar value to divide by.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator/=(Real32 Scalar)
         {
             return (* this) = (* this) / Scalar;
@@ -396,7 +396,7 @@ inline namespace ZyMath
         /// \brief Computes the bitwise AND of this vector with another vector in-place.
         ///
         /// \param Other The vector to AND with.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator&=(Vector4 Other)
         {
             return (* this) = (* this) & Other;
@@ -405,7 +405,7 @@ inline namespace ZyMath
         /// \brief Computes the bitwise OR of this vector with another vector in-place.
         ///
         /// \param Other The vector to OR with.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator|=(Vector4 Other)
         {
             return (* this) = (* this) | Other;
@@ -414,7 +414,7 @@ inline namespace ZyMath
         /// \brief Computes the bitwise XOR of this vector with another vector in-place.
         ///
         /// \param Other The vector to XOR with.
-        /// \return A reference to the updated vector.
+        /// \return This vector.
         ZY_INLINE Ref<Vector4> operator^=(Vector4 Other)
         {
             return (* this) = (* this) ^ Other;
@@ -423,37 +423,37 @@ inline namespace ZyMath
         /// \brief Compares this vector with another for component-wise equality.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if equal).
+        /// \return The vector with component-wise comparison results (all bits set if equal).
         ZY_INLINE Vector4 operator==(Vector4 Other) const;
 
         /// \brief Compares this vector with another for component-wise inequality.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if unequal).
+        /// \return The vector with component-wise comparison results (all bits set if unequal).
         ZY_INLINE Vector4 operator!=(Vector4 Other) const;
 
         /// \brief Compares this vector with another for component-wise less-than relationship.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if true).
+        /// \return The vector with component-wise comparison results (all bits set if true).
         ZY_INLINE Vector4 operator<(Vector4 Other) const;
 
         /// \brief Compares this vector with another for component-wise less-than or equal relationship.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if true).
+        /// \return The vector with component-wise comparison results (all bits set if true).
         ZY_INLINE Vector4 operator<=(Vector4 Other) const;
 
         /// \brief Compares this vector with another for component-wise greater-than relationship.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if true).
+        /// \return The vector with component-wise comparison results (all bits set if true).
         ZY_INLINE Vector4 operator>(Vector4 Other) const;
 
         /// \brief Compares this vector with another for component-wise greater-than or equal relationship.
         ///
         /// \param Other The vector to compare against.
-        /// \return A new vector with component-wise comparison results (all bits set if true).
+        /// \return The vector with component-wise comparison results (all bits set if true).
         ZY_INLINE Vector4 operator>=(Vector4 Other) const;
 
         /// \brief Gets a string representation of this object.
@@ -534,7 +534,7 @@ inline namespace ZyMath
         /// \brief Normalizes the given vector to unit length.
         ///
         /// \param Vector The vector to normalize.
-        /// \return A normalized vector with magnitude 1.0f.
+        /// \return The normalized vector with magnitude 1.0f.
         ZY_INLINE static Vector4 Normalize(Vector4 Vector)
         {
             const Real32 Length = Vector.GetLength();
@@ -623,27 +623,27 @@ inline namespace ZyMath
         ///
         /// \param P0 The first vector.
         /// \param P1 The second vector.
-        /// \return A vector containing the cross product of the XYZ components, with W = 0.
+        /// \return The vector containing the cross product of the XYZ components, with W = 0.
         ZY_INLINE static Vector4 Cross3(Vector4 P0, Vector4 P1);
 
         /// \brief Gets the component-wise minimum of two vectors.
         ///
         /// \param P0 The first vector.
         /// \param P1 The second vector.
-        /// \return A vector with the component-wise minimum values.
+        /// \return The vector with the component-wise minimum values.
         ZY_INLINE static Vector4 Min(Vector4 P0, Vector4 P1);
 
         /// \brief Gets the component-wise maximum of two vectors.
         ///
         /// \param P0 The first vector.
         /// \param P1 The second vector.
-        /// \return A vector with the component-wise maximum values.
+        /// \return The vector with the component-wise maximum values.
         ZY_INLINE static Vector4 Max(Vector4 P0, Vector4 P1);
 
         /// \brief Gets the component-wise absolute value of a vector.
         ///
         /// \param Vector The vector to take the absolute value of.
-        /// \return A vector with the absolute value of each component.
+        /// \return The vector with the absolute value of each component.
         ZY_INLINE static Vector4 Abs(Vector4 Vector);
 
         /// \brief Clamps each component of a vector between the corresponding components of min and max vectors.
@@ -651,7 +651,7 @@ inline namespace ZyMath
         /// \param Vector  The source vector to clamp.
         /// \param Minimum The vector specifying the minimum bounds.
         /// \param Maximum The vector specifying the maximum bounds.
-        /// \return A vector with each component clamped between the min and max values.
+        /// \return The vector with each component clamped between the min and max values.
         ZY_INLINE static Vector4 Clamp(Vector4 Vector, Vector4 Minimum, Vector4 Maximum)
         {
             return Max(Min(Vector, Maximum), Minimum);
@@ -660,37 +660,37 @@ inline namespace ZyMath
         /// \brief Gets a vector with each component floored to the nearest integer.
         ///
         /// \param Vector The vector to floor.
-        /// \return A vector with all components rounded down.
+        /// \return The vector with all components rounded down.
         ZY_INLINE static Vector4 Floor(Vector4 Vector);
 
         /// \brief Gets a vector with each component ceiled to the nearest integer.
         ///
         /// \param Vector The vector to ceil.
-        /// \return A vector with all components rounded up.
+        /// \return The vector with all components rounded up.
         ZY_INLINE static Vector4 Ceil(Vector4 Vector);
 
         /// \brief Computes the reciprocal square root of each component.
         ///
         /// \param Vector The vector to compute reciprocal square root of.
-        /// \return A vector with the reciprocal square root of each component.
+        /// \return The vector with the reciprocal square root of each component.
         ZY_INLINE static Vector4 ReciprocalSqrt(Vector4 Vector);
 
         /// \brief Computes an approximate reciprocal square root of each component.
         ///
         /// \param Vector The vector to compute the reciprocal square root of.
-        /// \return A vector with an approximate reciprocal square root of each component.
+        /// \return The vector with an approximate reciprocal square root of each component.
         ZY_INLINE static Vector4 ReciprocalSqrtFast(Vector4 Vector);
 
         /// \brief Computes the square root of each component.
         ///
         /// \param Vector The vector to compute square root of.
-        /// \return A vector with the square root of each component.
+        /// \return The vector with the square root of each component.
         ZY_INLINE static Vector4 Sqrt(Vector4 Vector);
 
         /// \brief Computes an approximate square root of each component.
         ///
         /// \param Vector The vector to compute the square root of.
-        /// \return A vector with an approximate square root of each component.
+        /// \return The vector with an approximate square root of each component.
         ZY_INLINE static Vector4 SqrtFast(Vector4 Vector);
 
         /// \brief Shuffles components with another vector using template indices.
@@ -722,7 +722,7 @@ inline namespace ZyMath
         /// \brief Replicates the X component to all components.
         ///
         /// \param Vector The vector to splat.
-        /// \return A vector with all components set to the X value.
+        /// \return The vector with all components set to the X value.
         ZY_INLINE static Vector4 SplatX(Vector4 Vector)
         {
             return Swizzle<0, 0, 0, 0>(Vector);
@@ -731,7 +731,7 @@ inline namespace ZyMath
         /// \brief Replicates the Y component to all components.
         ///
         /// \param Vector The vector to splat.
-        /// \return A vector with all components set to the Y value.
+        /// \return The vector with all components set to the Y value.
         ZY_INLINE static Vector4 SplatY(Vector4 Vector)
         {
             return Swizzle<1, 1, 1, 1>(Vector);
@@ -740,7 +740,7 @@ inline namespace ZyMath
         /// \brief Replicates the Z component to all components.
         ///
         /// \param Vector The vector to splat.
-        /// \return A vector with all components set to the Z value.
+        /// \return The vector with all components set to the Z value.
         ZY_INLINE static Vector4 SplatZ(Vector4 Vector)
         {
             return Swizzle<2, 2, 2, 2>(Vector);
@@ -749,7 +749,7 @@ inline namespace ZyMath
         /// \brief Replicates the W component to all components.
         ///
         /// \param Vector The vector to splat.
-        /// \return A vector with all components set to the W value.
+        /// \return The vector with all components set to the W value.
         ZY_INLINE static Vector4 SplatW(Vector4 Vector)
         {
             return Swizzle<3, 3, 3, 3>(Vector);
@@ -760,7 +760,7 @@ inline namespace ZyMath
         /// \tparam Mask The selection mask (bit i selects from P1 if set, else from P0).
         /// \param P0 The vector to select from when mask bits are clear.
         /// \param P1 The vector to select from when mask bits are set.
-        /// \return A new vector with selected components.
+        /// \return The vector with selected components.
         template<UInt8 Mask>
         ZY_INLINE static Vector4 Select(Vector4 P0, Vector4 P1);
 
@@ -769,7 +769,7 @@ inline namespace ZyMath
         /// \param P0   The vector to select from where a mask lane is clear.
         /// \param P1   The vector to select from where a mask lane is set.
         /// \param Mask The comparison mask, each lane either all bits set or all bits clear.
-        /// \return A new vector with selected components.
+        /// \return The vector with selected components.
         ZY_INLINE static Vector4 Select(Vector4 P0, Vector4 P1, Vector4 Mask);
 
         /// \brief Merges the lower components of two vectors.
