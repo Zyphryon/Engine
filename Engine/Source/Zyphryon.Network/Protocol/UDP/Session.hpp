@@ -145,14 +145,11 @@ namespace ZyNetwork::UDP
         /// \brief Represents a message handed over and not yet sent.
         struct Parcel final
         {
-            /// The offset of its payload among those waiting to go out.
-            UInt32   Offset = 0;
-
-            /// The length of its payload, in bytes.
-            UInt16   Size   = 0;
+            /// The length of its payload, in bytes, which waits behind the payloads of the messages ahead of it.
+            UInt16   Size = 0;
 
             /// The guarantee it was handed over under.
-            Delivery Mode   = Delivery::Unreliable;
+            Delivery Mode = Delivery::Unreliable;
         };
 
         /// \brief Writes a header into the bytes a packet opens with.

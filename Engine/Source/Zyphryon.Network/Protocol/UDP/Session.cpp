@@ -54,9 +54,8 @@ namespace ZyNetwork::UDP
         }
 
         Ref<Parcel> Entry = mPending.Append();
-        Entry.Offset = static_cast<UInt32>(mArena.GetSize());
-        Entry.Size   = static_cast<UInt16>(Message.GetSize());
-        Entry.Mode   = Mode;
+        Entry.Size = static_cast<UInt16>(Message.GetSize());
+        Entry.Mode = Mode;
 
         mArena.Append(Message);
 
@@ -73,6 +72,7 @@ namespace ZyNetwork::UDP
 
         UInt32 Cursor = kHeader;
         UInt   Taken  = 0;
+        UInt   Offset = 0;
 
         for (const Parcel Entry : mPending)
         {
@@ -86,8 +86,9 @@ namespace ZyNetwork::UDP
             Write(Output.GetData() + Cursor, Entry.Size);
             Cursor += sizeof(UInt16);
 
-            Blit(Output.GetData() + Cursor, Entry.Size, mArena.GetData() + Entry.Offset);
+            Blit(Output.GetData() + Cursor, Entry.Size, mArena.GetData() + Offset);
             Cursor += Entry.Size;
+            Offset += Entry.Size;
 
             ++Taken;
         }
@@ -102,17 +103,13 @@ namespace ZyNetwork::UDP
 
             mPending.Remove(0, Taken);
 
-            if (mPending.IsEmpty())
+            if (Offset > 0)
             {
-                mArena.Clear();
-                mStats.Pending = 0;
-            }
-            else
-            {
-                mStats.Pending = mArena.GetSize() - mPending.GetFront().Offset;
+                mArena.Remove(0, Offset);
             }
 
-            mStats.Sent += Cursor;
+            mStats.Pending = mArena.GetSize();
+            mStats.Sent   += Cursor;
             return Cursor;
         }
         return 0;
