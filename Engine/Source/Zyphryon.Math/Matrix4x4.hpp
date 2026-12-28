@@ -593,38 +593,7 @@ inline namespace ZyMath
         /// \return The rotation matrix equivalent to the quaternion.
         ZY_INLINE static Matrix4x4 FromRotation(Quaternion Rotation)
         {
-            const Vector4 Components = Rotation;
-            const Vector4 Doubled    = Components + Components;
-            const Vector4 Squared    = Components * Doubled;
-            const Vector4 Diagonal   = Vector4::One()
-                                     - Vector4::Swizzle<1, 0, 0, 3>(Squared)
-                                     - Vector4::Swizzle<2, 2, 1, 3>(Squared);
-
-            const Vector4 Symmetric     = Vector4::Swizzle<0, 1, 0, 3>(Components)
-                                        * Vector4::Swizzle<1, 2, 2, 3>(Doubled);
-            const Vector4 Antisymmetric = Vector4::SplatW(Components) * Vector4::Swizzle<2, 0, 1, 3>(Doubled);
-
-            const Vector4 Sum        = Symmetric + Antisymmetric;
-            const Vector4 Difference = Symmetric - Antisymmetric;
-            const Vector4 Zero       = Vector4::Zero();
-
-            const Vector4 ColumnX = Vector4::Select<0b1000>(
-                Vector4::Select<0b0100>(
-                    Vector4::Select<0b0010>(Diagonal, Vector4::SplatX(Sum)),
-                    Difference),
-                Zero);
-            const Vector4 ColumnY = Vector4::Select<0b1000>(
-                Vector4::Select<0b0100>(
-                    Vector4::Select<0b0010>(Difference, Diagonal),
-                    Vector4::SplatY(Sum)),
-                Zero);
-            const Vector4 ColumnZ = Vector4::Select<0b1000>(
-                Vector4::Select<0b0100>(
-                    Vector4::Select<0b0001>(Difference, Vector4::SplatZ(Sum)),
-                    Diagonal),
-                Zero);
-
-            return Matrix4x4(ColumnX, ColumnY, ColumnZ, Vector4::UnitW());
+            return FromMatrix4x3(Matrix4x3::FromRotation(Rotation));
         }
 
         /// \brief Promotes a 2D affine Matrix3x2 to a column-major 4x4 matrix.
@@ -672,13 +641,7 @@ inline namespace ZyMath
         /// \return The combined TRS transformation matrix.
         ZY_INLINE static Matrix4x4 FromTransform(Vector3 Translation, Vector3 Scale, Quaternion Rotation)
         {
-            Matrix4x4 Result = FromRotation(Rotation);
-
-            Result.mColumns[0] *= Scale.GetX();
-            Result.mColumns[1] *= Scale.GetY();
-            Result.mColumns[2] *= Scale.GetZ();
-            Result.mColumns[3]  = Vector4(Translation.GetX(), Translation.GetY(), Translation.GetZ(), 1.0f);
-            return Result;
+            return FromMatrix4x3(Matrix4x3::FromTransform(Translation, Scale, Rotation));
         }
 
         /// \brief Provides the name this type is registered under in the reflection system.

@@ -852,17 +852,12 @@ inline namespace ZyMath
         ZY_INLINE static AnyRect Transform(AnyRect Source, ConstRef<Matrix4x3> Matrix)
             requires (IsReal<Type>)
         {
-            const Vector4 PointX(Source.GetMinimumX(), Source.GetMaximumX(),
-                                 Source.GetMaximumX(), Source.GetMinimumX());
-            const Vector4 PointY(Source.GetMaximumY(), Source.GetMaximumY(),
-                                 Source.GetMinimumY(), Source.GetMinimumY());
-
             const Vector4 RowX = Matrix.GetColumn(0);
             const Vector4 RowY = Matrix.GetColumn(1);
 
-            const Vector4 PX = PointX * Vector4::SplatX(RowX) + PointY * Vector4::SplatY(RowX) + Vector4::SplatW(RowX);
-            const Vector4 PY = PointX * Vector4::SplatX(RowY) + PointY * Vector4::SplatY(RowY) + Vector4::SplatW(RowY);
-            return AnyRect(PX.ReduceMin(), PY.ReduceMin(), PX.ReduceMax(), PY.ReduceMax());
+            return Transform(Source, Matrix3x2(
+                RowX.GetX(), RowX.GetY(), RowX.GetW(),
+                RowY.GetX(), RowY.GetY(), RowY.GetW()));
         }
 
         /// \brief Transforms a rectangle using a 3x2 transformation matrix.
@@ -873,22 +868,15 @@ inline namespace ZyMath
         ZY_INLINE static AnyRect Transform(AnyRect Source, ConstRef<Matrix3x2> Matrix)
             requires (IsReal<Type>)
         {
-            const Type MinX = Source.GetMinimumX();
-            const Type MaxX = Source.GetMaximumX();
-            const Type MinY = Source.GetMinimumY();
-            const Type MaxY = Source.GetMaximumY();
+            const Vector2 Left   = Matrix.GetBasisX() * Source.mMinimumX;
+            const Vector2 Right  = Matrix.GetBasisX() * Source.mMaximumX;
+            const Vector2 Bottom = Matrix.GetBasisY() * Source.mMinimumY;
+            const Vector2 Top    = Matrix.GetBasisY() * Source.mMaximumY;
 
-            const Vector2 P0 = Matrix3x2::Project(Matrix, Vector2(MinX, MaxY));
-            const Vector2 P1 = Matrix3x2::Project(Matrix, Vector2(MaxX, MaxY));
-            const Vector2 P2 = Matrix3x2::Project(Matrix, Vector2(MaxX, MinY));
-            const Vector2 P3 = Matrix3x2::Project(Matrix, Vector2(MinX, MinY));
-
-            const Type OutMinX = ::Min(P0.GetX(), P1.GetX(), P2.GetX(), P3.GetX());
-            const Type OutMaxX = ::Max(P0.GetX(), P1.GetX(), P2.GetX(), P3.GetX());
-            const Type OutMinY = ::Min(P0.GetY(), P1.GetY(), P2.GetY(), P3.GetY());
-            const Type OutMaxY = ::Max(P0.GetY(), P1.GetY(), P2.GetY(), P3.GetY());
-
-            return AnyRect(OutMinX, OutMinY, OutMaxX, OutMaxY);
+            // Each axis gives its lower end to one corner and its higher end to the other.
+            const Vector2 Minimum = Vector2::Min(Left, Right) + Vector2::Min(Bottom, Top) + Matrix.GetTranslation();
+            const Vector2 Maximum = Vector2::Max(Left, Right) + Vector2::Max(Bottom, Top) + Matrix.GetTranslation();
+            return AnyRect(Minimum, Maximum);
         }
 
         /// \brief Iterates over the difference bands between two rectangles, invoking a callback for each band.
