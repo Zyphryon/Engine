@@ -62,7 +62,12 @@ namespace ZyGraphic::OGL
         /// \param Colors   The clear color of each color attachment, in binding order.
         /// \param Depth    The depth the depth attachment is cleared to.
         /// \param Stencil  The value the stencil attachment is cleared to.
-        void Prepare(ConstRef<Device> Device, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil);
+        void Prepare(
+            ConstRef<Device>   Device,
+            ConstRef<Viewport> Viewport,
+            ConstSpan<Color>   Colors,
+            Real32             Depth,
+            UInt8              Stencil);
 
         /// \brief Discards every attachment whose store action asks for it.
         ///

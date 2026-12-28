@@ -145,7 +145,8 @@ namespace ZyGraphic::OGL
 
         const ConstPtr<Byte> Memory = Storage.GetData();
 #else
-        const ConstPtr<Byte> Memory = static_cast<ConstPtr<Byte>>(glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, Size, GL_MAP_READ_BIT));
+        const ConstPtr<void> Mapping = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, Size, GL_MAP_READ_BIT);
+        const ConstPtr<Byte> Memory  = static_cast<ConstPtr<Byte>>(Mapping);
 #endif
 
         // A lost context maps nothing, and the capture is handed over without pixels.

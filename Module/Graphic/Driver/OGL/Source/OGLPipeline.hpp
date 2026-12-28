@@ -167,7 +167,12 @@ namespace ZyGraphic::OGL
         /// \param Signature The vertex attributes the program reads.
         /// \param States    The fixed-function state the draws run with.
         /// \return `true` when the program was issued, its link left for a draw to settle, `false` otherwise.
-        Bool Create(ConstRef<Device> Device, Ref<Compiler> Compiler, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States);
+        Bool Create(
+            ConstRef<Device>    Device,
+            Ref<Compiler>       Compiler,
+            ConstRef<Program>   Program,
+            ConstRef<Signature> Signature,
+            ConstRef<States>    States);
 
         /// \brief Brings the program into use once its link has landed, applying its bindings.
         ///

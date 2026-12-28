@@ -169,7 +169,7 @@ namespace ZyGraphic
 
         /// \brief Gets the textures the program samples.
         ///
-        /// \return A view over the textures, ordered so the index is the register.
+        /// \return The view over the textures, ordered so the index is the register.
         ZY_INLINE ConstSpan<Texture> GetTextures() const
         {
             return mTextures;
@@ -177,7 +177,7 @@ namespace ZyGraphic
 
         /// \brief Gets the samplers a material may supply.
         ///
-        /// \return A view over the samplers, ordered so the index is the register.
+        /// \return The view over the samplers, ordered so the index is the register.
         ZY_INLINE ConstSpan<Sampler> GetSamplers() const
         {
             return mSamplers;

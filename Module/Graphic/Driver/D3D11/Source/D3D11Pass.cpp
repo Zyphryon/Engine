@@ -84,7 +84,11 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Pass::Create(ConstRef<Device> Device, ConstSpan<ColorAttachment> Colors, DepthAttachment Depth, ConstSpan<Texture> Textures)
+    Bool Pass::Create(
+        ConstRef<Device>           Device,
+        ConstSpan<ColorAttachment> Colors,
+        DepthAttachment            Depth,
+        ConstSpan<Texture>         Textures)
     {
         const Ptr<ID3D11Device1> Handle = Device.GetHandle();
 
@@ -107,7 +111,10 @@ namespace ZyGraphic::D3D11
                 Color.TargetLayer,
                 1);
 
-            if (!Check(Handle->CreateRenderTargetView(Source.GetHandle(), AddressOf(Description), Attachment.View.GetAddressOf())))
+            const HRESULT Result = Handle->CreateRenderTargetView(
+                Source.GetHandle(), AddressOf(Description), Attachment.View.GetAddressOf());
+
+            if (!Check(Result))
             {
                 return false;
             }
@@ -148,7 +155,12 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Pass::Prepare(ConstRef<Device> Device, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+    void Pass::Prepare(
+        ConstRef<Device>   Device,
+        ConstRef<Viewport> Viewport,
+        ConstSpan<Color>   Colors,
+        Real32             Depth,
+        UInt8              Stencil)
     {
         const Ptr<ID3D11DeviceContext1> Context = Device.GetContext();
 
@@ -186,7 +198,8 @@ namespace ZyGraphic::D3D11
             }
         }
 
-        const CD3D11_VIEWPORT Rect(Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height, Viewport.MinDepth, Viewport.MaxDepth);
+        const CD3D11_VIEWPORT Rect(
+            Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height, Viewport.MinDepth, Viewport.MaxDepth);
         Context->RSSetViewports(1, AddressOf(Rect));
     }
 

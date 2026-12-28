@@ -42,7 +42,7 @@ namespace ZyGraphic::D3D11
         /// \brief Constructs an empty pass that renders into nothing until \ref Create.
         Pass();
 
-        /// \brief Creates the display pass over the swapchain's back buffer, with a depth buffer of its own if asked for.
+        /// \brief Creates the display pass over the swapchain's back buffer, with its own depth buffer if asked for.
         ///
         /// \param Device    The device the views are created on.
         /// \param Swapchain The swapchain whose back buffer and configuration the pass renders with.
@@ -56,7 +56,11 @@ namespace ZyGraphic::D3D11
         /// \param Depth    The depth attachment, whose target is `0` when the pass has none.
         /// \param Textures The texture table the attachments' targets index.
         /// \return `true` if every view was created, `false` otherwise.
-        Bool Create(ConstRef<Device> Device, ConstSpan<ColorAttachment> Colors, DepthAttachment Depth, ConstSpan<Texture> Textures);
+        Bool Create(
+            ConstRef<Device>           Device,
+            ConstSpan<ColorAttachment> Colors,
+            DepthAttachment            Depth,
+            ConstSpan<Texture>         Textures);
 
         /// \brief Releases the views and returns to the empty state.
         void Delete();
@@ -68,7 +72,12 @@ namespace ZyGraphic::D3D11
         /// \param Colors   The clear values of the color attachments, in binding order.
         /// \param Depth    The clear value of the depth plane.
         /// \param Stencil  The clear value of the stencil plane.
-        void Prepare(ConstRef<Device> Device, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil);
+        void Prepare(
+            ConstRef<Device>   Device,
+            ConstRef<Viewport> Viewport,
+            ConstSpan<Color>   Colors,
+            Real32             Depth,
+            UInt8              Stencil);
 
         /// \brief Discards what the pass does not keep.
         ///

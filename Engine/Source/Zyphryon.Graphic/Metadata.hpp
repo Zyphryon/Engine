@@ -68,9 +68,7 @@ namespace ZyGraphic
 
         /// \brief Gets the width of a single component.
         ///
-        /// \note Meaningless for a packed or compressed format, whose components do not share a width.
-        ///
-        /// \return The number of bits one component occupies.
+        /// \return The number of bits one component occupies, meaningless for a packed or compressed format.
         constexpr UInt32 BitsPerComponent() const
         {
             return Components ? (BitsPerPixel / Components) : 0;

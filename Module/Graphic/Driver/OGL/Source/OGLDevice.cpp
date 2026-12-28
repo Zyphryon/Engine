@@ -151,7 +151,7 @@ namespace ZyGraphic::OGL
 
         if (!IsBaseline(mProfile, mVersion))
         {
-            LOG_E("Graphics: ({0} {1}) is older than OpenGL 3.3 and OpenGL ES 3.0", ZyEnum::GetName(mProfile), mVersion);
+            LOG_E("Graphics: ({0} {1}) is older than OpenGL 3.3 or OpenGL ES 3.0", ZyEnum::GetName(mProfile), mVersion);
             return false;
         }
 

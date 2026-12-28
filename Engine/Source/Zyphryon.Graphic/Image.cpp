@@ -36,7 +36,14 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Image::Setup(TextureLayout Layout, TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, AnyRef<Blob> Data)
+    void Image::Setup(
+        TextureLayout Layout,
+        TextureFormat Format,
+        UInt16        Width,
+        UInt16        Height,
+        UInt16        Layers,
+        UInt8         Levels,
+        AnyRef<Blob>  Data)
     {
         SetFootprint(Data.GetSize());
 

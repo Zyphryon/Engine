@@ -162,7 +162,8 @@ namespace ZyGraphic
                     ZY_ASSERT(Format == TextureFormat::RGBA8UIntNorm || Format == TextureFormat::RGBA8UIntNorm_sRGB,
                         "A fallback texel is four bytes of color, stored linear or sRGB");
 
-                    Schema.SetFallback(Register, Texel, JsonTexture.GetEnum("Layout", TextureLayout::Texture2D), Format);
+                    const TextureLayout Layout = JsonTexture.GetEnum("Layout", TextureLayout::Texture2D);
+                    Schema.SetFallback(Register, Texel, Layout, Format);
                 }
             }
         }
@@ -341,7 +342,7 @@ namespace ZyGraphic
         }
 
         // Every program is told the tier the device reaches, numbered from one, which the shared shaders branch on.
-        constexpr Text kTiers[] = { "1", "2", "3", "4", "5" };
+        static constexpr Array<Text, 5> kTiers = { "1", "2", "3", "4", "5" };
         Description.Base.Macros.Append(Text("ZY_TIER"), kTiers[ZyEnum::Cast(mTier)]);
 
 #if defined(ZY_PLATFORM_WEB)

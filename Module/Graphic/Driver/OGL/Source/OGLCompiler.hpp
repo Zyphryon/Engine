@@ -134,7 +134,11 @@ namespace ZyGraphic::OGL
         /// \param Macros The preprocessor macros to inject before the source.
         /// \param Build  Receives the bindings taken out of the source, when the context cannot keep them.
         /// \return The shader name, or `0` when it could not be created.
-        GLuint Compile(ShaderStage Stage, ConstRef<Blob> Source, ConstRef<Sequence<Macro>> Macros, Ref<Build> Build) const;
+        GLuint Compile(
+            ShaderStage               Stage,
+            ConstRef<Blob>            Source,
+            ConstRef<Sequence<Macro>> Macros,
+            Ref<Build>                Build) const;
 
         /// \brief Points each binding taken out of the source at the slot it declared.
         ///

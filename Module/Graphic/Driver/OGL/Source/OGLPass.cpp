@@ -109,7 +109,12 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Pass::Prepare(ConstRef<Device> Device, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+    void Pass::Prepare(
+        ConstRef<Device>   Device,
+        ConstRef<Viewport> Viewport,
+        ConstSpan<Color>   Colors,
+        Real32             Depth,
+        UInt8              Stencil)
     {
         glBindFramebuffer(GL_FRAMEBUFFER, mHandle);
 

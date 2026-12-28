@@ -54,12 +54,17 @@ namespace ZyGraphic::D3D11
         /// \param Program   The shader program to compile.
         /// \param Signature The vertex attributes the program's input stage consumes.
         /// \param States    The fixed-function states to create.
-        void Create(ConstRef<Device> Device, ConstRef<Compiler> Compiler, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States);
+        void Create(
+            ConstRef<Device>    Device,
+            ConstRef<Compiler>  Compiler,
+            ConstRef<Program>   Program,
+            ConstRef<Signature> Signature,
+            ConstRef<States>    States);
 
         /// \brief Waits for a compile still running, then releases the shaders and states.
         void Delete();
 
-        /// \brief Checks whether a draw through the pipeline has shaders to run, creating them once its compile is done.
+        /// \brief Checks whether a draw through the pipeline has shaders to run, creating them once compiled.
         ///
         /// \param Device   The device the shaders and states are created on.
         /// \param Compiler The compiler the stages' registers are reflected with.

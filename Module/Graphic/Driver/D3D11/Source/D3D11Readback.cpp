@@ -113,7 +113,8 @@ namespace ZyGraphic::D3D11
         constexpr UINT           Flags = D3D11_MAP_FLAG_DO_NOT_WAIT;
         D3D11_MAPPED_SUBRESOURCE Mapping;
 
-        const HRESULT Result = Device.GetContext()->Map(Request.Memory.Get(), 0, D3D11_MAP_READ, Flags, AddressOf(Mapping));
+        const HRESULT Result = Device.GetContext()->Map(
+            Request.Memory.Get(), 0, D3D11_MAP_READ, Flags, AddressOf(Mapping));
 
         if (Result == DXGI_ERROR_WAS_STILL_DRAWING)
         {

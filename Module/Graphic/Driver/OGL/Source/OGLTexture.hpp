@@ -39,7 +39,15 @@ namespace ZyGraphic::OGL
         /// \param Layers The number of array layers or the depth of a volume, ignored for cube textures.
         /// \param Levels The number of mip levels.
         /// \param Data   The initial contents, slice-major, or empty to leave the texture undefined.
-        void Create(ConstRef<Device> Device, TextureLayout Layout, TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data);
+        void Create(
+            ConstRef<Device> Device,
+            TextureLayout    Layout,
+            TextureFormat    Format,
+            UInt16           Width,
+            UInt16           Height,
+            UInt16           Layers,
+            UInt8            Levels,
+            ConstSpan<Byte>  Data);
 
         /// \brief Writes a region of one level of one slice.
         ///
@@ -51,7 +59,15 @@ namespace ZyGraphic::OGL
         /// \param Height The height of the region, in texels.
         /// \param Pitch  The distance between rows of the source, in bytes.
         /// \param Data   The texels to write.
-        void Update(UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data);
+        void Update(
+            UInt8           Level,
+            UInt16          Layer,
+            UInt16          X,
+            UInt16          Y,
+            UInt16          Width,
+            UInt16          Height,
+            UInt32          Pitch,
+            ConstSpan<Byte> Data);
 
         /// \brief Attaches one level of one slice to the framebuffer bound at a target.
         ///

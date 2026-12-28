@@ -40,7 +40,14 @@ namespace ZyGraphic
         /// \param Layers The number of array slices in the image data.
         /// \param Levels The number of mipmap levels in the image data.
         /// \param Data   The blob containing the raw image pixel data, ordered slice-major.
-        void Setup(TextureLayout Layout, TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, AnyRef<Blob> Data);
+        void Setup(
+            TextureLayout Layout,
+            TextureFormat Format,
+            UInt16        Width,
+            UInt16        Height,
+            UInt16        Layers,
+            UInt8         Levels,
+            AnyRef<Blob>  Data);
 
         /// \brief Gets the native GPU handle for this image.
         ///

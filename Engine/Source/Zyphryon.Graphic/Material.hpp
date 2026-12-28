@@ -95,7 +95,7 @@ namespace ZyGraphic
 
         /// \brief Gets every texture bound by this material.
         ///
-        /// \return A span over the material's texture entries.
+        /// \return The span over the material's texture entries.
         ZY_INLINE ConstSpan<TextureEntry> GetImages() const
         {
             return mTextures;
@@ -115,7 +115,7 @@ namespace ZyGraphic
 
         /// \brief Gets every sampler set by this material.
         ///
-        /// \return A span over the material's sampler entries.
+        /// \return The span over the material's sampler entries.
         ZY_INLINE ConstSpan<SamplerEntry> GetSamplers() const
         {
             return mSamplers;
@@ -142,7 +142,7 @@ namespace ZyGraphic
         /// \brief Gets a uniform value by its pre-hashed name.
         ///
         /// \param Key The pre-hashed uniform name.
-        /// \return A pointer to the uniform value, or null if not found.
+        /// \return The pointer to the uniform value, or null if not found.
         ZY_INLINE ConstPtr<Parameter> GetParameter(UInt64 Key) const
         {
             return mParameters.Find(Key);

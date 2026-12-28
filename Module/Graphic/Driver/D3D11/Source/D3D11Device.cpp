@@ -198,10 +198,12 @@ namespace ZyGraphic::D3D11
             }
         }
 
-        if (!Check(Result)
-            || !Check(Device.As<ID3D11Device1>(AddressOf(mHandle)))
-            || !Check(Context.As<ID3D11DeviceContext1>(AddressOf(mContext)))
-            || !LoadFactory(Device, mFactory))
+        if (!Check(Result) || !Check(Device.As<ID3D11Device1>(AddressOf(mHandle))))
+        {
+            return false;
+        }
+
+        if (!Check(Context.As<ID3D11DeviceContext1>(AddressOf(mContext))) || !LoadFactory(Device, mFactory))
         {
             return false;
         }

@@ -280,7 +280,16 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Object Service::CreateTexture(TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, AnyRef<Blob> Data)
+    Object Service::CreateTexture(
+        TextureLayout Layout,
+        TextureFormat Format,
+        Storage       Storage,
+        Usage         Usage,
+        UInt16        Width,
+        UInt16        Height,
+        UInt16        Layers,
+        UInt8         Levels,
+        AnyRef<Blob>  Data)
     {
         ZY_ASSERT(Layout != TextureLayout::TextureCube || Layers == 6, "A cube map is exactly six slices");
         ZY_ASSERT(Layout != TextureLayout::Texture3D || Levels == 1, "A volume is exactly one level");
@@ -289,7 +298,8 @@ namespace ZyGraphic
 
         if (ID)
         {
-            Enqueue<& Driver::CreateTexture>(ID, Layout, Format, Storage, Usage, Width, Height, Layers, Levels, Move(Data));
+            Enqueue<& Driver::CreateTexture>(
+                ID, Layout, Format, Storage, Usage, Width, Height, Layers, Levels, Move(Data));
         }
         return ID;
     }
@@ -297,7 +307,16 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, AnyRef<Blob> Data)
+    void Service::UpdateTexture(
+        Object       ID,
+        UInt8        Level,
+        UInt16       Layer,
+        UInt16       X,
+        UInt16       Y,
+        UInt16       Width,
+        UInt16       Height,
+        UInt32       Pitch,
+        AnyRef<Blob> Data)
     {
         ZY_ASSERT(mTextures.IsAllocated(ID), "Texture is not valid");
 
@@ -335,10 +354,17 @@ namespace ZyGraphic
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+    void Service::Prepare(
+        Object             Pass,
+        Text               Name,
+        ConstRef<Viewport> Viewport,
+        ConstSpan<Color>   Colors,
+        Real32             Depth,
+        UInt8              Stencil)
     {
         // The name is copied, since the pass it belongs to may be gone by the time the GPU thread reads it.
-        Enqueue<& Driver::Prepare>(Pass, Str32(Name), Viewport, Sequence<Color, kMaxAttachments>(Colors), Depth, Stencil);
+        Enqueue<& Driver::Prepare>(
+            Pass, Str32(Name), Viewport, Sequence<Color, kMaxAttachments>(Colors), Depth, Stencil);
 
         // Commit submits the commands recorded from here on as this pass.
         Ref<InFlightPass> InFlightPass = GetInFlightPass();

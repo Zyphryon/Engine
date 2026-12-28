@@ -172,7 +172,8 @@ namespace ZyGraphic::D3D11
 
         if (HasBit(Usage, Usage::Sample))
         {
-            const CD3D11_SHADER_RESOURCE_VIEW_DESC View(GetDimension(Layout), ConvertView(Format), 0, mLevels, 0, mLayers);
+            const CD3D11_SHADER_RESOURCE_VIEW_DESC View(
+                GetDimension(Layout), ConvertView(Format), 0, mLevels, 0, mLayers);
             Check(Device.GetHandle()->CreateShaderResourceView(mHandle.Get(), AddressOf(View), mView.GetAddressOf()));
         }
     }
@@ -196,7 +197,8 @@ namespace ZyGraphic::D3D11
         const UINT       Subresource = (mVolume ? Level : D3D11CalcSubresource(Level, Layer, mLevels));
         const UINT       Front       = (mVolume ? Layer : 0);
         const CD3D11_BOX Region(X, Y, Front, X + Width, Y + Height, Front + 1);
-        Device.GetContext()->UpdateSubresource1(mHandle.Get(), Subresource, AddressOf(Region), Data.GetData(), Pitch, 0, Flags);
+        Device.GetContext()->UpdateSubresource1(
+            mHandle.Get(), Subresource, AddressOf(Region), Data.GetData(), Pitch, 0, Flags);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

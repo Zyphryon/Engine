@@ -89,7 +89,7 @@ namespace ZyGraphic
         /// \param ID     The identifier of the buffer resource to map.
         /// \param Offset The byte offset within the buffer to start mapping from, which must be zero.
         /// \param Size   The number of bytes to map.
-        /// \return A pointer to the mapped region in CPU address space, or `nullptr` when the backend maps nothing.
+        /// \return The pointer to the mapped region in CPU address space, or `nullptr` when the backend maps nothing.
         virtual Ptr<Byte> MapBuffer(Object ID, UInt32 Offset, UInt32 Size)
         {
             return nullptr;
@@ -128,7 +128,11 @@ namespace ZyGraphic
         /// \param Program   The shader program to use for the pipeline.
         /// \param Signature The vertex attributes the program's input stage consumes.
         /// \param States    The fixed-function pipeline states to configure.
-        virtual void CreatePipeline(Object ID, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States)
+        virtual void CreatePipeline(
+            Object              ID,
+            ConstRef<Program>   Program,
+            ConstRef<Signature> Signature,
+            ConstRef<States>    States)
         {
 
         }
@@ -170,7 +174,17 @@ namespace ZyGraphic
         /// \param Layers  The number of array slices.
         /// \param Levels  The number of mipmap levels.
         /// \param Data    The optional initial image data to populate the texture with, ordered slice-major.
-        virtual void CreateTexture(Object ID, TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
+        virtual void CreateTexture(
+            Object          ID,
+            TextureLayout   Layout,
+            TextureFormat   Format,
+            Storage         Storage,
+            Usage           Usage,
+            UInt16          Width,
+            UInt16          Height,
+            UInt16          Layers,
+            UInt8           Levels,
+            ConstSpan<Byte> Data)
         {
 
         }
@@ -186,7 +200,16 @@ namespace ZyGraphic
         /// \param Height The height of the region to update in pixels.
         /// \param Pitch  The number of bytes per row of the source data, including any padding.
         /// \param Data   The new texture data to write into the specified region.
-        virtual void UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
+        virtual void UpdateTexture(
+            Object          ID,
+            UInt8           Level,
+            UInt16          Layer,
+            UInt16          X,
+            UInt16          Y,
+            UInt16          Width,
+            UInt16          Height,
+            UInt32          Pitch,
+            ConstSpan<Byte> Data)
         {
 
         }
@@ -201,7 +224,7 @@ namespace ZyGraphic
 
         /// \brief Starts copying a texture back to the CPU, answered by \ref Retrieve in the order they are started.
         ///
-        /// \param ID The identifier of the color texture to read, or \ref kDisplay for the display about to be presented.
+        /// \param ID The color texture to read, or \ref kDisplay for the display about to be presented.
         virtual void ReadTexture(Object ID)
         {
 
@@ -215,7 +238,13 @@ namespace ZyGraphic
         /// \param Colors   The clear colors for each color attachment.
         /// \param Depth    The depth clear value.
         /// \param Stencil  The stencil clear value.
-        virtual void Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+        virtual void Prepare(
+            Object             Pass,
+            Text               Name,
+            ConstRef<Viewport> Viewport,
+            ConstSpan<Color>   Colors,
+            Real32             Depth,
+            UInt8              Stencil)
         {
 
         }

@@ -122,7 +122,7 @@ namespace ZyGraphic
 
         /// \brief Gets the primitives that compose this mesh, across every level.
         ///
-        /// \return A read-only view over the mesh's primitives.
+        /// \return The read-only view over the mesh's primitives.
         ZY_INLINE ConstSpan<Primitive> GetPrimitives() const
         {
             return mPrimitives;
@@ -131,13 +131,13 @@ namespace ZyGraphic
         /// \brief Gets the primitives belonging to one level of detail.
         ///
         /// \param Level The level to read, clamped to the coarsest the mesh carries.
-        /// \return A read-only view over that level's primitives.
+        /// \return The read-only view over that level's primitives.
         ConstSpan<Primitive> GetPrimitives(UInt8 Level) const;
 
         /// \brief Gets the primitives shadow maps draw for one level of detail.
         ///
         /// \param Level The level to read, clamped to the coarsest the mesh carries.
-        /// \return A read-only view over that level's casters, or its own primitives where it has none.
+        /// \return The read-only view over that level's casters, or its own primitives where it has none.
         ConstSpan<Primitive> GetCasters(UInt8 Level) const;
 
         /// \brief Declares a level of detail and the coverage below which the next one takes over.

@@ -51,7 +51,11 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Context::Initialize(Ptr<void> Output, ConstRef<Configuration> Config, ConstRef<Loader> Loader, Ref<Device> Device)
+    Bool Context::Initialize(
+        Ptr<void>               Output,
+        ConstRef<Configuration> Config,
+        ConstRef<Loader>        Loader,
+        Ref<Device>             Device)
     {
         mLoader = AddressOf(Loader);
         mConfig = Config;

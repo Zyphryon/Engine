@@ -68,7 +68,11 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    ComPtr<ID3DBlob> Compiler::Compile(ConstSpan<Byte> Code, Tier Tier, ShaderStage Stage, ConstPtr<D3D_SHADER_MACRO> Macros) const
+    ComPtr<ID3DBlob> Compiler::Compile(
+        ConstSpan<Byte>            Code,
+        Tier                       Tier,
+        ShaderStage                Stage,
+        ConstPtr<D3D_SHADER_MACRO> Macros) const
     {
         ZY_ASSERT(mCompile, "The compiler was used before it was initialized");
 
@@ -130,7 +134,10 @@ namespace ZyGraphic::D3D11
 
         ComPtr<ID3D11ShaderReflection> Output;
 
-        if (!Check(mReflect(Bytecode->GetBufferPointer(), Bytecode->GetBufferSize(), IID_PPV_ARGS(Output.GetAddressOf()))))
+        const HRESULT Result = mReflect(
+            Bytecode->GetBufferPointer(), Bytecode->GetBufferSize(), IID_PPV_ARGS(Output.GetAddressOf()));
+
+        if (!Check(Result))
         {
             return nullptr;
         }

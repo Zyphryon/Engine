@@ -220,7 +220,11 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::CreatePipeline(Object ID, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States)
+    void Driver::CreatePipeline(
+        Object              ID,
+        ConstRef<Program>   Program,
+        ConstRef<Signature> Signature,
+        ConstRef<States>    States)
     {
         if (!mPipelines[ID].Create(mDevice, mCompiler, Program, Signature, States))
         {
@@ -259,7 +263,17 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::CreateTexture(Object ID, TextureLayout Layout, TextureFormat Format, Storage, Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
+    void Driver::CreateTexture(
+        Object          ID,
+        TextureLayout   Layout,
+        TextureFormat   Format,
+        Storage,
+        Usage,
+        UInt16          Width,
+        UInt16          Height,
+        UInt16          Layers,
+        UInt8           Levels,
+        ConstSpan<Byte> Data)
     {
         mTextures[ID].Create(mDevice, Layout, Format, Width, Height, Layers, Levels, Data);
         mBinder.Invalidate();
@@ -268,7 +282,16 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
+    void Driver::UpdateTexture(
+        Object          ID,
+        UInt8           Level,
+        UInt16          Layer,
+        UInt16          X,
+        UInt16          Y,
+        UInt16          Width,
+        UInt16          Height,
+        UInt32          Pitch,
+        ConstSpan<Byte> Data)
     {
         mTextures[ID].Update(Level, Layer, X, Y, Width, Height, Pitch, Data);
         mBinder.Invalidate();
@@ -300,7 +323,13 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::Prepare(Object ID, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+    void Driver::Prepare(
+        Object             ID,
+        Text               Name,
+        ConstRef<Viewport> Viewport,
+        ConstSpan<Color>   Colors,
+        Real32             Depth,
+        UInt8              Stencil)
     {
         mProfiler.Open(Name);
 

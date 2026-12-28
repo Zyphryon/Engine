@@ -116,8 +116,6 @@ namespace ZyGraphic
 
         /// \brief Gets the GPU pipeline handle for the given variant, compiling it when it does not exist.
         ///
-        /// \note A variant missing from the preload list is compiled by the first draw that asks for it.
-        ///
         /// \param Service The graphic service used to create the resource.
         /// \param Key     The bitmask of the features the variant compiles with.
         /// \return The variant's GPU pipeline object handle, falling back to the base one if it failed.
@@ -130,8 +128,6 @@ namespace ZyGraphic
         Key Resolve(ConstRef<Material> Material) const;
 
         /// \brief Resolves the key holding the bit of the feature declared under the given name.
-        ///
-        /// \note This walks the feature list, so callers resolve the keys they need once and keep them.
         ///
         /// \param Name The name of the feature to look up.
         /// \return The bitmask holding the feature's bit, or zero if the technique declares no such feature.

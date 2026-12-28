@@ -22,7 +22,13 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     template<typename Type>
-    static Bool Differ(Bool Valid, ConstSpan<Type> Old, ConstSpan<Type> New, UInt32 Limit, Ref<UInt32> First, Ref<UInt32> Count)
+    static Bool Differ(
+        Bool            Valid,
+        ConstSpan<Type> Old,
+        ConstSpan<Type> New,
+        UInt32          Limit,
+        Ref<UInt32>     First,
+        Ref<UInt32>     Count)
     {
         // A slot past the end of a list counts as empty, so a shorter list clears what a longer one bound.
         UInt32 Last = 0;
@@ -533,7 +539,8 @@ namespace ZyGraphic::OGL
         ConstRef<Attributes> Layout = mPipelines[Draw.Pipeline].GetLayout();
 
         // A pipeline reading the last one's layout keeps its formats, divisors and the streams pointed at them.
-        const Bool Shaped = mCommand.Pipeline == Draw.Pipeline || Match(mPipelines[mCommand.Pipeline].GetLayout(), Layout);
+        const Bool Shaped = mCommand.Pipeline == Draw.Pipeline
+            || Match(mPipelines[mCommand.Pipeline].GetLayout(), Layout);
 
         if (!Shaped)
         {
@@ -574,12 +581,14 @@ namespace ZyGraphic::OGL
             for (ConstRef<Attribute> Attribute : Layout)
             {
                 // An attribute whose stream the draw leaves out or did not change keeps what it points at.
-                if (Attribute.Stream >= Draw.Vertices.GetSize() || Attribute.Stream < First || Attribute.Stream >= First + Count)
+                const UInt32 Slot = Attribute.Stream;
+
+                if (Slot >= Draw.Vertices.GetSize() || Slot < First || Slot >= First + Count)
                 {
                     continue;
                 }
 
-                ConstRef<Stream> Stream = Draw.Vertices[Attribute.Stream];
+                ConstRef<Stream> Stream = Draw.Vertices[Slot];
 
                 // Pointing an attribute reads GL_ARRAY_BUFFER, so each stream's buffer is bound as attributes reach it.
                 if (const GLuint Handle = mBuffers[Stream.Buffer].GetHandle(); Handle != Bound)

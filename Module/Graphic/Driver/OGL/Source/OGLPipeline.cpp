@@ -31,7 +31,12 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Pipeline::Create(ConstRef<Device> Device, Ref<Compiler> Compiler, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States)
+    Bool Pipeline::Create(
+        ConstRef<Device>    Device,
+        Ref<Compiler>       Compiler,
+        ConstRef<Program>   Program,
+        ConstRef<Signature> Signature,
+        ConstRef<States>    States)
     {
         // Clamping and wireframe only change what crosses the depth planes and how edges look, so both degrade.
         if (!States.DepthClip && !Device.Has(Feature::DepthClamp))

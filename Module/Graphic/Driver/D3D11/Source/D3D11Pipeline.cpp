@@ -62,7 +62,10 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool CreateDepth(Ptr<ID3D11Device1> Device, ConstRef<States> States, Ref<ComPtr<ID3D11DepthStencilState>> Output)
+    static Bool CreateDepth(
+        Ptr<ID3D11Device1>                   Device,
+        ConstRef<States>                     States,
+        Ref<ComPtr<ID3D11DepthStencilState>> Output)
     {
         D3D11_DEPTH_STENCIL_DESC Description = CD3D11_DEPTH_STENCIL_DESC(CD3D11_DEFAULT());
 
@@ -87,7 +90,10 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool CreateRaster(Ptr<ID3D11Device1> Device, ConstRef<States> States, Ref<ComPtr<ID3D11RasterizerState>> Output)
+    static Bool CreateRaster(
+        Ptr<ID3D11Device1>                 Device,
+        ConstRef<States>                   States,
+        Ref<ComPtr<ID3D11RasterizerState>> Output)
     {
         D3D11_RASTERIZER_DESC Description = CD3D11_RASTERIZER_DESC(CD3D11_DEFAULT());
 
@@ -108,7 +114,11 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool CreateLayout(Ptr<ID3D11Device1> Device, ConstRef<Signature> Signature, Ptr<ID3DBlob> Bytecode, Ref<ComPtr<ID3D11InputLayout>> Output)
+    static Bool CreateLayout(
+        Ptr<ID3D11Device1>             Device,
+        ConstRef<Signature>            Signature,
+        Ptr<ID3DBlob>                  Bytecode,
+        Ref<ComPtr<ID3D11InputLayout>> Output)
     {
         D3D11_INPUT_ELEMENT_DESC Description[kMaxAttributes];
         UInt                     Count = 0;
@@ -121,7 +131,9 @@ namespace ZyGraphic::D3D11
             Element.Format               = Convert(Attribute.Format);
             Element.AlignedByteOffset    = Attribute.Offset;
             Element.InputSlot            = Attribute.Stream;
-            Element.InputSlotClass       = Attribute.Divisor ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA;
+            Element.InputSlotClass       = Attribute.Divisor
+                ? D3D11_INPUT_PER_INSTANCE_DATA
+                : D3D11_INPUT_PER_VERTEX_DATA;
             Element.InstanceDataStepRate = Attribute.Divisor;
         }
 
@@ -205,7 +217,12 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Pipeline::Create(ConstRef<Device> Device, ConstRef<Compiler> Compiler, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States)
+    void Pipeline::Create(
+        ConstRef<Device>    Device,
+        ConstRef<Compiler>  Compiler,
+        ConstRef<Program>   Program,
+        ConstRef<Signature> Signature,
+        ConstRef<States>    States)
     {
         Delete();
 
@@ -331,13 +348,15 @@ namespace ZyGraphic::D3D11
         Macros.Append("VERTEX_SHADER", nullptr);
         Macros.Append(nullptr, nullptr);
 
-        Source->Vertex = Source->Compiler->Compile(Source->Sources[0], Source->Tier, ShaderStage::Vertex, Macros.GetData());
+        Source->Vertex = Source->Compiler->Compile(
+            Source->Sources[0], Source->Tier, ShaderStage::Vertex, Macros.GetData());
 
         // A vertex stage that failed leaves nothing worth compiling the fragment stage for.
         if (Source->Vertex)
         {
             Macros[Macros.GetSize() - 2].Name = "FRAGMENT_SHADER";
-            Source->Fragment = Source->Compiler->Compile(Source->Sources[1], Source->Tier, ShaderStage::Fragment, Macros.GetData());
+            Source->Fragment = Source->Compiler->Compile(
+                Source->Sources[1], Source->Tier, ShaderStage::Fragment, Macros.GetData());
         }
         Source->Done.store(true, std::memory_order_release);
     }

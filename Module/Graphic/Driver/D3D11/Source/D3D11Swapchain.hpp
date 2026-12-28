@@ -40,7 +40,7 @@ namespace ZyGraphic::D3D11
         /// \return `true` if the swapchain was created, `false` otherwise.
         Bool Create(ConstRef<Device> Device, HWND Window, ConstRef<Configuration> Config);
 
-        /// \brief Resizes the back buffers, which no view may still hold, keeping their old size and format when that fails.
+        /// \brief Resizes the back buffers, which no view may still hold, keeping the old size and format on failure.
         ///
         /// \param Width  The new width of the back buffers in pixels.
         /// \param Height The new height of the back buffers in pixels.

@@ -23,8 +23,6 @@
 namespace ZyGraphic
 {
     /// \brief Represents the graphics service, managing all GPU resources and rendering operations.
-    ///
-    /// \note Commands reach the driver through a double-buffered \ref Journal, run on the GPU thread except on the web.
     class ZY_API Service final : public ZyEngine::Subsystem, public Switchable<Driver>
     {
     public:
@@ -105,10 +103,8 @@ namespace ZyGraphic
 
         /// \brief Allocates transient vertex data for the current producer frame.
         ///
-        /// \note Fill the transient before the next allocation from the same stream, which may move its memory.
-        ///
         /// \param Count The number of vertices to allocate.
-        /// \return A transient mapping the CPU memory and the corresponding GPU stream for the allocated vertices.
+        /// \return The transient mapping the CPU memory and GPU stream, to fill before the stream's next allocation.
         template<typename Format>
         ZY_INLINE Transient<Format> AllocateInFlightVertices(UInt32 Count)
         {
@@ -116,8 +112,6 @@ namespace ZyGraphic
         }
 
         /// \brief Allocates transient vertex data for the current producer frame and fills it with the given data.
-        ///
-        /// \note The allocation is written whole here, so the stream is handed back rather than the mapping.
         ///
         /// \param Data The vertices to copy into the allocation, which is sized to hold exactly them.
         /// \return The GPU stream for the allocated vertices.
@@ -132,10 +126,8 @@ namespace ZyGraphic
 
         /// \brief Allocates transient index data for the current producer frame.
         ///
-        /// \note Fill the transient before the next allocation from the same stream, which may move its memory.
-        ///
         /// \param Count The number of indices to allocate.
-        /// \return A transient mapping the CPU memory and the corresponding GPU stream for the allocated indices.
+        /// \return The transient mapping the CPU memory and GPU stream, to fill before the stream's next allocation.
         template<typename Format>
         ZY_INLINE Transient<Format> AllocateInFlightIndices(UInt32 Count)
         {
@@ -143,8 +135,6 @@ namespace ZyGraphic
         }
 
         /// \brief Allocates transient index data for the current producer frame and fills it with the given data.
-        ///
-        /// \note The allocation is written whole here, so the stream is handed back rather than the mapping.
         ///
         /// \param Data The indices to copy into the allocation, which is sized to hold exactly them.
         /// \return The GPU stream for the allocated indices.
@@ -159,10 +149,8 @@ namespace ZyGraphic
 
         /// \brief Allocates transient uniform data for the current producer frame.
         ///
-        /// \note Fill the transient before the next allocation from the same stream, which may move its memory.
-        ///
         /// \param Count The number of uniform blocks to allocate.
-        /// \return A transient mapping the CPU memory and the corresponding GPU stream for the allocated uniforms.
+        /// \return The transient mapping the CPU memory and GPU stream, to fill before the stream's next allocation.
         template<typename Format>
         ZY_INLINE Transient<Format> AllocateInFlightUniforms(UInt32 Count)
         {
@@ -173,8 +161,6 @@ namespace ZyGraphic
         }
 
         /// \brief Allocates transient uniform data for the current producer frame and fills it with the given data.
-        ///
-        /// \note The allocation is written whole here, so the stream is handed back rather than the mapping.
         ///
         /// \param Data The uniform blocks to copy into the allocation, which is sized to hold exactly them.
         /// \return The GPU stream for the allocated uniforms.
@@ -198,11 +184,9 @@ namespace ZyGraphic
 
         /// \brief Creates a buffer resource with the specified parameters and optional initial data.
         ///
-        /// \note A uniform buffer's capacity is a multiple of the uniform block alignment its blocks are bound in.
-        ///
         /// \param Storage  The CPU access pattern of the buffer.
         /// \param Usage    The ways the buffer is bound, such as vertex or uniform.
-        /// \param Capacity The capacity of the buffer in bytes.
+        /// \param Capacity The capacity in bytes, a multiple of the uniform block alignment for a uniform buffer.
         /// \param Data     The optional initial data, either empty or exactly \p Capacity bytes long.
         /// \return The identifier of the created buffer resource, or zero if creation failed.
         Object CreateBuffer(Storage Storage, Usage Usage, UInt32 Capacity, AnyRef<Blob> Data);
@@ -304,7 +288,16 @@ namespace ZyGraphic
         /// \param Levels  The number of mipmap levels.
         /// \param Data    The optional initial image data to populate the texture with, ordered slice-major.
         /// \return The identifier of the created texture resource, or zero if creation failed.
-        Object CreateTexture(TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, AnyRef<Blob> Data);
+        Object CreateTexture(
+            TextureLayout Layout,
+            TextureFormat Format,
+            Storage       Storage,
+            Usage         Usage,
+            UInt16        Width,
+            UInt16        Height,
+            UInt16        Layers,
+            UInt8         Levels,
+            AnyRef<Blob>  Data);
 
         /// \brief Creates a texture resource for sampling.
         ///
@@ -316,7 +309,14 @@ namespace ZyGraphic
         /// \param Levels The number of mipmap levels.
         /// \param Data   The optional initial image data to populate the texture with.
         /// \return The identifier of the created texture resource, or zero if creation failed.
-        ZY_INLINE Object CreateTexture(TextureLayout Layout, TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, AnyRef<Blob> Data)
+        ZY_INLINE Object CreateTexture(
+            TextureLayout Layout,
+            TextureFormat Format,
+            UInt16        Width,
+            UInt16        Height,
+            UInt16        Layers,
+            UInt8         Levels,
+            AnyRef<Blob>  Data)
         {
             constexpr Usage Usage = Usage::Sample;
             return CreateTexture(Layout, Format, Storage::Immutable, Usage, Width, Height, Layers, Levels, Move(Data));
@@ -332,7 +332,8 @@ namespace ZyGraphic
         ZY_INLINE Object CreateTexture(TextureFormat Format, UInt16 Width, UInt16 Height, UInt8 Levels = 1)
         {
             constexpr Usage Usage = Usage::Target | Usage::Sample;
-            return CreateTexture(TextureLayout::Texture2D, Format, Storage::Stream, Usage, Width, Height, 1, Levels, {});
+            return CreateTexture(
+                TextureLayout::Texture2D, Format, Storage::Stream, Usage, Width, Height, 1, Levels, Blob());
         }
 
         /// \brief Updates a region of an existing texture resource with new data.
@@ -346,16 +347,25 @@ namespace ZyGraphic
         /// \param Height The height of the region to update in pixels.
         /// \param Pitch  The number of bytes per row of the source data, including any padding.
         /// \param Data   The new texture data to write into the specified region.
-        void UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, AnyRef<Blob> Data);
+        void UpdateTexture(
+            Object       ID,
+            UInt8        Level,
+            UInt16       Layer,
+            UInt16       X,
+            UInt16       Y,
+            UInt16       Width,
+            UInt16       Height,
+            UInt32       Pitch,
+            AnyRef<Blob> Data);
 
         /// \brief Deletes a texture resource, freeing associated GPU memory.
         ///
         /// \param ID The identifier of the texture resource to delete.
         void DeleteTexture(Object ID);
 
-        /// \brief Reads the top level of a texture back without waiting for the GPU, a frame or more after it is asked for.
+        /// \brief Reads the top level of a texture back without waiting for the GPU, a frame or more after the call.
         ///
-        /// \param ID       The identifier of the color texture to read, or \ref kDisplay for the next display presented.
+        /// \param ID       The color texture to read, or \ref kDisplay for the next display presented.
         /// \param Receiver The callable handed the pixels, on the thread that ticks the service.
         void ReadTexture(Object ID, AnyRef<Receiver> Receiver);
 
@@ -367,7 +377,13 @@ namespace ZyGraphic
         /// \param Colors   The clear colors for each color attachment, where one given none keeps what it holds.
         /// \param Depth    The depth clear value.
         /// \param Stencil  The stencil clear value.
-        void Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil);
+        void Prepare(
+            Object             Pass,
+            Text               Name,
+            ConstRef<Viewport> Viewport,
+            ConstSpan<Color>   Colors,
+            Real32             Depth,
+            UInt8              Stencil);
 
         /// \brief Prepares the specified render pass with a single clear color for rendering.
         ///
@@ -377,7 +393,13 @@ namespace ZyGraphic
         /// \param Color    The clear color for the single color attachment.
         /// \param Depth    The depth clear value.
         /// \param Stencil  The stencil clear value.
-        ZY_INLINE void Prepare(Object Pass, Text Name, ConstRef<Viewport> Viewport, Color Color, Real32 Depth, UInt8 Stencil)
+        ZY_INLINE void Prepare(
+            Object             Pass,
+            Text               Name,
+            ConstRef<Viewport> Viewport,
+            Color              Color,
+            Real32             Depth,
+            UInt8              Stencil)
         {
             Prepare(Pass, Name, Viewport, ConstSpan(Color), Depth, Stencil);
         }
@@ -509,8 +531,6 @@ namespace ZyGraphic
 
         /// \brief Submits a run of the consumer frame's accumulated draw commands to the driver.
         ///
-        /// \note Recorded into the journal, so it runs on the GPU thread once the frame is consumed.
-        ///
         /// \param Offset The index of the first command in the consumer frame's submission arena.
         /// \param Count  The number of commands to submit.
         void SubmitInFlightPass(UInt32 Offset, UInt32 Count);
@@ -548,7 +568,11 @@ namespace ZyGraphic
         /// \param Count     The number of elements to allocate.
         /// \return The write-combined mapping or CPU fallback and its corresponding GPU stream.
         template<typename Type>
-        ZY_INLINE Transient<Type> RequestInFlightArena(Ref<InFlightArena> Arena, UInt32 Alignment, UInt32 Stride, UInt32 Count)
+        ZY_INLINE Transient<Type> RequestInFlightArena(
+            Ref<InFlightArena> Arena,
+            UInt32             Alignment,
+            UInt32             Stride,
+            UInt32             Count)
         {
             const UInt32 Offset = Align(Arena.Cursor, Alignment);
             const UInt32 End    = Offset + Count * Stride;

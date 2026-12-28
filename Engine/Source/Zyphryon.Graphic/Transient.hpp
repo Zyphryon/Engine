@@ -52,7 +52,7 @@ namespace ZyGraphic
 
         /// \brief Gets a pointer to the start of the transient buffer region.
         ///
-        /// \return A pointer to the beginning of the mapped buffer region.
+        /// \return The pointer to the beginning of the mapped buffer region.
         ZY_INLINE Ptr<Type> GetData()
         {
             return mAddress;
@@ -60,7 +60,7 @@ namespace ZyGraphic
 
         /// \brief Gets a const pointer to the start of the transient buffer region.
         ///
-        /// \return A const pointer to the beginning of the mapped buffer region.
+        /// \return The const pointer to the beginning of the mapped buffer region.
         ZY_INLINE ConstPtr<Type> GetData() const
         {
             return mAddress;
@@ -79,7 +79,7 @@ namespace ZyGraphic
         /// \brief Gets a reference to the element at the given index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A reference to the element at \p Index.
+        /// \return The reference to the element at \p Index.
         ZY_INLINE Ref<Type> operator[](UInt Index)
         {
             return mAddress[Index];
@@ -88,7 +88,7 @@ namespace ZyGraphic
         /// \brief Gets a const reference to the element at the given index.
         ///
         /// \param Index The zero-based index of the element to access.
-        /// \return A const reference to the element at \p Index.
+        /// \return The const reference to the element at \p Index.
         ZY_INLINE ConstRef<Type> operator[](UInt Index) const
         {
             return mAddress[Index];

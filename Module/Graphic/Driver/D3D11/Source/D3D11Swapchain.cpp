@@ -120,9 +120,15 @@ namespace ZyGraphic::D3D11
         ComPtr<IDXGIFactory2>   Creator;
         ComPtr<IDXGISwapChain1> Handle;
 
-        if (!Check(Factory->QueryInterface(IID_PPV_ARGS(Creator.GetAddressOf())))
-            || !Check(Creator->CreateSwapChainForHwnd(Device.GetHandle(), Window, AddressOf(Description), nullptr, nullptr, Handle.GetAddressOf()))
-            || !Check(Handle.As<IDXGISwapChain2>(AddressOf(mHandle))))
+        Bool Made = Check(Factory->QueryInterface(IID_PPV_ARGS(Creator.GetAddressOf())));
+
+        if (Made)
+        {
+            Made = Check(Creator->CreateSwapChainForHwnd(
+                Device.GetHandle(), Window, AddressOf(Description), nullptr, nullptr, Handle.GetAddressOf()));
+        }
+
+        if (!Made || !Check(Handle.As<IDXGISwapChain2>(AddressOf(mHandle))))
         {
             LOG_E("Graphics: Failed to create a swapchain of '{0}'", ZyEnum::GetName(Config.ColorFormat));
             return false;
@@ -188,7 +194,9 @@ namespace ZyGraphic::D3D11
         ComPtr<IDXGISwapChain3> Latest;
         UINT                    Support = 0;
 
-        if (Check(mHandle.As<IDXGISwapChain3>(AddressOf(Latest))) && Check(Latest->CheckColorSpaceSupport(Space, AddressOf(Support))))
+        const Bool Modern = Check(mHandle.As<IDXGISwapChain3>(AddressOf(Latest)));
+
+        if (Modern && Check(Latest->CheckColorSpaceSupport(Space, AddressOf(Support))))
         {
             if (Support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)
             {

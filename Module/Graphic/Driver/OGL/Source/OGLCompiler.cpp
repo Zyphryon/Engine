@@ -525,8 +525,12 @@ namespace ZyGraphic::OGL
 
     GLuint Compiler::Compile(ConstRef<Program> Program, Ref<Build> Build) const
     {
-        Build.Vertex   = Compile(ShaderStage::Vertex, Program.Modules[ZyEnum::Cast(ShaderStage::Vertex)], Program.Macros, Build);
-        Build.Fragment = Compile(ShaderStage::Fragment, Program.Modules[ZyEnum::Cast(ShaderStage::Fragment)], Program.Macros, Build);
+        const auto Run = [&](ShaderStage Stage)
+        {
+            return Compile(Stage, Program.Modules[ZyEnum::Cast(Stage)], Program.Macros, Build);
+        };
+        Build.Vertex   = Run(ShaderStage::Vertex);
+        Build.Fragment = Run(ShaderStage::Fragment);
 
         if (Build.Vertex == 0 || Build.Fragment == 0)
         {
@@ -634,7 +638,11 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    GLuint Compiler::Compile(ShaderStage Stage, ConstRef<Blob> Source, ConstRef<Sequence<Macro>> Macros, Ref<Build> Build) const
+    GLuint Compiler::Compile(
+        ShaderStage               Stage,
+        ConstRef<Blob>            Source,
+        ConstRef<Sequence<Macro>> Macros,
+        Ref<Build>                Build) const
     {
         // Extensions are hoisted, and binding qualifiers taken out where the context cannot keep them.
         Str        Extensions;

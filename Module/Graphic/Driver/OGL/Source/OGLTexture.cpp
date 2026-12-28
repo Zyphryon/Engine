@@ -99,7 +99,15 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Texture::Create(ConstRef<Device> Device, TextureLayout Layout, TextureFormat Format, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
+    void Texture::Create(
+        ConstRef<Device> Device,
+        TextureLayout    Layout,
+        TextureFormat    Format,
+        UInt16           Width,
+        UInt16           Height,
+        UInt16           Layers,
+        UInt8            Levels,
+        ConstSpan<Byte>  Data)
     {
         ZY_ASSERT(IsSupported(Device, Format), "The context lacks the feature the texture's format needs");
 
@@ -150,7 +158,15 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Texture::Update(UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
+    void Texture::Update(
+        UInt8           Level,
+        UInt16          Layer,
+        UInt16          X,
+        UInt16          Y,
+        UInt16          Width,
+        UInt16          Height,
+        UInt32          Pitch,
+        ConstSpan<Byte> Data)
     {
         ConstRef<Format> Description = Convert(mFormat);
 

@@ -174,7 +174,7 @@ namespace ZyGraphic::OGL
         return kMapping[ZyEnum::Cast(Value)];
     }
 
-    /// \brief Converts \ref TextureAddress into the nearest OpenGL wrap enumeration a context with or without borders has.
+    /// \brief Converts \ref TextureAddress into the nearest OpenGL wrap a context with or without borders has.
     constexpr GLenum ConvertAddress(TextureAddress Value, Bool Border)
     {
         // Without border clamping the nearest a context can do is repeat the edge texel.

@@ -48,7 +48,7 @@ namespace ZyGraphic::OGL
         /// \param Pass The pass about to be cleared, whose height the display's scissor is flipped against.
         void Prepare(ConstRef<Pass> Pass);
 
-        /// \brief Puts the context in the state of an empty draw, after the driver bound objects itself or reused an id.
+        /// \brief Puts the context in the state of an empty draw, after the driver bound objects or reused an id.
         void Invalidate();
 
         /// \brief Binds what a draw needs and differs from what the context holds.

@@ -31,7 +31,13 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     template<typename Type>
-    static Bool Differ(ConstSpan<Type> Old, UInt32 Before, ConstSpan<Type> New, UInt32 After, Ref<UInt32> First, Ref<UInt32> Count)
+    static Bool Differ(
+        ConstSpan<Type> Old,
+        UInt32          Before,
+        ConstSpan<Type> New,
+        UInt32          After,
+        Ref<UInt32>     First,
+        Ref<UInt32>     Count)
     {
         const UInt32 Limit = static_cast<UInt32>(Max(Old.GetSize(), New.GetSize()));
 

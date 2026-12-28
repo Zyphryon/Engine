@@ -40,7 +40,9 @@ namespace ZyGraphic::D3D11
 
         mProfiler.Initialize(mDevice);
 
-        if (!mSwapchain.Create(mDevice, static_cast<HWND>(Output), Config) || !mPasses[kDisplay].Create(mDevice, mSwapchain))
+        const Bool Shown = mSwapchain.Create(mDevice, static_cast<HWND>(Output), Config);
+
+        if (!Shown || !mPasses[kDisplay].Create(mDevice, mSwapchain))
         {
             return false;
         }
@@ -144,7 +146,11 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::CreatePipeline(Object ID, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States)
+    void Driver::CreatePipeline(
+        Object              ID,
+        ConstRef<Program>   Program,
+        ConstRef<Signature> Signature,
+        ConstRef<States>    States)
     {
         mPipelines[ID].Create(mDevice, mCompiler, Program, Signature, States);
     }
@@ -176,7 +182,17 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::CreateTexture(Object ID, TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data)
+    void Driver::CreateTexture(
+        Object          ID,
+        TextureLayout   Layout,
+        TextureFormat   Format,
+        Storage         Storage,
+        Usage           Usage,
+        UInt16          Width,
+        UInt16          Height,
+        UInt16          Layers,
+        UInt8           Levels,
+        ConstSpan<Byte> Data)
     {
         mTextures[ID].Create(mDevice, Layout, Format, Storage, Usage, Width, Height, Layers, Levels, Data);
     }
@@ -184,7 +200,16 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data)
+    void Driver::UpdateTexture(
+        Object          ID,
+        UInt8           Level,
+        UInt16          Layer,
+        UInt16          X,
+        UInt16          Y,
+        UInt16          Width,
+        UInt16          Height,
+        UInt32          Pitch,
+        ConstSpan<Byte> Data)
     {
         mTextures[ID].Update(mDevice, Level, Layer, X, Y, Width, Height, Pitch, Data);
     }
@@ -215,7 +240,13 @@ namespace ZyGraphic::D3D11
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Driver::Prepare(Object ID, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil)
+    void Driver::Prepare(
+        Object             ID,
+        Text               Name,
+        ConstRef<Viewport> Viewport,
+        ConstSpan<Color>   Colors,
+        Real32             Depth,
+        UInt8              Stencil)
     {
         mProfiler.Open(Name);
 
@@ -227,7 +258,7 @@ namespace ZyGraphic::D3D11
 
     void Driver::Submit(ConstSpan<Command> Commands)
     {
-        // Whatever changed the context or reused an id happened before the pass's draws arrived, so they start from nothing.
+        // Whatever changed the context or reused an id came before the pass's draws, so they start from nothing.
         mBinder.Invalidate();
 
         for (ConstRef<Command> Draw : Commands)

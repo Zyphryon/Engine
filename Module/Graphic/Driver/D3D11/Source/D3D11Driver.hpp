@@ -63,7 +63,11 @@ namespace ZyGraphic::D3D11
         void DeletePass(Object ID) override;
 
         /// \see ZyGraphic::Driver::CreatePipeline(Object, ConstRef<Program>, ConstRef<Signature>, ConstRef<States>)
-        void CreatePipeline(Object ID, ConstRef<Program> Program, ConstRef<Signature> Signature, ConstRef<States> States) override;
+        void CreatePipeline(
+            Object              ID,
+            ConstRef<Program>   Program,
+            ConstRef<Signature> Signature,
+            ConstRef<States>    States) override;
 
         /// \see ZyGraphic::Driver::DeletePipeline(Object)
         void DeletePipeline(Object ID) override;
@@ -74,11 +78,30 @@ namespace ZyGraphic::D3D11
         /// \see ZyGraphic::Driver::DeleteSampler(Object)
         void DeleteSampler(Object ID) override;
 
-        /// \see ZyGraphic::Driver::CreateTexture(Object, TextureLayout, TextureFormat, Storage, Usage, UInt16, UInt16, UInt16, UInt8, ConstSpan<Byte>)
-        void CreateTexture(Object ID, TextureLayout Layout, TextureFormat Format, Storage Storage, Usage Usage, UInt16 Width, UInt16 Height, UInt16 Layers, UInt8 Levels, ConstSpan<Byte> Data) override;
+        /// \see ZyGraphic::Driver::CreateTexture
+        void CreateTexture(
+            Object          ID,
+            TextureLayout   Layout,
+            TextureFormat   Format,
+            Storage         Storage,
+            Usage           Usage,
+            UInt16          Width,
+            UInt16          Height,
+            UInt16          Layers,
+            UInt8           Levels,
+            ConstSpan<Byte> Data) override;
 
-        /// \see ZyGraphic::Driver::UpdateTexture(Object, UInt8, UInt16, UInt16, UInt16, UInt16, UInt16, UInt32, ConstSpan<Byte>)
-        void UpdateTexture(Object ID, UInt8 Level, UInt16 Layer, UInt16 X, UInt16 Y, UInt16 Width, UInt16 Height, UInt32 Pitch, ConstSpan<Byte> Data) override;
+        /// \see ZyGraphic::Driver::UpdateTexture
+        void UpdateTexture(
+            Object          ID,
+            UInt8           Level,
+            UInt16          Layer,
+            UInt16          X,
+            UInt16          Y,
+            UInt16          Width,
+            UInt16          Height,
+            UInt32          Pitch,
+            ConstSpan<Byte> Data) override;
 
         /// \see ZyGraphic::Driver::DeleteTexture(Object)
         void DeleteTexture(Object ID) override;
@@ -87,7 +110,13 @@ namespace ZyGraphic::D3D11
         void ReadTexture(Object ID) override;
 
         /// \see ZyGraphic::Driver::Prepare(Object, Text, ConstRef<Viewport>, ConstSpan<Color>, Real32, UInt8)
-        void Prepare(Object ID, Text Name, ConstRef<Viewport> Viewport, ConstSpan<Color> Colors, Real32 Depth, UInt8 Stencil) override;
+        void Prepare(
+            Object             ID,
+            Text               Name,
+            ConstRef<Viewport> Viewport,
+            ConstSpan<Color>   Colors,
+            Real32             Depth,
+            UInt8              Stencil) override;
 
         /// \see ZyGraphic::Driver::Submit(ConstSpan<Command>)
         void Submit(ConstSpan<Command> Commands) override;
