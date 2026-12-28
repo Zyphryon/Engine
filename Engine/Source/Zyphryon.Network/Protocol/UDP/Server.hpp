@@ -47,7 +47,11 @@ namespace ZyNetwork::UDP
         Bool Open(Ref<Proactor> Watcher, ConstRef<Endpoint> Address) override;
 
         /// \see Channel::Complete(Ref<Proactor>, Real64, ConstRef<Proactor::Event>, Ref<Mailbox>)
-        void Complete(Ref<Proactor> Watcher, Real64 Time, ConstRef<Proactor::Event> Event, Ref<Mailbox> Output) override;
+        void Complete(
+            Ref<Proactor>             Watcher,
+            Real64                    Time,
+            ConstRef<Proactor::Event> Event,
+            Ref<Mailbox>              Output) override;
 
         /// \see Channel::Tick(Ref<Proactor>, Real64, Ref<Mailbox>)
         void Tick(Ref<Proactor> Watcher, Real64 Time, Ref<Mailbox> Output) override;
@@ -97,7 +101,7 @@ namespace ZyNetwork::UDP
             /// The time anything last arrived from it, which a lapse is measured from.
             Real64     Freshness = 0.0;
 
-            /// The proof it was admitted with, which every packet it sends carries so a forged address cannot speak for it.
+            /// The proof it was admitted with, carried by every packet it sends so a forged address cannot pose as it.
             UInt64     Cookie    = 0;
         };
 

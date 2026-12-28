@@ -58,7 +58,7 @@ namespace ZyNetwork
 
         /// \brief Gets a pointer to the underlying address storage.
         ///
-        /// \return A pointer to the first byte of the address.
+        /// \return The pointer to the first byte of the address.
         template<typename Type = Byte>
         ZY_INLINE ConstPtr<Type> GetData() const
         {

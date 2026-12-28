@@ -38,7 +38,7 @@ namespace ZyNetwork::UDP
         {
         }
 
-        /// \brief Stands the key in use down and takes up a fresh one, once it has stood long enough.
+        /// \brief Retires the key in use and takes up a fresh one, once it has served long enough.
         ///
         /// \param Time The current time, in seconds.
         ZY_INLINE void Rotate(Real64 Time)

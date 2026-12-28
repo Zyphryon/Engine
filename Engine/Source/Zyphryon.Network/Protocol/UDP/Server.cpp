@@ -417,7 +417,12 @@ namespace ZyNetwork::UDP
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Server::OnReceive(Ref<Proactor> Watcher, Real64 Time, ConstRef<Endpoint> Origin, UInt32 Size, Ref<Mailbox> Output)
+    void Server::OnReceive(
+        Ref<Proactor>      Watcher,
+        Real64             Time,
+        ConstRef<Endpoint> Origin,
+        UInt32             Size,
+        Ref<Mailbox>       Output)
     {
         if (Size >= kEnvelope)
         {

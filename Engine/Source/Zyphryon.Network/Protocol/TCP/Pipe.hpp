@@ -97,10 +97,8 @@ namespace ZyNetwork
 
         /// \brief Makes room at the back and hands it out to be written into.
         ///
-        /// \note Paired with \ref Commit, which says how much of the room was actually written.
-        ///
         /// \param Count The number of bytes to make room for.
-        /// \return The room that was made.
+        /// \return The room that was made, of which \ref Commit says how much was written.
         ZY_INLINE Span<Byte> Stage(UInt Count)
         {
             Reserve(Count);
@@ -173,9 +171,7 @@ namespace ZyNetwork
 
         /// \brief Drops bytes from the front.
         ///
-        /// \note The bytes dropped are not disturbed until something further is written.
-        ///
-        /// \param Count The number of bytes to drop.
+        /// \param Count The number of bytes to drop, left undisturbed until something further is written.
         ZY_INLINE void Consume(UInt Count)
         {
             ZY_ASSERT(Count <= GetSize(), "More was taken than was waiting");

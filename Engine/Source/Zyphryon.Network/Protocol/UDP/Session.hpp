@@ -49,7 +49,7 @@ namespace ZyNetwork::UDP
 
         /// \brief Gets everything this peer has cost and how well it is holding up.
         ///
-        /// \return What the peer has cost.
+        /// \return The cost of the peer so far.
         ZY_INLINE ConstRef<Statistics> GetStats() const
         {
             return mStats;

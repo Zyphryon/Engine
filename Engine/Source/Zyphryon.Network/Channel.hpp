@@ -104,7 +104,11 @@ namespace ZyNetwork
         /// \param Time    The current time, in seconds.
         /// \param Event   The operation that finished.
         /// \param Output  Receives anything the application should be told about.
-        virtual void Complete(Ref<Proactor> Watcher, Real64 Time, ConstRef<Proactor::Event> Event, Ref<Mailbox> Output) = 0;
+        virtual void Complete(
+            Ref<Proactor>             Watcher,
+            Real64                    Time,
+            ConstRef<Proactor::Event> Event,
+            Ref<Mailbox>              Output) = 0;
 
         /// \brief Gives the endpoint a moment to act on time rather than on traffic, and to post what is waiting.
         ///

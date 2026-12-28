@@ -96,7 +96,7 @@ namespace ZyNetwork
         /// \param Link The peer to end, or the endpoint.
         void Close(Connection Link);
 
-        /// \brief Writes down how long a peer, or every peer of an endpoint, may say nothing before it is taken as gone.
+        /// \brief Records how long a peer, or every peer of an endpoint, may say nothing before it is taken as gone.
         ///
         /// \param Link    The peer to set it on, or the endpoint and every peer it holds.
         /// \param Seconds The time silence is put up with, where zero never gives up on it at all.

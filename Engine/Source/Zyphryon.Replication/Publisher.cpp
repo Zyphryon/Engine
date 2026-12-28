@@ -289,7 +289,7 @@ namespace ZyReplication
 
                     // A change under a key no peer sees is told to nobody, as a peer coming to see it reads it whole.
                     const Ptr<Channel> Target = Settled ? FindChannel(Tracking->Key) : nullptr;
-                    
+
                     if (Target && Target->Subscribers == 0)
                     {
                         if (Tracking->Identifier & kPersistent)

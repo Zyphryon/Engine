@@ -57,7 +57,9 @@ namespace ZyNetwork::TCP
 
     Bool Tunnel::Open(Ref<Proactor> Watcher, ConstRef<Endpoint> Address)
     {
-        if (!mSocket.Open(Transport::TCP, Address) || !Watcher.Attach(mSocket) || !Watcher.Connect(mSocket, mLink, Address))
+        const Bool Ready = mSocket.Open(Transport::TCP, Address) && Watcher.Attach(mSocket);
+
+        if (!Ready || !Watcher.Connect(mSocket, mLink, Address))
         {
             mSocket.Close();
             return false;

@@ -28,7 +28,7 @@ namespace ZyReplication
         /// \brief Destructor for proper cleanup in derived classes.
         virtual ~Listener() = default;
 
-        /// \brief Called when a peer reaching the session this side serves shows its ticket, before it is sent anything.
+        /// \brief Called when a peer reaching the session served here shows its ticket, before it is sent anything.
         ///
         /// \param Peer   The key the peer is known by, which joins under the same key.
         /// \param Ticket The ticket the peer showed, as its side was handed it, at most \ref kTicket bytes.
@@ -53,7 +53,7 @@ namespace ZyReplication
         {
         }
 
-        /// \brief Called for each message a peer sends the side serving the session, or the serving side sends this one.
+        /// \brief Called for each message a peer sends the serving side, or the serving side sends this one.
         ///
         /// \param Peer    The key the peer is known by, as \ref OnJoin named it, or zero for the serving side.
         /// \param Message The payload, exactly as the peer wrote it.

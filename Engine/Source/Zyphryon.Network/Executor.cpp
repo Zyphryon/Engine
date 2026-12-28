@@ -330,7 +330,7 @@ namespace ZyNetwork
 
             if (Target == nullptr)
             {
-                // An endpoint still waiting on its address has no channel yet, so a close for it waits for it to arrive.
+                // An endpoint still waiting on its address has no channel yet, so its close waits for it to arrive.
                 if (Entry.Kind == Order::Close && !Entry.Link.IsPeer() && !IsRevoked(Entry.Link))
                 {
                     mRevoked.Append(Entry.Link);
@@ -351,8 +351,9 @@ namespace ZyNetwork
                 break;
             case Order::Timeout:
             {
-                Real64 Seconds = 0.0;
-                Blit(reinterpret_cast<Ptr<Byte>>(AddressOf(Seconds)), sizeof(Seconds), Batch.GetPayload(Entry).GetData());
+                const ConstSpan<Byte> Payload = Batch.GetPayload(Entry);
+                Real64                Seconds = 0.0;
+                Blit(reinterpret_cast<Ptr<Byte>>(AddressOf(Seconds)), sizeof(Seconds), Payload.GetData());
 
                 (* Target)->SetTimeout(Entry.Link, Seconds);
                 break;

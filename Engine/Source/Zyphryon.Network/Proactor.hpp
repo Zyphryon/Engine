@@ -130,7 +130,7 @@ namespace ZyNetwork
         /// \brief Waits until at least one operation finishes or the timeout elapses.
         ///
         /// \param Timeout The maximum time to wait, in milliseconds.
-        /// \return One event per finished operation, empty when nothing finished.
+        /// \return The events, one per finished operation and none when nothing finished.
         ConstSpan<Event> Wait(UInt32 Timeout);
 
     private:

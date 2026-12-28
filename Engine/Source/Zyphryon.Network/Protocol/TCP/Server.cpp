@@ -70,7 +70,9 @@ namespace ZyNetwork::TCP
 
     Bool Server::Open(Ref<Proactor> Watcher, ConstRef<Endpoint> Address)
     {
-        if (!mSocket.Open(Transport::TCP, Address) || !mSocket.Bind(Address) || !mSocket.Listen() || !Watcher.Attach(mSocket))
+        const Bool Ready = mSocket.Open(Transport::TCP, Address) && mSocket.Bind(Address) && mSocket.Listen();
+
+        if (!Ready || !Watcher.Attach(mSocket))
         {
             mSocket.Close();
             return false;
@@ -99,7 +101,7 @@ namespace ZyNetwork::TCP
                 --mInvited;
             }
 
-            // Running out of descriptors would fail the next accept at once, so only that waits, while a peer that gave up does not.
+            // Running out of descriptors fails the next accept at once, so that waits and a peer gone does not.
             if (Event.Cause == Reason::Unreachable)
             {
                 mPause = Time + kPause;
