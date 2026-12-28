@@ -106,9 +106,9 @@ inline namespace ZyMath
         ConstRef<Shape3D> Second,
         Vector3           Motion,
         Real32            Skin,
-        Ref<Vector3>      Normal)
+        Ref<Manifold3D>   Contact)
     {
-        return Free(First, Second, Motion, Skin, Normal);
+        return Free(First, Second, Motion, Skin, Contact);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -191,9 +191,9 @@ inline namespace ZyMath
         ConstRef<Shape2D> Second,
         Vector2           Motion,
         Real32            Skin,
-        Ref<Vector2>      Normal)
+        Ref<Manifold2D>   Contact)
     {
-        return Free(First, Second, Motion, Skin, Normal);
+        return Free(First, Second, Motion, Skin, Contact);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -274,63 +274,41 @@ inline namespace ZyMath
 
     Bool Sweep::NarrowGrown(Vector2 Apart, Vector2 Extent, Real32 Reach, Vector2 Motion, Ref<Interval> Result)
     {
-        Real32  Entry  = Result.Leave;
-        Real32  Leave  = Result.Entry;
-        Vector3 Facing = Vector3::Zero();
-        Bool    Found  = false;
+        // The rectangle that holds the grown one differs from it only past two of its sides at once.
+        const Bool Met = NarrowSlab(Apart.GetX(), Extent.GetX() + Reach, Motion.GetX(), Vector3::UnitX(), Result)
+                      && NarrowSlab(Apart.GetY(), Extent.GetY() + Reach, Motion.GetY(), Vector3::UnitZ(), Result);
 
-        // The motion is in the grown rectangle from the first piece it enters until the last piece it leaves.
-        const auto Merge  = [&](ConstRef<Interval> Piece)
-        {
-            if (Piece.Entry < Entry)
-            {
-                Entry  = Piece.Entry;
-                Facing = Piece.Normal;
-            }
-            Leave = Max(Leave, Piece.Leave);
-            Found = true;
-        };
-
-        const auto Side   = [&](Real32 ReachX, Real32 ReachY)
-        {
-            Interval Piece = Result;
-
-            if (NarrowSlab(Apart.GetX(), ReachX, Motion.GetX(), Vector3::UnitX(), Piece)
-             && NarrowSlab(Apart.GetY(), ReachY, Motion.GetY(), Vector3::UnitZ(), Piece))
-            {
-                Merge(Piece);
-            }
-        };
-
-        const auto Corner = [&](Real32 X, Real32 Y)
-        {
-            Interval Piece = Result;
-
-            if (NarrowRound(Apart - Vector2(X, Y), Reach, Motion, Piece))
-            {
-                Merge(Piece);
-            }
-        };
-
-        Side(Extent.GetX() + Reach, Extent.GetY());
-        Side(Extent.GetX(), Extent.GetY() + Reach);
-
-        Corner(-Extent.GetX(), -Extent.GetY());
-        Corner(-Extent.GetX(),  Extent.GetY());
-        Corner( Extent.GetX(), -Extent.GetY());
-        Corner( Extent.GetX(),  Extent.GetY());
-
-        if (!Found)
+        if (!Met)
         {
             return false;
         }
 
-        if (Entry >= Result.Entry)
+        const auto Round = [&](Real32 Time, Ref<Interval> Piece)
         {
-            Result.Entry  = Entry;
-            Result.Normal = Facing;
+            const Vector2 Spot = Apart + Motion * Time;
+
+            if (Abs(Spot.GetX()) <= Extent.GetX() || Abs(Spot.GetY()) <= Extent.GetY())
+            {
+                return true;
+            }
+
+            const Vector2 Corner(Spot.GetX() < 0.0f ? -Extent.GetX() : Extent.GetX(),
+                                 Spot.GetY() < 0.0f ? -Extent.GetY() : Extent.GetY());
+            return NarrowRound(Apart - Corner, Reach, Motion, Piece);
+        };
+
+        // The corner it comes in by decides when it enters, and the one it goes out by when it leaves.
+        Interval Enter = Result;
+        Interval Leave = Result;
+
+        if (!Round(Result.Entry, Enter) || !Round(Result.Leave, Leave))
+        {
+            return false;
         }
-        Result.Leave = Min(Result.Leave, Leave);
+
+        Result.Entry  = Enter.Entry;
+        Result.Normal = Enter.Normal;
+        Result.Leave  = Leave.Leave;
 
         return Result.Entry <= Result.Leave;
     }
@@ -372,29 +350,24 @@ inline namespace ZyMath
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     template<typename Form, typename Vector>
-    Real32 Sweep::Free(ConstRef<Form> First, ConstRef<Form> Second, Vector Motion, Real32 Skin, Ref<Vector> Normal)
+    Real32 Sweep::Free(
+        ConstRef<Form>           First,
+        ConstRef<Form>           Second,
+        Vector                   Motion,
+        Real32                   Skin,
+        Ref<AnyManifold<Vector>> Contact)
     {
-        if (AnyManifold<Vector> Touch; Collide::Test(First, Second, Touch))
+        // A pair that already shares a spot is only kept from going deeper, its contact carrying the way out.
+        if (Collide::Test(First, Second, Contact))
         {
-            const Vector Facing = Touch.GetNormal();
-
-            if (Vector::Dot(Motion, Facing) >= 0.0f)
-            {
-                return 1.0f;
-            }
-            Normal = Facing;
-            return 0.0f;
+            return Vector::Dot(Motion, Contact.GetNormal()) >= 0.0f ? 1.0f : 0.0f;
         }
-
-        AnyManifold<Vector> Contact;
 
         if (Test(First, Second, Motion, Contact))
         {
             // The motion stops a skin short, so a shape resting against a face can still be asked to slide along it.
             const Real32 Closing = -Vector::Dot(Motion, Contact.GetNormal());
             const Real32 Backoff = (Closing > kMinimumReach ? Skin / Closing : 0.0f);
-
-            Normal = Contact.GetNormal();
 
             return Clamp(Contact.GetTime() - Backoff, 0.0f, 1.0f);
         }

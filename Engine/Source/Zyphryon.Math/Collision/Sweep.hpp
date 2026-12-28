@@ -78,18 +78,18 @@ inline namespace ZyMath
 
         /// \brief Finds how much of a motion a volume may take before it comes within a skin of a standing one.
         ///
-        /// \param First  The volume being moved.
-        /// \param Second The volume standing in its way.
-        /// \param Motion The whole displacement of the first volume, in world units.
-        /// \param Skin   The gap the motion stops short of the contact by, in world units.
-        /// \param Normal Receives the way out of the face met, unchanged when nothing is.
+        /// \param First   The volume being moved.
+        /// \param Second  The volume standing in its way.
+        /// \param Motion  The whole displacement of the first volume, in world units.
+        /// \param Skin    The gap the motion stops short of the contact by, in world units.
+        /// \param Contact Receives how the two meet, with a depth above zero when they already share a spot.
         /// \return The fraction of the motion that is free, from 0 to 1, which is 0 for one sinking further in.
         static Real32 Cast(
             ConstRef<Shape3D> First,
             ConstRef<Shape3D> Second,
             Vector3           Motion,
             Real32            Skin,
-            Ref<Vector3>      Normal);
+            Ref<Manifold3D>   Contact);
 
         /// \brief Finds where a moving rectangle first meets a standing rectangle.
         ///
@@ -138,18 +138,18 @@ inline namespace ZyMath
 
         /// \brief Finds how much of a motion a flat shape may take before it comes within a skin of a standing one.
         ///
-        /// \param First  The shape being moved.
-        /// \param Second The shape standing in its way.
-        /// \param Motion The whole displacement of the first shape, in world units.
-        /// \param Skin   The gap the motion stops short of the contact by, in world units.
-        /// \param Normal Receives the way out of the face met, unchanged when nothing is.
+        /// \param First   The shape being moved.
+        /// \param Second  The shape standing in its way.
+        /// \param Motion  The whole displacement of the first shape, in world units.
+        /// \param Skin    The gap the motion stops short of the contact by, in world units.
+        /// \param Contact Receives how the two meet, with a depth above zero when they already share a spot.
         /// \return The fraction of the motion that is free, from 0 to 1, which is 0 for one sinking further in.
         static Real32 Cast(
             ConstRef<Shape2D> First,
             ConstRef<Shape2D> Second,
             Vector2           Motion,
             Real32            Skin,
-            Ref<Vector2>      Normal);
+            Ref<Manifold2D>   Contact);
 
     private:
 
@@ -185,13 +185,13 @@ inline namespace ZyMath
         /// \return `true` if any of the motion survives the narrowing, `false` otherwise.
         static Bool NarrowRound(Vector2 Apart, Real32 Reach, Vector2 Motion, Ref<Interval> Result);
 
-        /// \brief Narrows the interval against a rectangle grown by a radius, which is two slabs and four corners.
+        /// \brief Narrows the interval to a rectangle grown by a radius, which is a larger one with round corners.
         ///
         /// \param Apart  The offset between the two shapes across the ground.
         /// \param Extent The half-size of the rectangle across the ground.
         /// \param Reach  The radius the rectangle is grown by.
         /// \param Motion The displacement of the first shape across the ground.
-        /// \param Result Receives the narrowed interval, left as it was when nothing survives.
+        /// \param Result Receives the narrowed interval, which stands for nothing when none of the motion survives.
         /// \return `true` if any of the motion survives the narrowing, `false` otherwise.
         static Bool NarrowGrown(Vector2 Apart, Vector2 Extent, Real32 Reach, Vector2 Motion, Ref<Interval> Result);
 
@@ -213,13 +213,18 @@ inline namespace ZyMath
 
         /// \brief Finds how much of a motion a shape may take before it comes within a skin, which both casts share.
         ///
-        /// \param First  The shape being moved.
-        /// \param Second The shape standing in its way.
-        /// \param Motion The whole displacement of the first shape, in world units.
-        /// \param Skin   The gap the motion stops short of the contact by, in world units.
-        /// \param Normal Receives the way out of the face met, unchanged when nothing is.
+        /// \param First   The shape being moved.
+        /// \param Second  The shape standing in its way.
+        /// \param Motion  The whole displacement of the first shape, in world units.
+        /// \param Skin    The gap the motion stops short of the contact by, in world units.
+        /// \param Contact Receives how the two meet, with a depth above zero when they already share a spot.
         /// \return The fraction of the motion that is free, from 0 to 1, which is 0 for one sinking further in.
         template<typename Form, typename Vector>
-        static Real32 Free(ConstRef<Form> First, ConstRef<Form> Second, Vector Motion, Real32 Skin, Ref<Vector> Normal);
+        static Real32 Free(
+            ConstRef<Form>           First,
+            ConstRef<Form>           Second,
+            Vector                   Motion,
+            Real32                   Skin,
+            Ref<AnyManifold<Vector>> Contact);
     };
 }
