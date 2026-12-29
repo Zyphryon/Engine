@@ -90,11 +90,17 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Deferral::Queue(ConstRef<Command> Change, Bool Mark)
+    void Deferral::Queue(
+        Operation Kind,
+        Handle    Actor,
+        UInt32    Identifier,
+        Handle    Other,
+        Ptr<Byte> Payload,
+        Bool      Mark)
     {
         if (Mark)
         {
-            const UInt32 Index = Change.Actor.GetIndex();
+            const UInt32 Index = Actor.GetIndex();
 
             // The marks were grown when the walk was spread.
             if (!IsSpreading())
@@ -103,7 +109,8 @@ namespace ZyScene
             }
             mMarks[Index] = 1;
         }
-        GetLane().Commands.Append(Change);
+
+        GetLane().Commands.Append(Kind, Identifier, Actor, Other, Payload);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

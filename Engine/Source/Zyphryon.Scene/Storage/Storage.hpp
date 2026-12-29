@@ -178,7 +178,7 @@ namespace ZyScene
             Ptr<Byte>           Payload,
             Bool                Mark = true)
         {
-            mDeferral.Queue(Deferral::Command(Kind, Identifier, Actor, Other, Payload), Mark);
+            mDeferral.Queue(Kind, Actor, Identifier, Other, Payload, Mark);
         }
 
         /// \brief Checks whether any reader watches a component for some changes.

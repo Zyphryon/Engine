@@ -136,9 +136,13 @@ namespace ZyScene
 
         /// \brief Holds a change, into the calling thread's share while a walk is spread.
         ///
-        /// \param Change The change to hold.
-        /// \param Mark   `true` to mark its entity, so every change of it waits behind this one, `false` otherwise.
-        void Queue(ConstRef<Command> Change, Bool Mark = true);
+        /// \param Kind       The kind of change.
+        /// \param Actor      The entity it changes.
+        /// \param Identifier The component it is about, or zero.
+        /// \param Other      The other entity it involves, or one that names nothing.
+        /// \param Payload    The value it carries, or `nullptr`.
+        /// \param Mark       `true` to mark its entity, so every change of it waits behind this one, `false` otherwise.
+        void Queue(Operation Kind, Handle Actor, UInt32 Identifier, Handle Other, Ptr<Byte> Payload, Bool Mark);
 
         /// \brief Checks whether a change already waits for an entity.
         ///

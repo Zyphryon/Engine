@@ -250,13 +250,22 @@ namespace ZyScene
         const UInt      Old      = Source.GetPlace(From);
         const UInt      New      = Target.GetPlace(To);
 
+        // Both chunks lay their columns out in one order, so the next one is mostly where the last one ended.
+        const ConstSpan<Chunk::Column> Columns = Target.GetColumns();
+        UInt32                         Next    = 0;
+
         for (ConstRef<Chunk::Column> Kept : Source.GetColumns())
         {
             const Ptr<Byte> Value = Leaving + Kept.Offset + Old * Kept.Size;
 
-            if (const SInt16 Into = Target.Find(Kept.Identifier); Into >= 0)
+            if (Next >= Columns.GetSize() || Columns[Next].Identifier != Kept.Identifier)
             {
-                ConstRef<Chunk::Column> Place = Target.GetColumns()[Into];
+                Next = static_cast<UInt32>(Target.Find(Kept.Identifier));
+            }
+
+            if (Next < Columns.GetSize())
+            {
+                ConstRef<Chunk::Column> Place = Columns[Next++];
                 Chunk::Relocate(* Kept.Info, Arriving + Place.Offset + New * Place.Size, Value, 1);
 
                 // A value a walk wrote in place leaves the chunk that says so, unless the one it lands in says so too.
@@ -377,29 +386,42 @@ namespace ZyScene
 
     void Storage::Fill(UInt32 Index, UInt32 Archetype, ConstSpan<UInt32> Given)
     {
-        Ref<Chunk>       Target = * mDirectory[Index].Holder;
+        ConstRef<Chunk>  Target = * mDirectory[Index].Holder;
         const UInt32     Row    = mDirectory[Index].Row;
         const Ptr<Chunk> Shape  = Archetype ? mDirectory[Archetype].Holder : nullptr;
+        const UInt32     Origin = Archetype ? mDirectory[Archetype].Row : 0;
+
+        // Every column of a row sits in the same page, at the same place in its run.
+        const Ptr<Byte>      Into  = Target.GetPage(Row);
+        const ConstPtr<Byte> From  = Shape ? Shape->GetPage(Origin) : nullptr;
+        const UInt           Place = Target.GetPlace(Row);
+        const UInt           Taken = Shape ? Shape->GetPlace(Origin) : 0;
 
         // What it was not given is copied from the archetype or built.
-        for (UInt32 Column = 0; Column < Target.GetColumns().GetSize(); ++Column)
+        for (ConstRef<Chunk::Column> Made : Target.GetColumns())
         {
-            ConstRef<Chunk::Column> Made = Target.GetColumns()[Column];
+            UInt32 Known = 0;
 
-            if (ZyBase::Find(Given.GetData(), Given.GetSize(), Made.Identifier))
+            while (Known < Given.GetSize() && Given[Known] != Made.Identifier)
+            {
+                ++Known;
+            }
+
+            if (Known < Given.GetSize())
             {
                 continue;
             }
 
-            const SInt16 Origin = Shape ? Shape->Find(Made.Identifier) : Chunk::kAbsent;
+            const Ptr<Byte> Value = Into + Made.Offset + Place * Made.Size;
 
-            if (Origin >= 0)
+            if (const SInt16 Column = Shape ? Shape->Find(Made.Identifier) : Chunk::kAbsent; Column >= 0)
             {
-                Chunk::Copy(* Made.Info, Target.At(Column, Row), Shape->At(Origin, mDirectory[Archetype].Row), 1);
+                ConstRef<Chunk::Column> Kept = Shape->GetColumns()[Column];
+                Chunk::Copy(* Made.Info, Value, From + Kept.Offset + Taken * Kept.Size, 1);
             }
             else
             {
-                Chunk::Construct(* Made.Info, Target.At(Column, Row), 1);
+                Chunk::Construct(* Made.Info, Value, 1);
             }
         }
     }
@@ -730,7 +752,7 @@ namespace ZyScene
         {
             const Ptr<Chunk> Target = mLayout.GetChunk(Index);
 
-            while (Target && Target->Has(Identifier) && Target->GetSize() > 0)
+            while (Target && Target->GetSize() > 0 && Target->Has(Identifier))
             {
                 Remove(Target->GetHandle(Target->GetSize() - 1), Identifier);
             }
