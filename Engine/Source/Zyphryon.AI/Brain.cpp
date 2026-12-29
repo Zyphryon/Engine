@@ -56,7 +56,7 @@ namespace ZyAI
 
         mClock += Delta;
 
-        return Visit(Nodes, 0, Host);
+        return Visit(0, Host);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -78,9 +78,9 @@ namespace ZyAI
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Status Brain::Visit(ConstSpan<Behaviour::Node> Nodes, UInt32 Index, Ref<Host> Host)
+    Status Brain::Visit(UInt32 Index, Ref<Host> Host)
     {
-        ConstRef<Behaviour::Node> Current = Nodes[Index];
+        ConstRef<Behaviour::Node> Current = mNodes[Index];
         Ref<Memory>               State   = mMemory[Index];
 
         const Bool   Fresh = (State.Last != Status::Running);
@@ -135,14 +135,14 @@ namespace ZyAI
 
             Result = Ordered ? Status::Success : Status::Failure;
 
-            for (UInt32 Child = State.Cursor; Child < Last; Child += Nodes[Child].Span)
+            for (UInt32 Child = State.Cursor; Child < Last; Child += mNodes[Child].Span)
             {
-                const Status Got = Visit(Nodes, Child, Host);
+                const Status Got = Visit(Child, Host);
 
                 // An earlier child taking over stops the later one left running, halting its leaves.
                 if (Watched && Got != Status::Failure && Running != 0 && Running != Child)
                 {
-                    Stop(Running, Running + Nodes[Running].Span, Host);
+                    Stop(Running, Running + mNodes[Running].Span, Host);
                 }
 
                 if (Got == Status::Running)
@@ -169,12 +169,12 @@ namespace ZyAI
             UInt32 Successes = 0;
             UInt32 Failures  = 0;
 
-            for (UInt32 Child = First; Child < Last; Child += Nodes[Child].Span)
+            for (UInt32 Child = First; Child < Last; Child += mNodes[Child].Span)
             {
                 const Status Kept = mMemory[Child].Last;
                 const Status Got  = (!Fresh && (Kept == Status::Success || Kept == Status::Failure))
                     ? Kept
-                    : Visit(Nodes, Child, Host);
+                    : Visit(Child, Host);
 
                 Successes += (Got == Status::Success);
                 Failures  += (Got == Status::Failure);
@@ -202,7 +202,7 @@ namespace ZyAI
         }
         case Behaviour::Kind::Invert:
         {
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
 
             if (Result == Status::Success)
             {
@@ -216,7 +216,7 @@ namespace ZyAI
         }
         case Behaviour::Kind::Succeed:
         {
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
 
             if (Result == Status::Failure)
             {
@@ -235,7 +235,7 @@ namespace ZyAI
                 State.Count = 0;
             }
 
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
 
             if (Result == Again)
             {
@@ -256,7 +256,7 @@ namespace ZyAI
                 break;
             }
 
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
 
             if (Result != Status::Running)
             {
@@ -288,7 +288,7 @@ namespace ZyAI
                 break;
             }
 
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
             break;
         }
         case Behaviour::Kind::Chance:
@@ -299,7 +299,7 @@ namespace ZyAI
                 break;
             }
 
-            Result = Visit(Nodes, First, Host);
+            Result = Visit(First, Host);
             break;
         }
         }

@@ -101,11 +101,10 @@ namespace ZyAI
 
         /// \brief Ticks a node and the children it runs.
         ///
-        /// \param Nodes The nodes of the behaviour.
         /// \param Index The index of the node to tick.
         /// \param Host  The host that runs the leaves.
         /// \return The status the node reached this tick.
-        Status Visit(ConstSpan<Behaviour::Node> Nodes, UInt32 Index, Ref<Host> Host);
+        Status Visit(UInt32 Index, Ref<Host> Host);
 
         /// \brief Stops every running node of a range, halting each running leaf through the host.
         ///
