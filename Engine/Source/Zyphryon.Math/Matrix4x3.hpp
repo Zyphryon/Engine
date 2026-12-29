@@ -33,16 +33,16 @@ inline namespace ZyMath
             /// \param Matrix The matrix to transpose.
             ZY_INLINE explicit Basis(ConstRef<Matrix4x3> Matrix)
             {
-                const Vector4 Zero  = Vector4::Zero();
-                const Vector4 Temp0 = Vector4::ZipLow(Matrix.mColumns[0], Matrix.mColumns[1]);
-                const Vector4 Temp1 = Vector4::ZipHigh(Matrix.mColumns[0], Matrix.mColumns[1]);
-                const Vector4 Temp2 = Vector4::ZipLow(Matrix.mColumns[2], Zero);
-                const Vector4 Temp3 = Vector4::ZipHigh(Matrix.mColumns[2], Zero);
+                const Array<Vector4, 4> Columns = Vector4::Transpose(
+                    Matrix.mColumns[0],
+                    Matrix.mColumns[1],
+                    Matrix.mColumns[2],
+                    Vector4::Zero());
 
-                AxisX  = Vector4::MergeLow(Temp0, Temp2);
-                AxisY  = Vector4::MergeHigh(Temp0, Temp2);
-                AxisZ  = Vector4::MergeLow(Temp1, Temp3);
-                Offset = Vector4::MergeHigh(Temp1, Temp3);
+                AxisX  = Columns[0];
+                AxisY  = Columns[1];
+                AxisZ  = Columns[2];
+                Offset = Columns[3];
             }
 
             /// \brief Projects a 2D point, treating it as lying on the Z = 0 plane.

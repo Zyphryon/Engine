@@ -800,6 +800,27 @@ inline namespace ZyMath
         /// \return The vector (P0.z, P1.z, P0.w, P1.w).
         ZY_INLINE static Vector4 ZipHigh(Vector4 P0, Vector4 P1);
 
+        /// \brief Transposes four vectors, taken as the rows of a 4x4 block.
+        ///
+        /// \param P0 The first vector.
+        /// \param P1 The second vector.
+        /// \param P2 The third vector.
+        /// \param P3 The fourth vector.
+        /// \return The four vectors holding every X, every Y, every Z and every W component.
+        ZY_INLINE static Array<Vector4, 4> Transpose(Vector4 P0, Vector4 P1, Vector4 P2, Vector4 P3)
+        {
+            const Vector4 Temp0 = ZipLow(P0, P1);
+            const Vector4 Temp1 = ZipHigh(P0, P1);
+            const Vector4 Temp2 = ZipLow(P2, P3);
+            const Vector4 Temp3 = ZipHigh(P2, P3);
+
+            return Array(
+                MergeLow(Temp0, Temp2),
+                MergeHigh(Temp0, Temp2),
+                MergeLow(Temp1, Temp3),
+                MergeHigh(Temp1, Temp3));
+        }
+
         /// \brief Swizzles a vector to arrange components as (0, 0, 2, 2).
         ///
         /// \param Vector The vector to swizzle.

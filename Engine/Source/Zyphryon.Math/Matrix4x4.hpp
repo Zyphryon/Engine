@@ -463,16 +463,13 @@ inline namespace ZyMath
         /// \return The transposed matrix.
         ZY_INLINE static Matrix4x4 Transpose(ConstRef<Matrix4x4> Matrix)
         {
-            const Vector4 Temp0 = Vector4::ZipLow(Matrix.mColumns[0], Matrix.mColumns[1]);
-            const Vector4 Temp1 = Vector4::ZipHigh(Matrix.mColumns[0], Matrix.mColumns[1]);
-            const Vector4 Temp2 = Vector4::ZipLow(Matrix.mColumns[2], Matrix.mColumns[3]);
-            const Vector4 Temp3 = Vector4::ZipHigh(Matrix.mColumns[2], Matrix.mColumns[3]);
+            const Array<Vector4, 4> Columns = Vector4::Transpose(
+                Matrix.mColumns[0],
+                Matrix.mColumns[1],
+                Matrix.mColumns[2],
+                Matrix.mColumns[3]);
 
-            return Matrix4x4(
-                Vector4::MergeLow(Temp0, Temp2),
-                Vector4::MergeHigh(Temp0, Temp2),
-                Vector4::MergeLow(Temp1, Temp3),
-                Vector4::MergeHigh(Temp1, Temp3));
+            return Matrix4x4(Columns[0], Columns[1], Columns[2], Columns[3]);
         }
 
         /// \brief Computes the inverse of a general 4x4 matrix using cofactor expansion.
@@ -617,20 +614,13 @@ inline namespace ZyMath
         /// \return The 4x4 matrix equivalent to the 3D affine transform.
         ZY_INLINE static Matrix4x4 FromMatrix4x3(ConstRef<Matrix4x3> Matrix)
         {
-            const Vector4 Row0 = Matrix.GetColumn(0);
-            const Vector4 Row1 = Matrix.GetColumn(1);
-            const Vector4 Row2 = Matrix.GetColumn(2);
+            const Array<Vector4, 4> Columns = Vector4::Transpose(
+                Matrix.GetColumn(0),
+                Matrix.GetColumn(1),
+                Matrix.GetColumn(2),
+                Vector4::UnitW());
 
-            const Vector4 Temp0 = Vector4::ZipLow(Row0, Row1);
-            const Vector4 Temp1 = Vector4::ZipHigh(Row0, Row1);
-            const Vector4 Temp2 = Vector4::ZipLow(Row2, Vector4::UnitW());
-            const Vector4 Temp3 = Vector4::ZipHigh(Row2, Vector4::UnitW());
-
-            return Matrix4x4(
-                Vector4::MergeLow(Temp0, Temp2),
-                Vector4::MergeHigh(Temp0, Temp2),
-                Vector4::MergeLow(Temp1, Temp3),
-                Vector4::MergeHigh(Temp1, Temp3));
+            return Matrix4x4(Columns[0], Columns[1], Columns[2], Columns[3]);
         }
 
         /// \brief Creates a combined TRS (translation * rotation * scale) matrix.
