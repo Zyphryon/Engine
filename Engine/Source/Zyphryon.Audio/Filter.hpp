@@ -47,16 +47,22 @@ namespace ZyAudio
         /// \param Count   The number of samples to filter.
         ZY_INLINE void Apply(Ref<State> State, Ptr<Real32> Samples, UInt32 Count) const
         {
+            Real32 First  = State[0];
+            Real32 Second = State[1];
+
             for (UInt32 Index = 0; Index < Count; ++Index)
             {
                 const Real32 Input  = Samples[Index];
-                const Real32 Output = mNumerator[0] * Input + State[0];
+                const Real32 Output = mNumerator[0] * Input + First;
 
-                State[0] = mNumerator[1] * Input - mDenominator[0] * Output + State[1];
-                State[1] = mNumerator[2] * Input - mDenominator[1] * Output;
+                First  = mNumerator[1] * Input + Second - mDenominator[0] * Output;
+                Second = mNumerator[2] * Input - mDenominator[1] * Output;
 
                 Samples[Index] = Output;
             }
+
+            State[0] = First;
+            State[1] = Second;
 
             // A memory this small is dropped, since left to decay it lingers as a denormal that slows every sample.
             if (Abs(State[0]) < kFloor && Abs(State[1]) < kFloor)

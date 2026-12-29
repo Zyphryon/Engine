@@ -108,6 +108,26 @@ namespace ZyAudio::Codec
         /// \param Output Receives the interleaved samples of the run.
         void Unpack(UInt64 Block, UInt32 First, UInt32 Count, Ptr<Real32> Output);
 
+        /// \brief Creates the signed change each nibble makes at each step, which is the reconstruction IMA specifies.
+        ///
+        /// \return The changes, sixteen for each step of \ref kStepTable.
+        ZY_INLINE static constexpr Array<SInt32, 89 * 16> CreateStepDelta()
+        {
+            Array<SInt32, 89 * 16> Table;
+
+            for (UInt32 Index = 0; Index < Table.GetSize(); ++Index)
+            {
+                const SInt32 Step  = kStepTable[Index >> 4];
+                const SInt32 Delta = (Step >> 3)
+                    + ((Index & 0x1) ? Step >> 2 : 0)
+                    + ((Index & 0x2) ? Step >> 1 : 0)
+                    + ((Index & 0x4) ? Step : 0);
+
+                Table[Index] = (Index & 0x8) ? -Delta : Delta;
+            }
+            return Table;
+        }
+
         /// \brief Reconstructs one sample from a single nibble, advancing the channel that produced it.
         ///
         /// \param State  The channel state to advance.
@@ -115,25 +135,9 @@ namespace ZyAudio::Codec
         /// \return The reconstructed sample.
         ZY_INLINE static SInt32 Expand(Ref<Channel> State, UInt8 Nibble)
         {
-            const SInt32 Step = kStepTable[State.Step];
+            static constexpr Array kStepDelta = CreateStepDelta();
 
-            // The magnitude is the step scaled by each set bit, which is the reconstruction IMA specifies.
-            SInt32 Delta = Step >> 3;
-
-            if (Nibble & 0x1)
-            {
-                Delta += Step >> 2;
-            }
-            if (Nibble & 0x2)
-            {
-                Delta += Step >> 1;
-            }
-            if (Nibble & 0x4)
-            {
-                Delta += Step;
-            }
-
-            State.Predictor = Clamp<SInt32>(State.Predictor + ((Nibble & 0x8) ? -Delta : Delta), -32768, 32767);
+            State.Predictor = Clamp<SInt32>(State.Predictor + kStepDelta[State.Step * 16 + Nibble], -32768, 32767);
             State.Step      = Clamp<SInt32>(State.Step + kStepIndex[Nibble], 0, kStepLimit);
             return State.Predictor;
         }
