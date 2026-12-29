@@ -88,7 +88,7 @@ namespace ZyNavigation
             const Vector2 Direction = Aim - Entry;
             const Real32  Toll      = Map.GetCost(At);
 
-            if (const Real32 Apart = Aim.GetDistance(Entry); Apart < Closest)
+            if (const Real32 Apart = Aim.GetDistanceSquared(Entry); Apart < Closest)
             {
                 Closest = Apart;
                 Nearest = At;
@@ -116,10 +116,14 @@ namespace ZyNavigation
                 const Real32  Share  = Abs(Spread) > 1e-6f ? Clamp(Part / Spread, 0.0f, 1.0f) : 0.5f;
 
                 const Vector2 Crossing = Left + Along * Share;
-                const Real32  Ahead    = Aim.GetDistance(Crossing);
 
                 // Each stretch is weighed by its polygon's cost, and the stretch into the goal is added in full.
-                const Real32 Cost = Spent + Crossing.GetDistance(Entry) * Toll + (Next == Goal ? Ahead * Final : 0.0f);
+                Real32 Cost = Spent + Crossing.GetDistance(Entry) * Toll;
+
+                if (Next == Goal)
+                {
+                    Cost += Aim.GetDistance(Crossing) * Final;
+                }
 
                 if (There.Epoch == mEpoch && There.Cost <= Cost)
                 {
@@ -134,7 +138,7 @@ namespace ZyNavigation
                 There.Closed = false;
                 There.Epoch  = mEpoch;
 
-                mFrontier.Push(Next == Goal ? Cost : Cost + Ahead * Guess, Next);
+                mFrontier.Push(Next == Goal ? Cost : Cost + Aim.GetDistance(Crossing) * Guess, Next);
             });
         }
 

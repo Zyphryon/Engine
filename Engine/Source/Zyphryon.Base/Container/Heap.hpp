@@ -84,10 +84,10 @@ inline namespace ZyBase
         template<typename... Arguments>
         ZY_INLINE void Push(AnyRef<Arguments>... Parameters)
         {
-            mData.Append(Forward<Arguments>(Parameters)...);
+            Type Held(Forward<Arguments>(Parameters)...);
+            UInt Child = mData.GetSize();
 
-            UInt Child = mData.GetSize() - 1;
-            Type Held  = Move(mData[Child]);
+            mData.Append();
 
             while (Child > 0)
             {
