@@ -148,14 +148,16 @@ namespace ZyRender
     {
         ZY_ASSERT(Destination.GetSize() == Source.GetSize(), "Blending needs both poses to cover the same bones");
 
-        for (UInt Index = 0; Index < Destination.GetSize(); ++Index)
-        {
-            Ref<Quaternion> Rotation = Destination.Rotation[Index];
+        const auto Bone  = [](UInt Entry) 
+        { 
+            return Entry; 
+        };
+        const auto Taken = [Weight](UInt) 
+        { 
+            return Weight; 
+        };
 
-            Destination.Position[Index] = Lerp(Destination.Position[Index], Source.Position[Index], Weight);
-            Destination.Scale[Index]    = Lerp(Destination.Scale[Index], Source.Scale[Index], Weight);
-            Rotation                    = Quaternion::Slerp(Rotation, Source.Rotation[Index], Weight);
-        }
+        Mix(Destination, Source, Destination.GetSize(), Bone, Taken);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -171,14 +173,60 @@ namespace ZyRender
         ZY_ASSERT(Destination.GetSize() == Source.GetSize(), "Blending needs both poses to cover the same bones");
         ZY_ASSERT(Bones.GetSize() == Shares.GetSize(), "Blending a branch needs a share for every bone of it");
 
-        for (UInt Entry = 0; Entry < Bones.GetSize(); ++Entry)
-        {
-            const UInt16 Index = Bones[Entry];
-            const Real32 Taken = Weight * Shares[Entry];
+        const auto Bone  = [Bones](UInt Entry) 
+        { 
+            return Bones[Entry]; 
+        };
+        const auto Taken = [Weight, Shares](UInt Entry) 
+        { 
+            return Weight * Shares[Entry]; 
+        };
 
-            Destination.Position[Index] = Lerp(Destination.Position[Index], Source.Position[Index], Taken);
-            Destination.Scale[Index]    = Lerp(Destination.Scale[Index], Source.Scale[Index], Taken);
-            Destination.Rotation[Index] = Quaternion::Slerp(Destination.Rotation[Index], Source.Rotation[Index], Taken);
+        Mix(Destination, Source, Bones.GetSize(), Bone, Taken);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    template<typename Pick, typename Share>
+    void Skeleton3D::Mix(ConstRef<Pose> Destination, ConstRef<Pose> Source, UInt Count, Pick Bone, Share Taken)
+    {
+        for (UInt Entry = 0; Entry < Count; ++Entry)
+        {
+            const UInt   Index  = Bone(Entry);
+            const Real32 Weight = Taken(Entry);
+
+            Destination.Position[Index] = Lerp(Destination.Position[Index], Source.Position[Index], Weight);
+            Destination.Scale[Index]    = Lerp(Destination.Scale[Index], Source.Scale[Index], Weight);
+        }
+
+        const Span<Quaternion>      Into = Destination.Rotation;
+        const ConstSpan<Quaternion> From = Source.Rotation;
+        UInt                        Next = 0;
+
+        for (; Next + 4 <= Count; Next += 4)
+        {
+            const UInt B0 = Bone(Next);
+            const UInt B1 = Bone(Next + 1);
+            const UInt B2 = Bone(Next + 2);
+            const UInt B3 = Bone(Next + 3);
+
+            const Array<Quaternion, 4> Result = Quaternion::Slerp(
+                Array(Into[B0], Into[B1], Into[B2], Into[B3]),
+                Array(From[B0], From[B1], From[B2], From[B3]),
+                Vector4(Taken(Next), Taken(Next + 1), Taken(Next + 2), Taken(Next + 3)));
+
+            Into[B0] = Result[0];
+            Into[B1] = Result[1];
+            Into[B2] = Result[2];
+            Into[B3] = Result[3];
+        }
+
+        for (; Next < Count; ++Next)
+        {
+            const UInt Index = Bone(Next);
+
+            Into[Index] = Quaternion::Slerp(Into[Index], From[Index], Taken(Next));
         }
     }
 }

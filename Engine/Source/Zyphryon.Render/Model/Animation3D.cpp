@@ -95,13 +95,13 @@ namespace ZyRender
     {
         ZY_ASSERT(Binding.GetSize() >= mLanes.GetSize(), "Sampling needs a resolution for every lane");
 
-        const auto Apply = [&]<typename Type>(ConstRef<Type> Where)
+        const auto Apply = [Lanes = ConstSpan<Lane>(mLanes), Binding, Output]<typename Type>(Type Where)
         {
-            for (UInt Index = 0; Index < mLanes.GetSize(); ++Index)
+            for (UInt Index = 0; Index < Lanes.GetSize(); ++Index)
             {
                 if (const SInt32 Bone = Binding[Index]; Bone != Skeleton3D::kMissing)
                 {
-                    ConstRef<Lane> Entry = mLanes[Index];
+                    ConstRef<Lane> Entry = Lanes[Index];
 
                     Output.Position[Bone] = Entry.Position.Sample(Where, Output.Position[Bone]);
                     Output.Scale[Bone]    = Entry.Scale.Sample(Where, Output.Scale[Bone]);

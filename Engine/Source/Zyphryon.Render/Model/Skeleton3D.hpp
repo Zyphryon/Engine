@@ -164,6 +164,18 @@ namespace ZyRender
 
     private:
 
+        /// \brief Interpolates a number of bones of a pose toward another, in local space.
+        ///
+        /// \param Destination The pose to blend, receiving the result.
+        /// \param Source      The pose to blend toward.
+        /// \param Count       The number of bones to blend.
+        /// \param Bone        The callback giving the index of the bone at an entry, a different one for each.
+        /// \param Taken       The callback giving the interpolation factor of the bone at an entry.
+        template<typename Pick, typename Share>
+        static void Mix(ConstRef<Pose> Destination, ConstRef<Pose> Source, UInt Count, Pick Bone, Share Taken);
+
+    private:
+
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 

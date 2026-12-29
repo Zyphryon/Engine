@@ -457,16 +457,60 @@ inline namespace ZyMath
             const Quaternion Nearest = (Cosine < 0.0f ? -End : End);
             const Real32     Angular = Abs(Cosine);
 
-            if (Angular > 0.966f)
+            // Past a small angle, the percentage is bent so a straight blend lands where one along the arc would.
+            if (Angular <= 0.966f)
             {
-                return Normalize(Lerp(Start, Nearest, Percentage));
-            }
+                const Real32 Middle = Percentage - 0.5f;
+                const Real32 Outer  = 1.051812f + Angular * (-3.033572f + Angular * (4.070104f - Angular * 2.479655f));
+                const Real32 Inner  = 0.8510792f + Angular * (-1.111958f + Angular * 0.2929972f);
 
-            const Real32 Theta        = Angle::FromCosine(Angular).GetRadians();
-            const Real32 Inverse      = 1.0f / Sqrt(1.0f - Angular * Angular);
-            const Real32 BlendWeightA = Angle::Sine((1 - Percentage) * Theta) * Inverse;
-            const Real32 BlendWeightB = Angle::Sine(Percentage * Theta) * Inverse;
-            return Start * BlendWeightA + Nearest * BlendWeightB;
+                Percentage += Percentage * Middle * (Percentage - 1.0f) * (Outer * Middle * Middle + Inner);
+            }
+            return Normalize(Lerp(Start, Nearest, Percentage));
+        }
+
+        /// \brief Performs four spherical linear interpolations at once.
+        ///
+        /// \param Start      The four starting quaternions.
+        /// \param End        The four ending quaternions.
+        /// \param Percentage The interpolation amount of each pair, between 0 and 1.
+        /// \return The four normalized quaternions, each interpolated between its Start and End.
+        ZY_INLINE static Array<Quaternion, 4> Slerp(
+            ConstRef<Array<Quaternion, 4>> Start,
+            ConstRef<Array<Quaternion, 4>> End,
+            Vector4                        Percentage)
+        {
+            const Array<Vector4, 4> From = Vector4::Transpose(
+                Start[0].mData, 
+                Start[1].mData, 
+                Start[2].mData, 
+                Start[3].mData);
+            const Array<Vector4, 4> To   = Vector4::Transpose(
+                End[0].mData, 
+                End[1].mData, 
+                End[2].mData, 
+                End[3].mData);
+
+            const Vector4 Cosine  = (From[0] * To[0] + From[1] * To[1]) + (From[2] * To[2] + From[3] * To[3]);
+            const Vector4 Sign    = Cosine & Vector4(-0.0f);
+            const Vector4 Angular = Cosine ^ Sign;
+
+            // Past a small angle, the percentage is bent the way it is for a single pair.
+            const Vector4 Middle = Percentage - 0.5f;
+            const Vector4 Outer  = Angular * (Angular * (Angular * -2.479655f + 4.070104f) - 3.033572f) + 1.051812f;
+            const Vector4 Inner  = Angular * (Angular * 0.2929972f - 1.111958f) + 0.8510792f;
+            const Vector4 Offset = Percentage * Middle * (Percentage - 1.0f) * (Outer * Middle * Middle + Inner);
+            const Vector4 Along  = Percentage + (Offset & (Angular <= Vector4(0.966f)));
+
+            const Vector4 X = From[0] + ((To[0] ^ Sign) - From[0]) * Along;
+            const Vector4 Y = From[1] + ((To[1] ^ Sign) - From[1]) * Along;
+            const Vector4 Z = From[2] + ((To[2] ^ Sign) - From[2]) * Along;
+            const Vector4 W = From[3] + ((To[3] ^ Sign) - From[3]) * Along;
+
+            const Vector4           Scale  = Vector4(1.0f) / Vector4::Sqrt((X * X + Y * Y) + (Z * Z + W * W));
+            const Array<Vector4, 4> Result = Vector4::Transpose(X * Scale, Y * Scale, Z * Scale, W * Scale);
+
+            return Array(Quaternion(Result[0]), Quaternion(Result[1]), Quaternion(Result[2]), Quaternion(Result[3]));
         }
 
         /// \brief Provides the name this type is registered under in the reflection system.
