@@ -776,25 +776,20 @@ inline namespace ZyMath
         ZY_INLINE static AnyBox Transform(AnyBox Source, ConstRef<Matrix4x3> Matrix)
             requires (IsReal<Type>)
         {
-            const Vector3 Center = Matrix4x3::Project(Matrix, Source.GetCenter());
+            const Matrix4x3::Basis Columns(Matrix);
 
-            // A Matrix4x3 holds rows, so each output axis reads one row.
-            const Vector3 RowX = Matrix.GetColumn(0).GetXYZ();
-            const Vector3 RowY = Matrix.GetColumn(1).GetXYZ();
-            const Vector3 RowZ = Matrix.GetColumn(2).GetXYZ();
+            const Vector3 Middle  = Source.GetCenter();
+            const Vector3 Extents = Source.GetExtents();
 
-            const AnyVector3<Type> Extents = Source.GetExtents();
-            const Type ExtentX = Extents.GetX();
-            const Type ExtentY = Extents.GetY();
-            const Type ExtentZ = Extents.GetZ();
+            const Vector4 Center = Columns.AxisX * Vector4(Middle.GetX())
+                                 + Columns.AxisY * Vector4(Middle.GetY())
+                                 + Columns.AxisZ * Vector4(Middle.GetZ())
+                                 + Columns.Offset;
+            const Vector4 Reach  = Vector4::Abs(Columns.AxisX) * Vector4(Extents.GetX())
+                                 + Vector4::Abs(Columns.AxisY) * Vector4(Extents.GetY())
+                                 + Vector4::Abs(Columns.AxisZ) * Vector4(Extents.GetZ());
 
-            const Type HalfX = Abs(RowX.GetX()) * ExtentX + Abs(RowX.GetY()) * ExtentY + Abs(RowX.GetZ()) * ExtentZ;
-            const Type HalfY = Abs(RowY.GetX()) * ExtentX + Abs(RowY.GetY()) * ExtentY + Abs(RowY.GetZ()) * ExtentZ;
-            const Type HalfZ = Abs(RowZ.GetX()) * ExtentX + Abs(RowZ.GetY()) * ExtentY + Abs(RowZ.GetZ()) * ExtentZ;
-
-            return AnyBox(
-                AnyVector3<Type>(Center.GetX() - HalfX, Center.GetY() - HalfY, Center.GetZ() - HalfZ),
-                AnyVector3<Type>(Center.GetX() + HalfX, Center.GetY() + HalfY, Center.GetZ() + HalfZ));
+            return AnyBox((Center - Reach).GetXYZ(), (Center + Reach).GetXYZ());
         }
 
         /// \brief Provides the name this type is registered under in the reflection system.

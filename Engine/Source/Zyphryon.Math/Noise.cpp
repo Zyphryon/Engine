@@ -44,15 +44,18 @@ inline namespace ZyMath
     Real32 Noise::Sample(Vector2 Point) const
     {
         // The point is skewed onto the lattice to find the triangle it falls in.
-        const IntVector2 Cell = IntVector2(Vector2::Floor(Point + (Point.GetX() + Point.GetY()) * kSkew));
-        const Vector2    Near = Point - (Vector2(Cell) - static_cast<Real32>(Cell.GetX() + Cell.GetY()) * kUnskew);
+        const Vector2 Cell = Vector2::Floor(Point + (Point.GetX() + Point.GetY()) * kSkew);
+        const SInt32  X    = static_cast<SInt32>(Cell.GetX());
+        const SInt32  Y    = static_cast<SInt32>(Cell.GetY());
+        const Vector2 Near = Point - (Cell - static_cast<Real32>(X + Y) * kUnskew);
 
         // The middle corner is the one along the larger offset, which picks the upper or the lower triangle.
-        const IntVector2 Step = (Near.GetX() > Near.GetY() ? IntVector2(1, 0) : IntVector2(0, 1));
+        const SInt32 StepX = (Near.GetX() > Near.GetY() ? 1 : 0);
+        const SInt32 StepY = 1 - StepX;
 
-        const Real32 Sum = Corner(Near, Hash(Cell))
-                         + Corner(Near - Vector2(Step) + kUnskew, Hash(Cell + Step))
-                         + Corner(Near - 1.0f + 2.0f * kUnskew, Hash(Cell + IntVector2(1)));
+        const Real32 Sum = Corner(Near, Hash(X, Y))
+                         + Corner(Near - Vector2(IntVector2(StepX, StepY)) + kUnskew, Hash(X + StepX, Y + StepY))
+                         + Corner(Near - 1.0f + 2.0f * kUnskew, Hash(X + 1, Y + 1));
         return Clamp(kScale * Sum, -1.0f, 1.0f);
     }
 

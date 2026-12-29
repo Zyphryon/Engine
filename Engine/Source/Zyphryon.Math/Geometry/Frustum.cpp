@@ -56,10 +56,7 @@ inline namespace ZyMath
             // Near and far fill half of the second group, and the rest holds a plane every point lies a unit inside of.
             const Real32 Open = (Axis == 3 ? 1.0f : 0.0f);
 
-            ZY_ALIGN(16) Real32 Lanes[4];
-            Column.Store(Lanes);
-
-            Result.mQuartets[1][Axis] = Vector4(Lanes[2], Lanes[3] - Lanes[2], Open, Open);
+            Result.mQuartets[1][Axis] = Vector4(Column.GetZ(), Column.GetW() - Column.GetZ(), Open, Open);
         }
 
         Normalize(Result.mQuartets[0]);

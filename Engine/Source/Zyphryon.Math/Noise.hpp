@@ -82,23 +82,19 @@ inline namespace ZyMath
                 Vector2( 0.70710678f, -0.70710678f),
                 Vector2(-0.70710678f, -0.70710678f));
 
-            const Real32 Falloff = 0.5f - Offset.GetLengthSquared();
-
-            if (Falloff > 0.0f)
-            {
-                const Real32 Squared = Falloff * Falloff;
-                return Squared * Squared * Vector2::Dot(kGradients[Hash & 7], Offset);
-            }
-            return 0.0f;
+            const Real32 Falloff = Max(0.5f - Offset.GetLengthSquared(), 0.0f);
+            const Real32 Squared = Falloff * Falloff;
+            return Squared * Squared * Vector2::Dot(kGradients[Hash & 7], Offset);
         }
 
         /// \brief Gets the hash of a lattice corner, which picks the gradient it holds.
         ///
-        /// \param Cell The corner, in lattice coordinates.
+        /// \param X The column of the corner on the lattice.
+        /// \param Y The row of the corner on the lattice.
         /// \return The hash, from 0 to 255.
-        ZY_INLINE UInt8 Hash(IntVector2 Cell) const
+        ZY_INLINE UInt8 Hash(SInt32 X, SInt32 Y) const
         {
-            return mPermutation[(mPermutation[Cell.GetX() & 255] + Cell.GetY()) & 255];
+            return mPermutation[(mPermutation[X & 255] + Y) & 255];
         }
 
     private:

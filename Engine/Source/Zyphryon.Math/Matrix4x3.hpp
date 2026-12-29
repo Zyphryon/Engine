@@ -309,17 +309,17 @@ inline namespace ZyMath
                 Vector4::SplatX(mColumns[0]) * Other.mColumns[0]
               + Vector4::SplatY(mColumns[0]) * Other.mColumns[1]
               + Vector4::SplatZ(mColumns[0]) * Other.mColumns[2]
-              + Vector4::SplatW(mColumns[0]) * Vector4::UnitW(),
+              + Vector4::Select<0b1000>(Vector4::Zero(), mColumns[0]),
 
                 Vector4::SplatX(mColumns[1]) * Other.mColumns[0]
               + Vector4::SplatY(mColumns[1]) * Other.mColumns[1]
               + Vector4::SplatZ(mColumns[1]) * Other.mColumns[2]
-              + Vector4::SplatW(mColumns[1]) * Vector4::UnitW(),
+              + Vector4::Select<0b1000>(Vector4::Zero(), mColumns[1]),
 
                 Vector4::SplatX(mColumns[2]) * Other.mColumns[0]
               + Vector4::SplatY(mColumns[2]) * Other.mColumns[1]
               + Vector4::SplatZ(mColumns[2]) * Other.mColumns[2]
-              + Vector4::SplatW(mColumns[2]) * Vector4::UnitW());
+              + Vector4::Select<0b1000>(Vector4::Zero(), mColumns[2]));
         }
 
         /// \brief Multiplies this matrix by another matrix in-place.

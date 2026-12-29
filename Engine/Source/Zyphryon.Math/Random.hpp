@@ -68,16 +68,15 @@ inline namespace ZyMath
             }
 
             const UInt64 Range = Span + 1;
-            const UInt64 Limit = kMaximum<UInt64> - (kMaximum<UInt64> % Range);
 
             UInt64 Value;
             do
             {
                 Value = NextUnsignedInteger64();
             }
-            while (Value > Limit);
+            while (Value > kMaximum<UInt64> - Span && Value > kMaximum<UInt64> - kMaximum<UInt64> % Range);
 
-            return Minimum + static_cast<Type>(Value % Range);
+            return static_cast<Type>(static_cast<Unsigned>(Minimum) + static_cast<Unsigned>(Value % Range));
         }
 
         /// \brief Generates the next random real number of the specified type in the range [0, 1).
@@ -91,11 +90,11 @@ inline namespace ZyMath
 
             if constexpr (IsAnyOf<Type, Real32>)
             {
-                return static_cast<Real32>(Value >> 40) * (1.0f / 16777216.0f);
+                return static_cast<Real32>(static_cast<SInt32>(Value >> 40)) * (1.0f / 16777216.0f);
             }
             else
             {
-                return static_cast<Real64>(Value >> 11) * (1.0 / 9007199254740992.0);
+                return static_cast<Real64>(static_cast<SInt64>(Value >> 11)) * (1.0 / 9007199254740992.0);
             }
         }
 
@@ -154,15 +153,16 @@ inline namespace ZyMath
         /// \return The next 64-bit unsigned integer from the generator state.
         ZY_INLINE constexpr UInt64 NextUnsignedInteger64()
         {
-            const UInt64 Result  = RotateLeft(mState[0] + mState[3], 23) + mState[0];
-            const UInt64 Shifted = mState[1] << 17;
+            const UInt64 First  = mState[0];
+            const UInt64 Second = mState[1];
+            const UInt64 Third  = mState[2] ^ First;
+            const UInt64 Fourth = mState[3] ^ Second;
+            const UInt64 Result = RotateLeft(First + mState[3], 23) + First;
 
-            mState[2] ^= mState[0];
-            mState[3] ^= mState[1];
-            mState[1] ^= mState[2];
-            mState[0] ^= mState[3];
-            mState[2] ^= Shifted;
-            mState[3]  = RotateLeft(mState[3], 45);
+            mState[0] = First ^ Fourth;
+            mState[1] = Second ^ Third;
+            mState[2] = Third ^ (Second << 17);
+            mState[3] = RotateLeft(Fourth, 45);
             return Result;
         }
 

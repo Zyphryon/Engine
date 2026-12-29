@@ -79,7 +79,7 @@ namespace ZyAudio::Codec
         };
 
         /// \brief The largest index the step table accepts.
-        static constexpr SInt32 kStepLimit = 88;
+        static constexpr SInt32            kStepLimit = 88;
 
         /// \brief The quantizer step each index selects, as defined by IMA ADPCM.
         static constexpr Array<SInt32, 89> kStepTable =
