@@ -17,13 +17,12 @@ namespace ZyGraphic::OGL
 
     Bool Loader::Open()
     {
-        // The vendor-neutral GLX first, then the single library a system without libglvnd ships.
-        if (!mLibrary.Open("libGLX.so.0") && !mLibrary.Open("libGL.so.1"))
+        if (!mLibrary.Open("libEGL.so.1"))
         {
             return false;
         }
 
-        mFinder = mLibrary.GetSymbol("glXGetProcAddressARB");
+        mFinder = mLibrary.GetSymbol("eglGetProcAddress");
         return mFinder != nullptr;
     }
 
@@ -33,7 +32,7 @@ namespace ZyGraphic::OGL
     Ptr<void> Loader::Find(Text Name) const
     {
         using Procedure = void (*)();
-        using Finder    = Procedure (*)(ConstPtr<UInt8>);
+        using Finder    = Procedure (*)(ConstPtr<Char>);
 
         if (mFinder == nullptr)
         {
@@ -46,8 +45,8 @@ namespace ZyGraphic::OGL
         Copy(Buffer, Name.GetSize(), Name.GetData());
         Buffer[Name.GetSize()] = '\0';
 
-        // GLX hands back a stub for any name at all, so only the version or the extension list proves a function.
-        if (const Procedure Address = reinterpret_cast<Finder>(mFinder)(reinterpret_cast<ConstPtr<UInt8>>(Buffer)))
+        // EGL hands back a stub for any name at all, so only the version or the extension list proves a function.
+        if (const Procedure Address = reinterpret_cast<Finder>(mFinder)(Buffer))
         {
             return reinterpret_cast<Ptr<void>>(Address);
         }

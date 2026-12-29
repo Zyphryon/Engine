@@ -675,62 +675,76 @@ namespace ZyGraphic::OGL
 
 #elif defined(ZY_PLATFORM_LINUX)
 
-struct _XDisplay;
-
-#define GLX_DOUBLEBUFFER                    5
-#define GLX_DEPTH_SIZE                      12
-#define GLX_STENCIL_SIZE                    13
-#define GLX_VISUAL_ID                       0x800B
-#define GLX_DRAWABLE_TYPE                   0x8010
-#define GLX_RENDER_TYPE                     0x8011
-#define GLX_WINDOW_BIT                      0x0001
-#define GLX_RGBA_BIT                        0x0001
-#define GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB    0x20B2
-#define GLX_CONTEXT_MAJOR_VERSION_ARB       0x2091
-#define GLX_CONTEXT_MINOR_VERSION_ARB       0x2092
-#define GLX_CONTEXT_FLAGS_ARB               0x2094
-#define GLX_CONTEXT_PROFILE_MASK_ARB        0x9126
-#define GLX_CONTEXT_DEBUG_BIT_ARB           0x0001
-#define GLX_CONTEXT_CORE_PROFILE_BIT_ARB    0x0001
+#define EGL_PLATFORM_X11_KHR                0x31D5
+#define EGL_OPENGL_API                      0x30A2
+#define EGL_OPENGL_BIT                      0x0008
+#define EGL_WINDOW_BIT                      0x0004
+#define EGL_BLUE_SIZE                       0x3022
+#define EGL_GREEN_SIZE                      0x3023
+#define EGL_RED_SIZE                        0x3024
+#define EGL_DEPTH_SIZE                      0x3025
+#define EGL_STENCIL_SIZE                    0x3026
+#define EGL_NATIVE_VISUAL_ID                0x302E
+#define EGL_SURFACE_TYPE                    0x3033
+#define EGL_NONE                            0x3038
+#define EGL_RENDERABLE_TYPE                 0x3040
+#define EGL_GL_COLORSPACE                   0x309D
+#define EGL_GL_COLORSPACE_SRGB              0x3089
+#define EGL_CONTEXT_MAJOR_VERSION           0x3098
+#define EGL_CONTEXT_MINOR_VERSION           0x30FB
+#define EGL_CONTEXT_OPENGL_PROFILE_MASK     0x30FD
+#define EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT 0x0001
+#define EGL_CONTEXT_OPENGL_DEBUG            0x31B0
 
 namespace ZyGraphic::OGL
 {
-    // GLX hands its configurations and contexts out as opaque pointers, and its drawables as X ids, a machine word.
-    using GLXFBConfig = Ptr<void>;
-    using GLXContext  = Ptr<void>;
-    using GLXDrawable = UInt;
+    // EGL hands everything it makes out as opaque pointers, and takes a window as its X id, a machine word.
+    using EGLDisplay = Ptr<void>;
+    using EGLConfig  = Ptr<void>;
+    using EGLContext = Ptr<void>;
+    using EGLSurface = Ptr<void>;
+    using EGLWindow  = UInt;
 
-    // GLX's own `Bool` is an `int`, which is what these take and return wherever the headers say `Bool`.
-    using GLXGetFBConfigs            = Ptr<GLXFBConfig> (*)(Ptr<_XDisplay>, SInt32, Ptr<SInt32>);
-    using GLXGetFBConfigAttrib       = SInt32 (*)(Ptr<_XDisplay>, GLXFBConfig, SInt32, Ptr<SInt32>);
-    using GLXMakeCurrent             = SInt32 (*)(Ptr<_XDisplay>, GLXDrawable, GLXContext);
-    using GLXDestroyContext          = void (*)(Ptr<_XDisplay>, GLXContext);
-    using GLXSwapBuffers             = void (*)(Ptr<_XDisplay>, GLXDrawable);
-    using GLXQueryExtensionsString   = ConstPtr<Char> (*)(Ptr<_XDisplay>, SInt32);
-    using GLXCreateContextAttribsARB = GLXContext (*)(Ptr<_XDisplay>, GLXFBConfig, GLXContext, SInt32, ConstPtr<SInt32>);
-    using GLXSwapIntervalEXT         = void (*)(Ptr<_XDisplay>, GLXDrawable, SInt32);
-    using GLXSwapIntervalMESA        = SInt32 (*)(UInt32);
+    using EGLGetPlatformDisplay  = EGLDisplay (*)(UInt32, Ptr<void>, ConstPtr<SInt>);
+    using EGLInitialize          = UInt32 (*)(EGLDisplay, Ptr<SInt32>, Ptr<SInt32>);
+    using EGLTerminate           = UInt32 (*)(EGLDisplay);
+    using EGLBindAPI             = UInt32 (*)(UInt32);
+    using EGLChooseConfig        = UInt32 (*)(EGLDisplay, ConstPtr<SInt32>, Ptr<EGLConfig>, SInt32, Ptr<SInt32>);
+    using EGLGetConfigAttrib     = UInt32 (*)(EGLDisplay, EGLConfig, SInt32, Ptr<SInt32>);
+    using EGLCreateContext       = EGLContext (*)(EGLDisplay, EGLConfig, EGLContext, ConstPtr<SInt32>);
+    using EGLDestroyContext      = UInt32 (*)(EGLDisplay, EGLContext);
+    using EGLCreateWindowSurface = EGLSurface (*)(EGLDisplay, EGLConfig, EGLWindow, ConstPtr<SInt32>);
+    using EGLDestroySurface      = UInt32 (*)(EGLDisplay, EGLSurface);
+    using EGLMakeCurrent         = UInt32 (*)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
+    using EGLSwapBuffers         = UInt32 (*)(EGLDisplay, EGLSurface);
+    using EGLSwapInterval        = UInt32 (*)(EGLDisplay, SInt32);
 
-    /// \brief Holds the GLX functions a context is chosen and created with.
-    struct GLXInterface final
+    /// \brief Holds the EGL functions a context is chosen and created with.
+    struct EGLInterface final
     {
-        /// The lister of the screen's framebuffer configurations.
-        GLXGetFBConfigs            GetFBConfigs          = nullptr;
+        /// The opener of a connection's display.
+        EGLGetPlatformDisplay  GetPlatformDisplay  = nullptr;
+
+        /// The initializer of a display.
+        EGLInitialize          Initialize          = nullptr;
+
+        /// The selector of OpenGL over OpenGL ES on the calling thread.
+        EGLBindAPI             BindAPI             = nullptr;
+
+        /// The lister of the framebuffer configurations that meet a request.
+        EGLChooseConfig        ChooseConfig        = nullptr;
 
         /// The reader of one attribute of a framebuffer configuration.
-        GLXGetFBConfigAttrib       GetFBConfigAttrib     = nullptr;
+        EGLGetConfigAttrib     GetConfigAttrib     = nullptr;
 
-        /// The binder of a context to a drawable on the calling thread.
-        GLXMakeCurrent             MakeCurrent           = nullptr;
+        /// The constructor of a context.
+        EGLCreateContext       CreateContext       = nullptr;
 
-        /// The destructor of a context.
-        GLXDestroyContext          DestroyContext        = nullptr;
+        /// The constructor of the surface a window is presented through.
+        EGLCreateWindowSurface CreateWindowSurface = nullptr;
 
-        /// The reader of the screen's GLX extensions.
-        GLXQueryExtensionsString   QueryExtensionsString = nullptr;
-
-        /// The context constructor of `GLX_ARB_create_context`.
-        GLXCreateContextAttribsARB CreateContextAttribs  = nullptr;
+        /// The binder of a context and a surface to the calling thread.
+        EGLMakeCurrent         MakeCurrent         = nullptr;
     };
 }
 

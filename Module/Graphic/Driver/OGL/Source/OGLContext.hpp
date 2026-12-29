@@ -119,10 +119,11 @@ namespace ZyGraphic::OGL
 #elif defined(ZY_PLATFORM_LINUX)
         UInt                            mWindow;
         Ptr<void>                       mConnection;
+        Ptr<void>                       mDisplay;
+        Ptr<void>                       mSurface;
         Ptr<void>                       mHandle;
         Ptr<void>                       mSwap;
         Ptr<void>                       mInterval;
-        Bool                            mMesa;
 #elif defined(ZY_PLATFORM_WEB)
         EMSCRIPTEN_WEBGL_CONTEXT_HANDLE mHandle;
 #endif

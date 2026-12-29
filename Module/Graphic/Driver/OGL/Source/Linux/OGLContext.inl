@@ -30,67 +30,19 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool HasToken(Text List, Text Name)
-    {
-        Bool Found = false;
-
-        StrSplit(List, ' ', [&](Text Token)
-        {
-            Found = (Token == Name);
-            return !Found;
-        });
-        return Found;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static Ref<Bool> GetRejection()
-    {
-        static Bool Rejected = false;
-        return Rejected;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static SInt32 OnError(Ptr<::Display>, Ptr<XErrorEvent>)
-    {
-        GetRejection() = true;
-        return 0;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static GLXContext CreateContext(ConstRef<GLXInterface> Interface, Ptr<::Display> Connection, GLXFBConfig Config, UInt8 Version)
+    static EGLContext CreateContext(ConstRef<EGLInterface> Interface, EGLDisplay Display, EGLConfig Config, UInt8 Version)
     {
         const SInt32 Attributes[] =
         {
-            GLX_CONTEXT_MAJOR_VERSION_ARB, Version / 10,
-            GLX_CONTEXT_MINOR_VERSION_ARB, Version % 10,
-            GLX_CONTEXT_PROFILE_MASK_ARB,  GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+            EGL_CONTEXT_MAJOR_VERSION,       Version / 10,
+            EGL_CONTEXT_MINOR_VERSION,       Version % 10,
+            EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
 #if !defined(NDEBUG)
-            GLX_CONTEXT_FLAGS_ARB,         GLX_CONTEXT_DEBUG_BIT_ARB,
+            EGL_CONTEXT_OPENGL_DEBUG,        1,
 #endif
-            0
+            EGL_NONE
         };
-
-        // A refused version is reported as an X error, whose default handler would end the process.
-        GetRejection() = false;
-
-        const XErrorHandler Previous = ::XSetErrorHandler(OnError);
-        const GLXContext    Handle   = Interface.CreateContextAttribs(Connection, Config, nullptr, True, Attributes);
-
-        ::XSync(Connection, False);
-        ::XSetErrorHandler(Previous);
-
-        if (Handle && GetRejection())
-        {
-            Interface.DestroyContext(Connection, Handle);
-            return nullptr;
-        }
-        return Handle;
+        return Interface.CreateContext(Display, Config, nullptr, Attributes);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -127,77 +79,54 @@ namespace ZyGraphic::OGL
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
     static SInt32 GetConfigAttribute(
-        ConstRef<GLXInterface> Interface,
-        Ptr<::Display>         Connection,
-        GLXFBConfig            Config,
+        ConstRef<EGLInterface> Interface,
+        EGLDisplay             Display,
+        EGLConfig              Config,
         SInt32                 Attribute)
     {
         SInt32 Value = 0;
-        Interface.GetFBConfigAttrib(Connection, Config, Attribute, AddressOf(Value));
+        Interface.GetConfigAttrib(Display, Config, Attribute, AddressOf(Value));
         return Value;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool SelectConfig(
-        ConstRef<GLXInterface> Interface,
-        Ptr<::Display>         Connection,
-        SInt32                 Screen,
-        VisualID               Visual,
+    static EGLConfig SelectConfig(
+        ConstRef<EGLInterface> Interface,
+        EGLDisplay             Display,
+        SInt32                 Visual,
         SInt32                 Depth,
-        SInt32                 Stencil,
-        Ref<GLXFBConfig>       Result)
+        SInt32                 Stencil)
     {
+        const SInt32 Attributes[] =
+        {
+            EGL_SURFACE_TYPE,    EGL_WINDOW_BIT,
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+            EGL_RED_SIZE,        8,
+            EGL_GREEN_SIZE,      8,
+            EGL_BLUE_SIZE,       8,
+            EGL_DEPTH_SIZE,      Depth,
+            EGL_STENCIL_SIZE,    Stencil,
+            EGL_NONE
+        };
+
         SInt32 Count = 0;
+        Interface.ChooseConfig(Display, Attributes, nullptr, 0, AddressOf(Count));
 
-        const Ptr<GLXFBConfig> Configs = Interface.GetFBConfigs(Connection, Screen, AddressOf(Count));
+        Sequence<EGLConfig> Configs;
+        Configs.Resize(Count);
+        Interface.ChooseConfig(Display, Attributes, Configs.GetData(), Count, AddressOf(Count));
 
-        if (!Configs)
+        // EGL lists the least over-provisioned depth first, so the first one with the window's visual is the best.
+        for (const EGLConfig Config : Configs)
         {
-            return false;
-        }
-
-        Bool   Found = false;
-        SInt32 Best  = 0;
-
-        for (SInt32 Index = 0; Index < Count; ++Index)
-        {
-            const GLXFBConfig Config = Configs[Index];
-
-            if (static_cast<VisualID>(GetConfigAttribute(Interface, Connection, Config, GLX_VISUAL_ID)) != Visual)
+            if (GetConfigAttribute(Interface, Display, Config, EGL_NATIVE_VISUAL_ID) == Visual)
             {
-                continue;
-            }
-
-            const Bool Buffered = GetConfigAttribute(Interface, Connection, Config, GLX_DOUBLEBUFFER) != 0;
-            const Bool Windowed = GetConfigAttribute(Interface, Connection, Config, GLX_DRAWABLE_TYPE) & GLX_WINDOW_BIT;
-            const Bool Colored  = GetConfigAttribute(Interface, Connection, Config, GLX_RENDER_TYPE)   & GLX_RGBA_BIT;
-
-            if (!Buffered || !Windowed || !Colored)
-            {
-                continue;
-            }
-
-            const SInt32 ConfigDepth   = GetConfigAttribute(Interface, Connection, Config, GLX_DEPTH_SIZE);
-            const SInt32 ConfigStencil = GetConfigAttribute(Interface, Connection, Config, GLX_STENCIL_SIZE);
-
-            if (ConfigDepth < Depth || ConfigStencil < Stencil)
-            {
-                continue;
-            }
-
-            // Prefer the least over-provisioned buffer that still satisfies the request.
-            if (const SInt32 Excess = (ConfigDepth - Depth) + (ConfigStencil - Stencil); !Found || Excess < Best)
-            {
-                Result = Config;
-                Best   = Excess;
-                Found  = true;
+                return Config;
             }
         }
-
-        ::XFree(Configs);
-        return Found;
+        return nullptr;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -208,10 +137,11 @@ namespace ZyGraphic::OGL
           mConfig     { },
           mWindow     { 0 },
           mConnection { nullptr },
+          mDisplay    { nullptr },
+          mSurface    { nullptr },
           mHandle     { nullptr },
           mSwap       { nullptr },
-          mInterval   { nullptr },
-          mMesa       { false }
+          mInterval   { nullptr }
     {
     }
 
@@ -220,14 +150,24 @@ namespace ZyGraphic::OGL
 
     Context::~Context()
     {
-        if (const Ptr<::Display> Connection = static_cast<Ptr<::Display>>(mConnection))
+        if (mDisplay)
         {
+            Resolve<EGLMakeCurrent>(* mLoader, "eglMakeCurrent")(mDisplay, nullptr, nullptr, nullptr);
+
             if (mHandle)
             {
-                Resolve<GLXMakeCurrent>(* mLoader, "glXMakeCurrent")(Connection, 0, nullptr);
-                Resolve<GLXDestroyContext>(* mLoader, "glXDestroyContext")(Connection, mHandle);
+                Resolve<EGLDestroyContext>(* mLoader, "eglDestroyContext")(mDisplay, mHandle);
             }
-            ::XCloseDisplay(Connection);
+            if (mSurface)
+            {
+                Resolve<EGLDestroySurface>(* mLoader, "eglDestroySurface")(mDisplay, mSurface);
+            }
+            Resolve<EGLTerminate>(* mLoader, "eglTerminate")(mDisplay);
+        }
+
+        if (mConnection)
+        {
+            ::XCloseDisplay(static_cast<Ptr<::Display>>(mConnection));
         }
     }
 
@@ -238,8 +178,7 @@ namespace ZyGraphic::OGL
     {
         ZY_PROFILE_SCOPE("Driver::Present");
 
-        const Ptr<::Display> Connection = static_cast<Ptr<::Display>>(mConnection);
-        reinterpret_cast<GLXSwapBuffers>(mSwap)(Connection, static_cast<GLXDrawable>(mWindow));
+        reinterpret_cast<EGLSwapBuffers>(mSwap)(mDisplay, mSurface);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -247,21 +186,7 @@ namespace ZyGraphic::OGL
 
     void Context::SetTearless(Bool Tearless)
     {
-        if (mInterval == nullptr)
-        {
-            return;
-        }
-
-        if (mMesa)
-        {
-            reinterpret_cast<GLXSwapIntervalMESA>(mInterval)(Tearless ? 1 : 0);
-        }
-        else
-        {
-            const Ptr<::Display> Connection = static_cast<Ptr<::Display>>(mConnection);
-            const GLXDrawable    Drawable   = static_cast<GLXDrawable>(mWindow);
-            reinterpret_cast<GLXSwapIntervalEXT>(mInterval)(Connection, Drawable, Tearless ? 1 : 0);
-        }
+        reinterpret_cast<EGLSwapInterval>(mInterval)(mDisplay, Tearless ? 1 : 0);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -273,21 +198,7 @@ namespace ZyGraphic::OGL
         {
             return false;
         }
-
-        const Ptr<::Display> Connection = static_cast<Ptr<::Display>>(mConnection);
-        const GLXDrawable    Drawable   = static_cast<GLXDrawable>(mWindow);
-
-        // A context left current to the ended drawing thread is refused with an X error, which would end the process.
-        GetRejection() = false;
-
-        const GLXMakeCurrent MakeCurrent = Resolve<GLXMakeCurrent>(* mLoader, "glXMakeCurrent");
-        const XErrorHandler  Previous    = ::XSetErrorHandler(OnError);
-        const Bool           Current     = MakeCurrent(Connection, Drawable, mHandle);
-
-        ::XSync(Connection, False);
-        ::XSetErrorHandler(Previous);
-
-        return Current && !GetRejection();
+        return Resolve<EGLMakeCurrent>(* mLoader, "eglMakeCurrent")(mDisplay, mSurface, mSurface, mHandle);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -297,21 +208,25 @@ namespace ZyGraphic::OGL
     {
         ZY_ASSERT(Output, "The driver needs a window to present into");
 
-        GLXInterface Interface;
-        Interface.GetFBConfigs          = Resolve<GLXGetFBConfigs>(* mLoader, "glXGetFBConfigs");
-        Interface.GetFBConfigAttrib     = Resolve<GLXGetFBConfigAttrib>(* mLoader, "glXGetFBConfigAttrib");
-        Interface.MakeCurrent           = Resolve<GLXMakeCurrent>(* mLoader, "glXMakeCurrent");
-        Interface.DestroyContext        = Resolve<GLXDestroyContext>(* mLoader, "glXDestroyContext");
-        Interface.QueryExtensionsString = Resolve<GLXQueryExtensionsString>(* mLoader, "glXQueryExtensionsString");
-        Interface.CreateContextAttribs  = Resolve<GLXCreateContextAttribsARB>(* mLoader, "glXCreateContextAttribsARB");
-        mSwap                           = mLoader->Find("glXSwapBuffers");
+        EGLInterface Interface;
+        Interface.GetPlatformDisplay  = Resolve<EGLGetPlatformDisplay>(* mLoader, "eglGetPlatformDisplay");
+        Interface.Initialize          = Resolve<EGLInitialize>(* mLoader, "eglInitialize");
+        Interface.BindAPI             = Resolve<EGLBindAPI>(* mLoader, "eglBindAPI");
+        Interface.ChooseConfig        = Resolve<EGLChooseConfig>(* mLoader, "eglChooseConfig");
+        Interface.GetConfigAttrib     = Resolve<EGLGetConfigAttrib>(* mLoader, "eglGetConfigAttrib");
+        Interface.CreateContext       = Resolve<EGLCreateContext>(* mLoader, "eglCreateContext");
+        Interface.CreateWindowSurface = Resolve<EGLCreateWindowSurface>(* mLoader, "eglCreateWindowSurface");
+        Interface.MakeCurrent         = Resolve<EGLMakeCurrent>(* mLoader, "eglMakeCurrent");
+        mSwap                         = mLoader->Find("eglSwapBuffers");
+        mInterval                     = mLoader->Find("eglSwapInterval");
 
-        const Bool Complete = Interface.GetFBConfigs && Interface.GetFBConfigAttrib && Interface.MakeCurrent
-                           && Interface.DestroyContext && Interface.QueryExtensionsString && mSwap;
+        const Bool Complete = Interface.GetPlatformDisplay && Interface.Initialize && Interface.BindAPI
+                           && Interface.ChooseConfig && Interface.GetConfigAttrib && Interface.CreateContext
+                           && Interface.CreateWindowSurface && Interface.MakeCurrent && mSwap && mInterval;
 
         if (!Complete)
         {
-            LOG_E("Graphics: Failed to resolve GLX 1.4 entry points (is a GPU driver installed?)");
+            LOG_E("Graphics: Failed to resolve EGL 1.5 entry points (is a GPU driver installed?)");
             return false;
         }
 
@@ -325,21 +240,11 @@ namespace ZyGraphic::OGL
 
         mConnection = Connection;
         mWindow     = reinterpret_cast<UInt>(Output);
+        mDisplay    = Interface.GetPlatformDisplay(EGL_PLATFORM_X11_KHR, Connection, nullptr);
 
-        const SInt32         Screen     = ::XDefaultScreen(Connection);
-        const ConstPtr<Char> Listing    = Interface.QueryExtensionsString(Connection, Screen);
-        const Text           Extensions = Listing ? StrConvert(Listing) : Text();
-
-        // GLX answers for any name it is asked, so a function is only there when its extension is listed.
-        if (!HasToken(Extensions, "GLX_ARB_create_context") || !Interface.CreateContextAttribs)
+        if (!mDisplay || !Interface.Initialize(mDisplay, nullptr, nullptr) || !Interface.BindAPI(EGL_OPENGL_API))
         {
-            LOG_E("Graphics: The driver lacks GLX_ARB_create_context");
-            return false;
-        }
-
-        if (!HasToken(Extensions, "GLX_ARB_create_context_profile"))
-        {
-            LOG_E("Graphics: The driver lacks GLX_ARB_create_context_profile");
+            LOG_E("Graphics: The driver offers no OpenGL through EGL");
             return false;
         }
 
@@ -355,19 +260,45 @@ namespace ZyGraphic::OGL
         SInt32 StencilBits;
         ResolveDepthBits(mConfig.DepthFormat, DepthBits, StencilBits);
 
-        const VisualID Visual    = ::XVisualIDFromVisual(Attributes.visual);
-        GLXFBConfig    Selection = nullptr;
+        const SInt32    Visual    = static_cast<SInt32>(::XVisualIDFromVisual(Attributes.visual));
+        const EGLConfig Selection = SelectConfig(Interface, mDisplay, Visual, DepthBits, StencilBits);
 
-        if (!SelectConfig(Interface, Connection, Screen, Visual, DepthBits, StencilBits, Selection))
+        if (!Selection)
         {
             LOG_E("Graphics: No framebuffer configuration matches with {0}-bit depth and {1}-bit stencil", DepthBits, StencilBits);
+            return false;
+        }
+
+        // Writes to the window are gamma-encoded only when it can carry an sRGB back-buffer.
+        if (mConfig.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB)
+        {
+            static constexpr SInt32 kGamma[] = { EGL_GL_COLORSPACE, EGL_GL_COLORSPACE_SRGB, EGL_NONE };
+
+            mSurface = Interface.CreateWindowSurface(mDisplay, Selection, mWindow, kGamma);
+
+            if (!mSurface)
+            {
+                LOG_W("Graphics: The window cannot present an sRGB back-buffer");
+
+                mConfig.ColorFormat = TextureFormat::RGBA8UIntNorm;
+            }
+        }
+
+        if (!mSurface)
+        {
+            mSurface = Interface.CreateWindowSurface(mDisplay, Selection, mWindow, nullptr);
+        }
+
+        if (!mSurface)
+        {
+            LOG_E("Graphics: Failed to create the surface the window is presented through");
             return false;
         }
 
         // The newest version the driver grants wins, and a refused one only costs the attempt.
         for (const UInt8 Version : Context::kLadder)
         {
-            mHandle = CreateContext(Interface, Connection, Selection, Version);
+            mHandle = CreateContext(Interface, mDisplay, Selection, Version);
 
             if (mHandle)
             {
@@ -381,34 +312,13 @@ namespace ZyGraphic::OGL
             return false;
         }
 
-        if (!Interface.MakeCurrent(Connection, static_cast<GLXDrawable>(mWindow), mHandle))
+        if (!Interface.MakeCurrent(mDisplay, mSurface, mSurface, mHandle))
         {
             LOG_E("Graphics: Failed to make the OpenGL context current");
 
-            Interface.DestroyContext(Connection, mHandle);
+            Resolve<EGLDestroyContext>(* mLoader, "eglDestroyContext")(mDisplay, mHandle);
             mHandle = nullptr;
             return false;
-        }
-
-        if (HasToken(Extensions, "GLX_EXT_swap_control"))
-        {
-            mInterval = mLoader->Find("glXSwapIntervalEXT");
-            mMesa     = false;
-        }
-        else if (HasToken(Extensions, "GLX_MESA_swap_control"))
-        {
-            mInterval = mLoader->Find("glXSwapIntervalMESA");
-            mMesa     = true;
-        }
-
-        const Bool Gamma = GetConfigAttribute(Interface, Connection, Selection, GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB) != 0;
-
-        // Writes to the window are gamma-encoded only when its visual can carry an sRGB back-buffer.
-        if (mConfig.ColorFormat == TextureFormat::RGBA8UIntNorm_sRGB && !Gamma)
-        {
-            LOG_W("Graphics: The window's visual cannot present an sRGB back-buffer");
-
-            mConfig.ColorFormat = TextureFormat::RGBA8UIntNorm;
         }
 
         SetTearless(mConfig.Tearless);
