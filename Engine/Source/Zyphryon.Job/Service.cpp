@@ -146,6 +146,7 @@ namespace ZyJob
         const Lane Actual = Reconcile(Target);
 
         Handle Result;
+        Bool   Wake    = false;
         Bool   Starved = false;
 
         {
@@ -155,7 +156,7 @@ namespace ZyJob
 
             if (Result.IsValid())
             {
-                GetExecutor(Actual).Push(Result.GetSlot());
+                Wake = GetExecutor(Actual).Push(Result.GetSlot());
             }
             else if (Actual == Lane::Main && Thread::GetID() != mMain)
             {
@@ -167,7 +168,7 @@ namespace ZyJob
             }
         }
 
-        if (Result.IsValid() && Actual != Lane::Main)
+        if (Wake)
         {
             GetExecutor(Actual).Signal();
         }
@@ -267,6 +268,8 @@ namespace ZyJob
         while (!Token.Stopped())
         {
             Slot Value;
+
+            Source.Seek();
 
             {
                 Lock Lock(mMutex);

@@ -16,6 +16,12 @@
 #include "Zyphryon.Base/Functional/Delegate.hpp"
 #include "Zyphryon.Base/Memory/Unique.hpp"
 
+#if   defined(ZY_ARCH_X86_64)
+#include <emmintrin.h>
+#elif defined(ZY_ARCH_ARM64) && defined(ZY_COMPILER_MSVC)
+#include <intrin.h>
+#endif
+
 #if defined(ZY_PLATFORM_POSIX)
 #include <pthread.h>
 #endif
@@ -120,6 +126,18 @@ inline namespace ZyBase
         Ref<Thread> operator=(AnyRef<Thread> Other);
 
     public:
+
+        /// \brief Rests the calling core for a few cycles, between two looks at what another thread changes.
+        ZY_INLINE static void Pause()
+        {
+#if   defined(ZY_ARCH_X86_64)
+            _mm_pause();
+#elif defined(ZY_ARCH_ARM64) && defined(ZY_COMPILER_MSVC)
+            __yield();
+#elif defined(ZY_ARCH_ARM64)
+            __asm__ __volatile__("yield");
+#endif
+        }
 
         /// \brief Gets the identifier of the calling thread.
         ///

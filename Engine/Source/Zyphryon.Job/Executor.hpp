@@ -48,13 +48,17 @@ namespace ZyJob
         /// \brief Appends a slot to the tail of the queue.
         ///
         /// \param Value The slot to enqueue.
-        ZY_INLINE void Push(Slot Value)
+        /// \return `true` if a worker has to be woken for it, `false` if one still looking for work takes it.
+        ZY_INLINE Bool Push(Slot Value)
         {
             if (mQueue.IsFull())
             {
                 mQueue.Compact();
             }
             mQueue.Append(Value);
+            mBacklog.store(static_cast<UInt32>(mQueue.GetSize()), std::memory_order_relaxed);
+
+            return mQueue.GetSize() > mSeekers.load(std::memory_order_relaxed);
         }
 
         /// \brief Removes the slot at the head of the queue.
@@ -75,6 +79,7 @@ namespace ZyJob
             {
                 mQueue.Clear();
             }
+            mBacklog.store(static_cast<UInt32>(mQueue.GetSize()), std::memory_order_relaxed);
             return Value;
         }
 
@@ -98,6 +103,18 @@ namespace ZyJob
         ZY_INLINE void Clear()
         {
             mQueue.Clear();
+            mBacklog.store(0, std::memory_order_relaxed);
+        }
+
+        /// \brief Looks for queued work for a moment, which a worker does before each \ref Await.
+        ZY_INLINE void Seek()
+        {
+            mSeekers.fetch_add(1, std::memory_order_relaxed);
+
+            for (UInt32 Look = 0; Look < kMaxLooks && mBacklog.load(std::memory_order_relaxed) == 0; ++Look)
+            {
+                Thread::Pause();
+            }
         }
 
         /// \brief Wakes one worker after a job was queued.
@@ -113,6 +130,7 @@ namespace ZyJob
         template<typename Predicate>
         ZY_INLINE void Await(Ref<Lock> Barrier, AnyRef<Predicate> Condition)
         {
+            mSeekers.fetch_sub(1, std::memory_order_relaxed);
             mGate.Wait(Barrier, Forward<Predicate>(Condition));
         }
 
@@ -126,10 +144,17 @@ namespace ZyJob
 
     private:
 
+        /// \brief The looks a worker takes at an empty queue before it is parked.
+        static constexpr UInt32 kMaxLooks = 2000;
+
+    private:
+
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Spool<Slot, kMaxJobs> mQueue;
+        Atomic<UInt32>        mBacklog;
+        Atomic<UInt32>        mSeekers;
         Gate                  mGate;
         Sequence<Thread>      mThreads;
     };
