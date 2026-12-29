@@ -49,15 +49,17 @@ const float kSpread = 1.25;
 
 vec3 Encode(vec3 Color)
 {
-    return vec3(
-        dot(Color, vec3( 0.25, 0.5,  0.25)),
-        dot(Color, vec3( 0.5,  0.0, -0.5)),
-        dot(Color, vec3(-0.25, 0.5, -0.25)));
+    float Green = Color.g * 0.5;
+    float Rest  = (Color.r + Color.b) * 0.25;
+
+    return vec3(Green + Rest, (Color.r - Color.b) * 0.5, Green - Rest);
 }
 
 vec3 Decode(vec3 Tone)
 {
-    return vec3(Tone.x + Tone.y - Tone.z, Tone.x + Tone.z, Tone.x - Tone.y - Tone.z);
+    float Rest = Tone.x - Tone.z;
+
+    return vec3(Rest + Tone.y, Tone.x + Tone.z, Rest - Tone.y);
 }
 
 #if !defined(TEMPORAL_STILL)

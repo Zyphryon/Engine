@@ -56,15 +56,17 @@ static const float kSpread = 1.25;
 
 float3 Encode(float3 Color)
 {
-    return float3(
-        dot(Color, float3( 0.25, 0.5,  0.25)),
-        dot(Color, float3( 0.5,  0.0, -0.5)),
-        dot(Color, float3(-0.25, 0.5, -0.25)));
+    const float Green = Color.g * 0.5;
+    const float Rest  = (Color.r + Color.b) * 0.25;
+
+    return float3(Green + Rest, (Color.r - Color.b) * 0.5, Green - Rest);
 }
 
 float3 Decode(float3 Tone)
 {
-    return float3(Tone.x + Tone.y - Tone.z, Tone.x + Tone.z, Tone.x - Tone.y - Tone.z);
+    const float Rest = Tone.x - Tone.z;
+
+    return float3(Rest + Tone.y, Tone.x + Tone.z, Rest - Tone.y);
 }
 
 #if !defined(TEMPORAL_STILL)
