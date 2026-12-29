@@ -169,9 +169,6 @@ namespace ZyNetwork
         /// `true` while the read on the beacon is out, `false` when the next wait has to post it again.
         Bool              Watching   = false;
 
-        /// The number of submissions queued and not yet handed over.
-        UInt32            Queued     = 0;
-
         /// The events the last wait found, kept so the span handed out survives until the next one.
         Sequence<Event>   Events;
 
@@ -188,17 +185,24 @@ namespace ZyNetwork
             return Entry;
         }
 
-        Ptr<io_uring_sqe> Reserve()
+        UInt32 GetQueued() const
         {
             const UInt32 Tail = __atomic_load_n(Submission.Tail, __ATOMIC_RELAXED);
             const UInt32 Head = __atomic_load_n(Submission.Head, __ATOMIC_ACQUIRE);
 
-            if (Tail - Head > Submission.Mask)
+            return Tail - Head;
+        }
+
+        Ptr<io_uring_sqe> Reserve()
+        {
+            // Operations stay queued until the next wait hands them over at once, or the ring is full.
+            if (GetQueued() > Submission.Mask && !Submit())
             {
                 LOG_E("Network: the ring had no room left for another operation");
                 return nullptr;
             }
 
+            const UInt32 Tail = __atomic_load_n(Submission.Tail, __ATOMIC_RELAXED);
             const UInt32 Slot = Tail & Submission.Mask;
 
             Zero(AddressOf(Entries[Slot]), 1);
@@ -206,8 +210,6 @@ namespace ZyNetwork
             Index[Slot] = Slot;
 
             __atomic_store_n(Submission.Tail, Tail + 1, __ATOMIC_RELEASE);
-
-            ++Queued;
             return AddressOf(Entries[Slot]);
         }
 
@@ -232,36 +234,15 @@ namespace ZyNetwork
 
         Bool Submit()
         {
-            while (Queued > 0)
+            while (const UInt32 Queued = GetQueued())
             {
-                const SInt32 Taken = syscall(__NR_io_uring_enter, Port, Queued, 0, 0, nullptr, 0);
-
-                if (Taken <= 0)
+                // What the kernel did not take stays queued for the next time.
+                if (syscall(__NR_io_uring_enter, Port, Queued, 0, 0, nullptr, 0) <= 0)
                 {
-                    const UInt32 Tail = __atomic_load_n(Submission.Tail, __ATOMIC_RELAXED);
-
-                    __atomic_store_n(Submission.Tail, Tail - Queued, __ATOMIC_RELEASE);
-
-                    Queued = 0;
                     return false;
                 }
-
-                Queued -= static_cast<UInt32>(Taken);
             }
             return true;
-        }
-
-        Bool Settle(Ref<Record> Record, Bool Success, ConstPtr<Char> Action)
-        {
-            if (Success)
-            {
-                return true;
-            }
-
-            LOG_E("Network: {0} could not be posted ({1})", Action, errno);
-
-            Arena.Release(Record.Index);
-            return false;
         }
     };
 
@@ -409,7 +390,6 @@ namespace ZyNetwork
 
         mBackend->Arena.Clear();
 
-        mBackend->Queued   = 0;
         mBackend->Watching = false;
         mBackend->Events.Clear();
     }
@@ -432,6 +412,9 @@ namespace ZyNetwork
             return;
         }
 
+        // What was sent so far leaves first, since nothing more goes out once the socket is shut.
+        mBackend->Submit();
+
         shutdown(static_cast<SInt32>(Handle.GetHandle()), SHUT_RDWR);
 
         if (const Ptr<io_uring_sqe> Slot = mBackend->Reserve())
@@ -441,7 +424,11 @@ namespace ZyNetwork
             Slot->cancel_flags = IORING_ASYNC_CANCEL_ALL | IORING_ASYNC_CANCEL_FD;
             Slot->user_data    = Backend::kIgnore;
 
-            mBackend->Submit();
+            // One left queued would give up on whatever socket is handed the descriptor next.
+            if (!mBackend->Submit())
+            {
+                Slot->opcode = IORING_OP_NOP;
+            }
         }
     }
 
@@ -467,7 +454,7 @@ namespace ZyNetwork
         Slot->accept_flags = SOCK_NONBLOCK | SOCK_CLOEXEC;
         Slot->user_data    = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_ACCEPT");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -493,7 +480,7 @@ namespace ZyNetwork
         Slot->off       = Entry.Length;
         Slot->user_data = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_CONNECT");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -516,7 +503,7 @@ namespace ZyNetwork
         Slot->len       = static_cast<UInt32>(Buffer.GetSize());
         Slot->user_data = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_RECV");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -541,7 +528,7 @@ namespace ZyNetwork
         Slot->len       = 1;
         Slot->user_data = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_RECVMSG");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -565,7 +552,7 @@ namespace ZyNetwork
         Slot->msg_flags = MSG_NOSIGNAL;
         Slot->user_data = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_SEND");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -593,7 +580,7 @@ namespace ZyNetwork
         Slot->msg_flags = MSG_NOSIGNAL;
         Slot->user_data = Entry.Index;
 
-        return mBackend->Settle(Entry, mBackend->Submit(), "IORING_OP_SENDMSG");
+        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -629,13 +616,11 @@ namespace ZyNetwork
         syscall(
             __NR_io_uring_enter,
             mBackend->Port,
-            mBackend->Queued,
+            mBackend->GetQueued(),
             1,
             IORING_ENTER_GETEVENTS | IORING_ENTER_EXT_ARG,
             AddressOf(Argument),
             sizeof(Argument));
-
-        mBackend->Queued = 0;
 
         UInt32       Head = __atomic_load_n(mBackend->Completion.Head, __ATOMIC_RELAXED);
         const UInt32 Tail = __atomic_load_n(mBackend->Completion.Tail, __ATOMIC_ACQUIRE);
