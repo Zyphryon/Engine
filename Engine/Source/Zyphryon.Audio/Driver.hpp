@@ -41,10 +41,11 @@ namespace ZyAudio
 
         /// \brief Opens the output device and starts driving the render callback.
         ///
-        /// \param Device The name of the endpoint to open, or empty for the system default.
-        /// \param Render The callback the device invokes to obtain interleaved output frames.
+        /// \param Device  The name of the endpoint to open, or empty for the system default.
+        /// \param Latency The latency to open the endpoint with.
+        /// \param Render  The callback the device invokes to obtain interleaved output frames.
         /// \return `true` if the device was opened successfully, otherwise `false`.
-        Bool Open(Text Device, AnyRef<Callback> Render);
+        Bool Open(Text Device, Latency Latency, AnyRef<Callback> Render);
 
         /// \brief Closes the output device and stops driving the render callback.
         void Close();

@@ -40,8 +40,14 @@ namespace ZyAudio
 
     struct Driver::Backend final : public IMMNotificationClient
     {
+        /// The frames low latency keeps queued under a shorter period (6 ms at 48 kHz), as far as the buffer holds them.
+        static constexpr UInt32 kQueue = 288;
+
         /// The endpoint the game asked for, or empty for the system default.
         Str                      Request;
+
+        /// The latency the game asked for, which an endpoint opened again keeps.
+        Latency                  Latency    = Latency::Low;
 
         /// The endpoint actually opened, reported by `Probe`.
         Str                      Name       = "Default";
@@ -53,7 +59,7 @@ namespace ZyAudio
         Ptr<IMMDevice>           Endpoint   = nullptr;
 
         /// The shared-mode audio client that runs the stream.
-        Ptr<IAudioClient>        Client     = nullptr;
+        Ptr<IAudioClient3>       Client     = nullptr;
 
         /// The render service the buffer is written through.
         Ptr<IAudioRenderClient>  Renderer   = nullptr;
@@ -64,7 +70,7 @@ namespace ZyAudio
         /// The thread that refills the buffer each time `Event` is signaled.
         Thread                   Worker;
 
-        /// The size of the endpoint buffer, in frames.
+        /// The frames kept queued, which the worker tops up to at each signal.
         UInt32                   Frames     = 0;
 
         /// The render callback the service installs, through which the mixer fills the buffer.
@@ -298,6 +304,86 @@ namespace ZyAudio
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+        static Bool WASAPIOpen(Ref<Driver::Backend> Backend, Bool Short)
+        {
+            // A client that failed to open once may refuse to be opened again, so every attempt starts from a new one.
+            WASAPIRelease(Backend.Client);
+
+            if (FAILED(Backend.Endpoint->Activate(
+                __uuidof(IAudioClient3),
+                CLSCTX_ALL,
+                nullptr,
+                reinterpret_cast<Ptr<LPVOID>>(AddressOf(Backend.Client)))))
+            {
+                return false;
+            }
+
+            // The mixer always produces 48 kHz interleaved stereo float.
+            WAVEFORMATEX Format { };
+            Format.wFormatTag      = WAVE_FORMAT_IEEE_FLOAT;
+            Format.nChannels       = static_cast<WORD>(kMixerStride);
+            Format.nSamplesPerSec  = kMixerFrequency;
+            Format.wBitsPerSample  = 32;
+            Format.nBlockAlign     = static_cast<WORD>(Format.nChannels * Format.wBitsPerSample / 8);
+            Format.nAvgBytesPerSec = Format.nSamplesPerSec * Format.nBlockAlign;
+
+            constexpr DWORD          Flags  = AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+            const Ptr<IAudioClient3> Client = Backend.Client;
+            UINT32                   Period = 0;
+
+            if (Short)
+            {
+                UINT32 Default = 0;
+                UINT32 Step    = 0;
+                UINT32 Most    = 0;
+
+                if (FAILED(Client->GetSharedModeEnginePeriod(
+                    AddressOf(Format), AddressOf(Default), AddressOf(Step), AddressOf(Period), AddressOf(Most))))
+                {
+                    return false;
+                }
+
+                if (FAILED(Client->InitializeSharedAudioStream(Flags, Period, AddressOf(Format), nullptr)))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                constexpr DWORD Convert = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+
+                if (FAILED(Client->Initialize(AUDCLNT_SHAREMODE_SHARED, Flags | Convert, 0, 0, AddressOf(Format), nullptr)))
+                {
+                    return false;
+                }
+
+                REFERENCE_TIME Time = 0;
+
+                if (FAILED(Client->GetDevicePeriod(AddressOf(Time), nullptr)))
+                {
+                    return false;
+                }
+
+                // The time comes in units of 100 ns, and is rounded up so the queue never falls short of a period.
+                Period = static_cast<UINT32>((Time * kMixerFrequency + 9'999'999) / 10'000'000);
+            }
+
+            if (FAILED(Client->GetBufferSize(AddressOf(Backend.Frames))))
+            {
+                return false;
+            }
+
+            // A sound waits behind all that is queued, so low latency leaves unused what the buffer has to spare.
+            if (Backend.Latency == Latency::Low)
+            {
+                Backend.Frames = Min(Backend.Frames, Max(Period, kQueue));
+            }
+            return true;
+        }
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
         static Bool WASAPIStart(Ref<Driver::Backend> Backend)
         {
             Backend.Endpoint = WASAPISelect(Backend.Enumerator, Backend.Request);
@@ -314,39 +400,12 @@ namespace ZyAudio
                 Backend.Name = Move(Name);
             }
 
-            if (FAILED(Backend.Endpoint->Activate(
-                __uuidof(IAudioClient),
-                CLSCTX_ALL,
-                nullptr,
-                reinterpret_cast<Ptr<LPVOID>>(AddressOf(Backend.Client)))))
+            // Only an endpoint that runs in the mixer's own format takes a shorter period, since nothing is converted.
+            const Bool Short = (Backend.Latency == Latency::Low && WASAPIOpen(Backend, true));
+
+            if (!Short && !WASAPIOpen(Backend, false))
             {
-                LOG_E("Audio: Failed to activate WASAPI audio client");
-                return false;
-            }
-
-            // The mixer always produces 48 kHz interleaved stereo float.
-            WAVEFORMATEX Format { };
-            Format.wFormatTag      = WAVE_FORMAT_IEEE_FLOAT;
-            Format.nChannels       = static_cast<WORD>(kMixerStride);
-            Format.nSamplesPerSec  = kMixerFrequency;
-            Format.wBitsPerSample  = 32;
-            Format.nBlockAlign     = static_cast<WORD>(Format.nChannels * Format.wBitsPerSample / 8);
-            Format.nAvgBytesPerSec = Format.nSamplesPerSec * Format.nBlockAlign;
-
-            constexpr DWORD Flags =
-                  AUDCLNT_STREAMFLAGS_EVENTCALLBACK
-                | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
-                | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
-
-            if (FAILED(Backend.Client->Initialize(AUDCLNT_SHAREMODE_SHARED, Flags, 0, 0, AddressOf(Format), nullptr)))
-            {
-                LOG_E("Audio: Failed to initialize WASAPI audio client");
-                return false;
-            }
-
-            if (FAILED(Backend.Client->GetBufferSize(AddressOf(Backend.Frames))))
-            {
-                LOG_E("Audio: Failed to query the WASAPI buffer size");
+                LOG_E("Audio: Failed to open the WASAPI audio client");
                 return false;
             }
 
@@ -365,7 +424,7 @@ namespace ZyAudio
                 return false;
             }
 
-            // Fill the whole buffer once so playback does not open on an underrun.
+            // Queue it all once so playback does not open on an underrun.
             WASAPIFill(Backend, Backend.Frames);
 
             Backend.Worker = Thread([Owner = AddressOf(Backend)](ConstRef<Thread::Token> Token)
@@ -429,10 +488,11 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Driver::Open(Text Device, AnyRef<Callback> Render)
+    Bool Driver::Open(Text Device, Latency Latency, AnyRef<Callback> Render)
     {
         mBackend->Callback = Move(Render);
         mBackend->Request  = Device;
+        mBackend->Latency  = Latency;
 
         if (FAILED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         {

@@ -54,6 +54,13 @@ namespace ZyAudio
         Interface,      ///< User interface sounds such as clicks or notifications.
     };
 
+    /// \brief Specifies how soon a sound is heard after it is played, against how much work that takes.
+    enum class Latency : UInt8
+    {
+        Low,            ///< As soon as the device allows, which wakes the audio thread more often.
+        High,           ///< Later, with more sound queued ahead, which a busy machine is less likely to break.
+    };
+
     /// \brief Specifies why a playback instance ended.
     enum class Reason : UInt8
     {

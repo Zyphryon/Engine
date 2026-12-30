@@ -256,7 +256,7 @@ namespace ZyRuntime
             LOG_I("Kernel: Initializing audio service");
 
             // Plenty of machines have no output device, and a game without sound still plays.
-            if (!Audio->Initialize(mStartup.GetAudio().Adapter))
+            if (!Audio->Initialize(mStartup.GetAudio().Adapter, mStartup.GetAudio().Latency))
             {
                 LOG_W("Kernel: Failed to initialize audio service, continuing without sound");
             }

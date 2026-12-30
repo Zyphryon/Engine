@@ -63,7 +63,7 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Service::Initialize(Text Device)
+    Bool Service::Initialize(Text Device, Latency Latency)
     {
         ZY_PROFILE_SCOPE("Audio::Initialize");
 
@@ -72,7 +72,7 @@ namespace ZyAudio
             mMixer.Render(Output, Frames);
         };
 
-        if (!mDriver.Open(Device, Move(Callback)))
+        if (!mDriver.Open(Device, Latency, Move(Callback)))
         {
             LOG_E("Audio: Failed to open output device '{0}'", Device);
             return false;

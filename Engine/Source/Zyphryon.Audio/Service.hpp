@@ -46,9 +46,10 @@ namespace ZyAudio
 
         /// \brief Opens the given output device and registers the audio loaders.
         ///
-        /// \param Device The name of the audio output device to open, or an empty string to use the system default.
+        /// \param Device  The name of the audio output device to open, or an empty string to use the system default.
+        /// \param Latency The latency to open the device with.
         /// \return `true` if the device was successfully opened, `false` otherwise.
-        Bool Initialize(Text Device);
+        Bool Initialize(Text Device, Latency Latency);
 
         /// \brief Queries the driver for the backend, adapter, and available endpoints.
         ///

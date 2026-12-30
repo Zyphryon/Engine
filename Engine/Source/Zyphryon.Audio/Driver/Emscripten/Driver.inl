@@ -194,7 +194,7 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Driver::Open(Text Device, AnyRef<Callback> Render)
+    Bool Driver::Open(Text Device, Latency Latency, AnyRef<Callback> Render)
     {
         mBackend->Callback = Move(Render);
 
@@ -202,7 +202,7 @@ namespace ZyAudio
 
         // Force the context to the mixer's fixed clock so no browser-side resampling (and pitch shift) is needed.
         EmscriptenWebAudioCreateAttributes Attributes = { };
-        Attributes.latencyHint = "interactive";
+        Attributes.latencyHint = (Latency == Latency::Low ? "interactive" : "balanced");
         Attributes.sampleRate  = kMixerFrequency;
 
         mBackend->Context = emscripten_create_audio_context(AddressOf(Attributes));
@@ -229,7 +229,7 @@ namespace ZyAudio
             try
             {
                 const Constructor = window.AudioContext || window.webkitAudioContext;
-                const Context     = new Constructor({ sampleRate : $0, latencyHint : 'interactive' });
+                const Context     = new Constructor({ sampleRate : $0, latencyHint : $1 ? 'interactive' : 'balanced' });
                 Module['zyWebAudio'] = Context;
 
                 // Browsers start a context suspended until a user gesture, so resume on the first interaction.
@@ -246,7 +246,7 @@ namespace ZyAudio
             {
                 return 0;
             }
-        }, kMixerFrequency);
+        }, kMixerFrequency, Latency == Latency::Low);
 
         if (!Created)
         {

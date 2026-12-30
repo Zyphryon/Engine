@@ -29,6 +29,9 @@ namespace ZyAudio
         /// The endpoint the game asked for, or empty for the system default.
         Str              Request;
 
+        /// The latency the game asked for, which an endpoint opened again keeps.
+        Latency          Latency   = Latency::Low;
+
         /// The endpoint `Device` was opened from, matched literally by ALSA, so the default is lower case.
         Str              Name      = "default";
 
@@ -198,7 +201,10 @@ namespace ZyAudio
                 return false;
             }
 
-            // The mixer always produces 48 kHz interleaved stereo float, buffered four periods deep.
+            // The periods buffered are what a new sound waits behind.
+            const UInt64 Depth = (Backend.Latency == Latency::Low ? 4 : 8);
+
+            // The mixer always produces 48 kHz interleaved stereo float.
             Result = ::snd_pcm_set_params(
                 Backend.Device,
                 SND_PCM_FORMAT_FLOAT_LE,
@@ -206,7 +212,7 @@ namespace ZyAudio
                 kMixerStride,
                 kMixerFrequency,
                 1,
-                (static_cast<UInt64>(kBlock) * 4 * 1000000) / kMixerFrequency);
+                (kBlock * Depth * 1000000) / kMixerFrequency);
 
             if (Result < 0)
             {
@@ -261,7 +267,7 @@ namespace ZyAudio
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Driver::Open(Text Device, AnyRef<Callback> Render)
+    Bool Driver::Open(Text Device, Latency Latency, AnyRef<Callback> Render)
     {
         if (!ALSA::Open())
         {
@@ -270,6 +276,7 @@ namespace ZyAudio
 
         mBackend->Callback = Move(Render);
         mBackend->Request  = Device;
+        mBackend->Latency  = Latency;
 
         if (!Backend::ALSAStart(* mBackend))
         {

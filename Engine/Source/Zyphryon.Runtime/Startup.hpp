@@ -12,6 +12,7 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+#include "Zyphryon.Audio/Types.hpp"
 #include "Zyphryon.Graphic/Types.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -54,10 +55,13 @@ namespace ZyRuntime
         struct Audio final
         {
             /// The name of the output device, or empty for the system's default.
-            Str  Adapter;
+            Str              Adapter;
 
             /// `true` to pause the sound while the window is out of focus, `false` to keep it playing.
-            Bool Pause = false;
+            Bool             Pause   = false;
+
+            /// The latency sound plays with, which a game that does not need it low can trade for less work.
+            ZyAudio::Latency Latency = ZyAudio::Latency::Low;
         };
 
         /// \brief Describes the device the engine draws with.
