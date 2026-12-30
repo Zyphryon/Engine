@@ -81,7 +81,7 @@ namespace ZyEngine
         ///
         /// \param Type The hash of the service type.
         /// \return The service, or `nullptr` when none of that type is registered.
-        ZY_COLD Ptr<Unit> Find(UInt64 Type) const
+        ZY_INLINE Ptr<Unit> Find(UInt64 Type) const
         {
             const ConstPtr<Retainer<Unit>> Found = mServices.Find(Type);
             return Found ? static_cast<Ptr<Unit>>(* Found) : nullptr;
