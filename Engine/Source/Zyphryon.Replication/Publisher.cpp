@@ -25,66 +25,98 @@ namespace ZyReplication
         Ref<ZyScene::Service>   Scene,
         Ref<ZyJob::Service>     Jobs,
         Ref<ZyNetwork::Service> Network,
-        ConstRef<Manifest>      Table)
+        ConstRef<Manifest>      Manifest)
         : mScene    { Scene },
           mJobs     { Jobs },
           mNetwork  { Network },
-          mManifest { Table },
+          mManifest { Manifest },
           mLoci     { Manifest::Watch<Locus>(Scene) },
           mOwners   { Manifest::Watch<Owner>(Scene) },
-          mNext     { 1 },
+          mUsed     { 0 },
+          mSerial   { 0 },
           mTick     { 0 }
     {
-        // The table is sealed, so every component's readers are made once.
-        for (UInt8 Index = 0; Index < Table.GetCount(); ++Index)
+        for (UInt8 Index = 0; Index < mManifest.GetCount(); ++Index)
         {
-            mFeeds.Append(Table.GetEntry(Index).Adapter.Watch(Scene));
+            mFeeds.Append(mManifest.GetEntry(Index).Adapter.Watch(mScene));
         }
 
-        // The global channel always stands, since every greeting reads its catch-up.
-        GetChannel(kGlobal);
+        // The first of each list stands for none, and the world entity is the one member of a cell without a key.
+        mBodies.Expand(2);
+        mCells.Expand(2);
+        mPages.Expand(1);
 
-        // The world holds the singletons, whose changes its own tracker marks.
-        Enlist(Scene.GetWorld());
+        const ZyScene::Entity World = mScene.GetWorld();
 
-        // A world loaded before the publisher already holds replicas its readers never saw land.
-        const ZyScene::Query Placed = Scene.Query<const Locus>().Also<ZyScene::Asleep>();
+        mBodies[1].Actor = World;
+        mPlaces.Expand(static_cast<UInt32>(World.GetID()) + 1);
+        mPlaces[static_cast<UInt32>(World.GetID())] = 1;
 
-        Placed.Run([this](ZyScene::Entity Actor)
+        Link(1, kWorld, 0);
+        Touch(1);
+
+        const ZyScene::Query Placed = mScene.Query<const Locus>().Also<ZyScene::Asleep>();
+
+        // What an earlier session named keeps its name, so new names begin past every one of those.
+        Placed.Run([this](ZyScene::Entity Actor, ConstRef<Locus>)
         {
-            Place(Actor);
+            if (const ConstPtr<Replica> Record = Actor.Get<const Replica>(); Record && !Record->IsPersistent())
+            {
+                mSerial = Max(mSerial, Record->GetIdentifier());
+            }
+        });
+
+        Placed.Run([this](ZyScene::Entity Actor, ConstRef<Locus>)
+        {
+            Enroll(Actor, false);
         });
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt64 Publisher::Admit(ZyNetwork::Connection Link, ConstRef<ZyNetwork::Address> Origin)
+    UInt64 Publisher::Admit(ZyNetwork::Connection Link)
     {
-        const UInt64 Peer = Link.GetValue();
-        Expel(Peer);
+        Unique<Session> Entry = Unique<Session>::Create();
 
-        mSessions.Assign(Peer, Unique<Session>::Create(Link, Origin));
-        return Peer;
+        Entry->Link    = Link;
+        Entry->Shifted = true;
+        See(* Entry, kWorld).Watched = true;
+
+        mSessions.Assign(Link.GetValue(), Move(Entry));
+        return Link.GetValue();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    ZyNetwork::Connection Publisher::Expel(UInt64 Peer)
+    void Publisher::Expel(ZyNetwork::Connection Link, Text Reason)
     {
-        const Ptr<Session> Target = FindSession(Peer);
+        const Ptr<Unique<Session>> Found = mSessions.Find(Link.GetValue());
 
-        if (Target == nullptr)
+        if (!Reason.IsEmpty())
         {
-            return ZyNetwork::Connection();
+            // A peer that never joined holds no bytes yet, so its frame reaches back to nothing.
+            History      Empty;
+            Ref<History> Past = Found ? (* Found)->Past : Empty;
+            Writer       Stream;
+
+            Past.Open(Stream);
+            Head::Write(Stream, Kind::Note, ZyEnum::Cast(Note::Farewell));
+            Stream.WriteText(Reason);
+
+            mNetwork.Send(Link, ZyNetwork::Delivery::Reliable, Past.Pack(Stream));
         }
 
-        // Seeing nothing lets go of every channel the peer saw.
-        const ZyNetwork::Connection Link = Target->Link;
-        Subscribe(Peer, ConstSpan<UInt64>());
-        mSessions.Erase(Peer);
-        return Link;
+        if (Found)
+        {
+            for (ConstRef<Slot> Entry : (* Found)->Slots)
+            {
+                --mCells[Entry.Cell].Watchers;
+                Release(Entry.Cell);
+            }
+            mSessions.Erase(Link.GetValue());
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -92,41 +124,149 @@ namespace ZyReplication
 
     void Publisher::Subscribe(UInt64 Peer, ConstSpan<UInt64> Keys)
     {
-        const Ptr<Session> Target = FindSession(Peer);
+        const Ptr<Unique<Session>> Found = mSessions.Find(Peer);
 
-        if (Target == nullptr)
+        if (!Found)
         {
             return;
         }
 
-        // What the peer stops seeing is gathered first, since the bag cannot be walked while it is emptied.
-        const UInt First = Target->Departed.GetSize();
+        Ref<Session> Session = ** Found;
+        Session.Shifted = true;
 
-        for (const UInt64 Seen : Target->Keys)
+        for (Ref<Slot> Entry : Session.Slots)
         {
-            if (!Keys.Contains(Seen))
-            {
-                Target->Departed.Append(Seen);
-            }
+            Entry.Watched = (Entry.Cell == kWorld);
         }
 
-        for (UInt Index = First; Index < Target->Departed.GetSize(); ++Index)
+        for (const UInt64 Key : Keys)
         {
-            const UInt64 Gone = Target->Departed[Index];
-            Target->Keys.Erase(Gone);
+            See(Session, Locate(Key)).Watched = true;
+        }
+    }
 
-            ZY_ASSERT(GetChannel(Gone).Subscribers > 0, "A channel lost a subscriber it never had");
-            --GetChannel(Gone).Subscribers;
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Renew(UInt64 Peer)
+    {
+        if (const Ptr<Unique<Session>> Found = mSessions.Find(Peer))
+        {
+            (* Found)->Shifted = true;
+            (* Found)->Stale   = true;
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Post(UInt64 Peer, ConstSpan<Byte> Message)
+    {
+        if (const Ptr<Unique<Session>> Found = mSessions.Find(Peer))
+        {
+            Ref<Writer> Mail = (* Found)->Mail;
+
+            Mail.WriteUInt(Message.GetSize());
+            Mail.Write(Message.GetData(), static_cast<UInt32>(Message.GetSize()));
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Post(ZyScene::Entity Actor, Audience Audience, ConstSpan<Byte> Message)
+    {
+        const ConstPtr<Owner> Claim = Actor.Get<const Owner>();
+        const UInt64          Peer  = Claim ? Claim->GetPeer() : 0;
+
+        if (Audience == Audience::Owner)
+        {
+            Post(Peer, Message);
+            return;
         }
 
-        // Every peer reads the global and private keys anyway, so neither is subscribed to.
-        for (const UInt64 Asked : Keys)
+        const UInt32 Size = static_cast<UInt32>(Message.GetSize());
+
+        mLetters.Append(Actor, Find(Actor), Audience == Audience::Others ? Peer : 0, mMail.GetSize(), Size);
+        mMail.Write(Message.GetData(), Size);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Gather(Bool Loaded)
+    {
+        // The dead go first, since an entity made since then may have taken the slot of one.
+        mLoci.Removals([this](ZyScene::Entity Actor)
         {
-            if (Asked != kGlobal && Asked != kPrivate && Target->Keys.Insert(Asked))
+            const UInt32 Index = Find(Actor);
+
+            if (Index == 0 || Actor.Has<Locus>())
             {
-                Target->Fresh.Append(Asked);
-                ++GetChannel(Asked).Subscribers;
+                return;
             }
+
+            mBodies[Index].Dead                       = true;
+            mPlaces[static_cast<UInt32>(Actor.GetID())] = 0;
+            Touch(Index);
+
+            // One that only stops travelling leaves what hung from it to hang from the next replica above.
+            if (Actor.IsAlive())
+            {
+                Actor.Descendants([this](ZyScene::Entity Child)
+                {
+                    if (const UInt32 Found = Find(Child))
+                    {
+                        Stir(Found);
+                    }
+                });
+            }
+        });
+
+        mLoci.Changes([this, Loaded](ZyScene::Entity Actor)
+        {
+            if (const UInt32 Index = Enroll(Actor, Loaded))
+            {
+                Stir(Index);
+            }
+        });
+
+        const auto OnAward = [this](ZyScene::Entity Actor)
+        {
+            if (const UInt32 Index = Find(Actor))
+            {
+                Stir(Index);
+            }
+        };
+        mOwners.Changes(OnAward);
+        mOwners.Removals(OnAward);
+
+        for (UInt8 Component = 0; Component < mFeeds.GetSize(); ++Component)
+        {
+            if (!Loaded && !mManifest.IsDue(Component, mTick))
+            {
+                continue;
+            }
+
+            const auto OnChange = [&](ZyScene::Entity Actor)
+            {
+                const UInt32 Index = Find(Actor);
+
+                // What a load brought in is no change, unless it is something the peers do not load themselves.
+                if (Index && !(Loaded && mBodies[Index].IsPersistent() && mBodies[Index].Was == 0))
+                {
+                    mBodies[Index].Dirty.Set(Component);
+                    mBodies[Index].Diverged.Set(Component);
+                    Touch(Index);
+                }
+            };
+
+            mFeeds[Component].Removals([&](ZyScene::Entity Actor)
+            {
+                mBodies[Find(Actor)].Held.Reset(Component);
+                OnChange(Actor);
+            });
+            mFeeds[Component].Changes(OnChange);
         }
     }
 
@@ -137,173 +277,38 @@ namespace ZyReplication
     {
         ZY_PROFILE_SCOPE("Replication::Publish");
 
-        Read(false, false);
-
-        // Walked by index, since publishing one replica may put another in line.
-        for (UInt Index = 0; Index < mQueue.GetSize(); ++Index)
-        {
-            Process(mQueue[Index]);
-        }
-        mQueue.Clear();
-
-        // The world's singletons travel in the global channel.
-        const ZyScene::Entity World   = mScene.GetWorld();
-        Ref<Tracker>          Marks   = * Track(World);
-        const Mask            Shared  = mManifest.GetSharedMask();
-        const Mask            Wanted  = Exchange(Marks.Dirty, Mask()) & Shared;
-        const Mask            Dropped = Exchange(Marks.Dropped, Mask()) & Shared;
-
-        // The world never arrives, so a singleton set mid-session travels whole like every other.
-        if ((Wanted | Dropped).Any())
-        {
-            WriteUpdate(GetChannel(kGlobal).Stream, 0, World, Wanted, Dropped, Mask());
-        }
-
-        Deliver(* World.Get<const ZyScene::Clock>());
-
-        // A channel nobody sees and nothing stands under goes, save the global one every greeting reads.
-        mChannels.EraseIf([this](UInt64 Key, Ref<Unique<Channel>> Holder)
-        {
-            Holder->Stream.Bytes.Clear();
-            Holder->Stream.Cuts.Clear();
-            Holder->Catchup.Bytes.Clear();
-            Holder->Catchup.Cuts.Clear();
-
-            if (Key == kGlobal || !Holder->Members.IsEmpty() || Holder->Subscribers > 0)
-            {
-                return false;
-            }
-
-            // It is blank by now, so the next key to stand takes it over with the room it grew.
-            mSpares.Append(Move(Holder));
-            return true;
-        });
         ++mTick;
+
+        Gather(false);
+        Arrange();
+
+        mJobs.Parallel(ZyJob::Lane::Compute, mUsed, [this](UInt32 First, UInt32 Last)
+        {
+            for (UInt32 Index = First; Index < Last; ++Index)
+            {
+                Compose(mPages[Index + 1]);
+            }
+        });
+
+        mJobs.Parallel(ZyJob::Lane::Compute, static_cast<UInt32>(mSessions.GetSize()), [this](UInt32 First, UInt32 Last)
+        {
+            for (UInt32 Index = First; Index < Last; ++Index)
+            {
+                Assemble(* mSessions.GetData()[Index].Second);
+            }
+        });
+
+        Finish();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Publisher::Post(UInt64 Peer, ConstSpan<Byte> Message)
+    Bool Publisher::IsWatched(ZyScene::Entity Actor) const
     {
-        // It rides in the peer's private section, which only that peer reads.
-        if (const Ptr<Session> Target = FindSession(Peer))
-        {
-            WriteMessage(Target->Private, 0, Message);
-        }
-    }
+        const UInt32 Index = Find(Actor);
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Post(ZyScene::Entity Actor, Audience Audience, ConstSpan<Byte> Message)
-    {
-        const Bool         World    = (Actor == mScene.GetWorld());
-        const Ptr<Tracker> Tracking = Track(Actor);
-
-        // A replica published under no key yet is seen by nobody, while the world is seen by every peer.
-        if (Tracking == nullptr || (!World && Tracking->Key == kGlobal))
-        {
-            return;
-        }
-
-        if (Audience == Audience::Owner)
-        {
-            Post(GetOwner(Actor), Message);
-            return;
-        }
-
-        // It rides in the channel the entity stands under, which every peer that sees it reads.
-        Ref<Channel> Target = GetChannel(World ? kGlobal : Tracking->Key);
-
-        // Nobody reads the stream of a key no peer sees, while every peer reads the world's.
-        if (World || Target.Subscribers > 0)
-        {
-            const UInt64 Skipped = (Audience == Audience::Others ? GetOwner(Actor) : 0);
-            WriteMessage(Target.Stream, Skipped, Message);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Read(Bool Restoring, Bool Whole)
-    {
-        // Departures first, so a replica given its locus again within the tick keeps its identity.
-        mTouched.Clear();
-        mLoci.Removals(mTouched);
-
-        for (const ZyScene::Entity Actor : mTouched)
-        {
-            if (const Ptr<Tracker> Tracking = Track(Actor); Tracking && !(Actor.IsAlive() && Actor.Owns<Locus>()))
-            {
-                Retire(Actor, * Tracking);
-            }
-        }
-
-        mTouched.Clear();
-        mLoci.Changes(mTouched);
-
-        for (const ZyScene::Entity Actor : mTouched)
-        {
-            Place(Actor);
-        }
-
-        // A published replica whose owner changed arrives whole again, which names the owner, while one not yet
-        // published names it in its first arrival anyway.
-        mTouched.Clear();
-        mOwners.Changes(mTouched);
-        mOwners.Removals(mTouched);
-
-        for (const ZyScene::Entity Actor : mTouched)
-        {
-            if (const Ptr<Tracker> Tracking = Track(Actor); Tracking && Tracking->Key != 0)
-            {
-                ZY_ASSERT((Tracking->Identifier & kPersistent) == 0, "A persistent replica cannot have an owner");
-
-                Tracking->Reenter = true;
-                Enqueue(Actor, * Tracking);
-            }
-        }
-
-        for (UInt8 Index = 0; Index < mFeeds.GetSize(); ++Index)
-        {
-            mTouched.Clear();
-            mFeeds[Index].Removals(mTouched);
-
-            const UInt Lost = mTouched.GetSize();
-
-            // A rated component's changes wait in its list until its turn, merging there, unless every list is read.
-            if (Whole || mManifest.IsDue(Index, mTick))
-            {
-                mFeeds[Index].Changes(mTouched);
-            }
-
-            // What a load wrote is the baseline, so it marks nothing.
-            for (UInt Entry = 0; Entry < mTouched.GetSize() && !Restoring; ++Entry)
-            {
-                if (const Ptr<Tracker> Tracking = Track(mTouched[Entry]))
-                {
-                    const Bool Settled
-                        = Tracking->Key != 0 && !Tracking->Queued && !Tracking->Moved && !Tracking->Reenter;
-
-                    // A change under a key no peer sees is told to nobody, as a peer coming to see it reads it whole.
-                    const Ptr<Channel> Target = Settled ? FindChannel(Tracking->Key) : nullptr;
-
-                    if (Target && Target->Subscribers == 0)
-                    {
-                        if (Tracking->Identifier & kPersistent)
-                        {
-                            Tracking->Diverged.Set(Index);
-                        }
-                        continue;
-                    }
-
-                    (Entry < Lost ? Tracking->Dropped : Tracking->Dirty).Set(Index);
-                    Enqueue(mTouched[Entry], * Tracking);
-                }
-            }
-        }
+        return mCells[mBodies[Index].Cell].Watchers > 0;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -311,726 +316,712 @@ namespace ZyReplication
 
     ZyScene::Entity Publisher::Find(UInt64 Identifier) const
     {
-        const ZyScene::Entity Actor = mReplicas.FindOrDefault(Identifier);
-        return Actor.IsAlive() ? Actor : ZyScene::Entity();
+        const ConstPtr<UInt32> Index = mNames.Find(Identifier);
+
+        return Index && mBodies[* Index].Actor.IsAlive() ? mBodies[* Index].Actor : ZyScene::Entity();
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Publisher::IsWatched(ZyScene::Entity Actor)
+    UInt32 Publisher::Find(ZyScene::Entity Actor) const
     {
-        const Ptr<Tracker> Tracking = Track(Actor);
-        const Ptr<Channel> Target   = Tracking && Tracking->Key != 0 ? FindChannel(Tracking->Key) : nullptr;
-        return Target && Target->Subscribers > 0;
+        const UInt32 Place = static_cast<UInt32>(Actor.GetID());
+        const UInt32 Index = Place < mPlaces.GetSize() ? mPlaces[Place] : 0;
+
+        return Index && mBodies[Index].Actor == Actor ? Index : 0;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Publisher::Place(ZyScene::Entity Actor)
+    UInt32 Publisher::Enroll(ZyScene::Entity Actor, Bool Loaded)
     {
-        // What is kept to one side never travels.
-        if (!Actor.IsAlive() || Actor.Has<Server>() || Actor.Has<Client>())
+        if (const UInt32 Index = Find(Actor))
+        {
+            return Index;
+        }
+
+        if (!Actor.IsAlive() || Actor.Find<Server>(true).IsAlive())
+        {
+            return 0;
+        }
+
+        if (mVacantBodies.IsEmpty())
+        {
+            mVacantBodies.Append(static_cast<UInt32>(mBodies.GetSize()));
+            mBodies.Append();
+        }
+
+        const UInt32 Index = mVacantBodies.GetBack();
+        mVacantBodies.RemoveLast();
+
+        Ref<Body>               Body   = mBodies[Index];
+        const ConstPtr<Replica> Record = Actor.Get<const Replica>();
+
+        if (Record && Record->IsValid())
+        {
+            Body.Identifier = Record->GetIdentifier();
+        }
+        else
+        {
+            Body.Identifier = ++mSerial;
+            Actor.Set(Replica(Body.Identifier));
+        }
+        Body.Actor = Actor;
+
+        // What the peers load too holds what they hold, while anything else is measured on its first publish.
+        if (Loaded && Body.IsPersistent())
+        {
+            Body.Held  = mManifest.Compare(Actor, ZyScene::Entity());
+            Body.Fresh = false;
+        }
+
+        const UInt32 Place = static_cast<UInt32>(Actor.GetID());
+
+        if (Place >= mPlaces.GetSize())
+        {
+            mPlaces.Expand(Place + 1);
+        }
+        mPlaces[Place] = Index;
+        mNames.Assign(Body.Identifier, Index);
+
+        Stir(Index);
+        return Index;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Touch(UInt32 Index)
+    {
+        if (!Exchange(mBodies[Index].Touched, true))
+        {
+            mTouched.Append(Index);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Stir(UInt32 Index)
+    {
+        Touch(Index);
+        mBodies[Index].Moved = true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Place(UInt32 Index)
+    {
+        if (Index == 0 || mBodies[Index].Dead)
         {
             return;
         }
 
-        Ref<Tracker> Tracking = Enlist(Actor);
+        const ZyScene::Entity Actor = mBodies[Index].Actor;
+        const UInt32          Above = mBodies[Index].Moved ? Enroll(Actor.Find<Locus>(), false) : mBodies[Index].Above;
 
-        if (Tracking.Identifier == 0)
-        {
-            const ConstPtr<Replica> Record = Actor.Get<const Replica>();
+        // All it hangs from is placed first, since one that moves takes this out of its cell.
+        Place(Above);
 
-            if (Record && Record->IsPersistent())
-            {
-                Tracking.Identifier = Record->GetIdentifier();
-                mReplicas.Assign(Tracking.Identifier, Actor);
-            }
-            else
-            {
-                Tracking.Identifier = mNext++;
-                mReplicas.Assign(Tracking.Identifier, Actor);
-
-                // Given now, before anything is written, so a link to it written this tick names it.
-                Actor.Set(Replica(Tracking.Identifier));
-            }
-        }
-
-        // The key and the parent it stands under are read anew, since either may be what changed.
-        Tracking.Moved = true;
-        Enqueue(Actor, Tracking);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Enqueue(ZyScene::Entity Actor, Ref<Tracker> Tracking)
-    {
-        if (!Tracking.Queued)
-        {
-            Tracking.Queued = true;
-            mQueue.Append(Actor);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Retire(ZyScene::Entity Actor, Ref<Tracker> Tracking)
-    {
-        ZY_ASSERT(
-            !Actor.IsAlive() || !Tracking.Root || Tracking.Key == 0,
-            "A published root cannot lose its locus alive");
-
-        // A child that died with its parent goes on the peer with it, so it needs no word of its own.
-        const Bool Orphaned   = Tracking.Parent != 0 && !Find(Tracking.Parent).IsAlive();
-
-        // Peers load a persistent replica from disk, so they keep their copy.
-        const Bool Persistent = (Tracking.Identifier & kPersistent) != 0;
-
-        if (Tracking.Key != 0)
-        {
-            Ref<Channel> Target = GetChannel(Tracking.Key);
-            Target.Members.Erase(Actor.GetID());
-
-            if (!Persistent && !Orphaned && Target.Subscribers > 0)
-            {
-                Ref<Writer> Output = Open(Target.Stream, Opcode::Forget);
-                Output.WriteUInt(Tracking.Identifier);
-                Output.WriteUInt(0);
-            }
-        }
-        mReplicas.Erase(Tracking.Identifier);
-        Tracking = Tracker();
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Process(ZyScene::Entity Actor)
-    {
-        const Ptr<Tracker> Tracking = Track(Actor);
-
-        if (Tracking == nullptr)
-        {
-            return;
-        }
-        Tracking->Queued = false;
-
-        // A replica that died since it was put in line is retired by the next read of its removal.
-        if (!Actor.IsAlive())
+        if (!Exchange(mBodies[Index].Moved, false))
         {
             return;
         }
 
-        // A replica reattached or moved tells its locus changed, so one that did not stands where it was published.
-        if (Tracking->Key != 0 && !Tracking->Moved && !Tracking->Reenter)
+        const ConstPtr<Owner> Claim = Actor.Get<const Owner>();
+        const UInt64          Peer  = Claim ? Claim->GetPeer() : 0;
+        const UInt64          Key   = Actor.Get<const Locus>()->GetKey();
+        Ref<Body>             Body  = mBodies[Index];
+        const Bool            Hung  = Exchange(Body.Above, Above) != Above;
+
+        if (Hung || Body.Owner != Peer)
         {
-            Broadcast(Actor, * Tracking);
-            return;
+            Award(Index, Peer);
+            Body.Placed  = true;
+            Body.Adrift |= Body.Was || Peer;
         }
 
-        // Without a key nobody sees it yet, and setting one puts it in line again.
-        const UInt64 Key = GetKey(Actor);
+        const UInt32 Cell = Key && !IsCarried(Body) ? Locate(Key) : mBodies[Above].Cell;
 
-        if (Key == 0)
+        if (Hung || Body.Cell != Cell)
         {
-            ZY_ASSERT(Tracking->Key == 0, "A published replica lost its key");
-            return;
-        }
+            Link(Index, Cell, IsCarried(Body) ? Above : 0);
 
-        const Bool   Persistent = (Tracking->Identifier & kPersistent) != 0;
-        const Bool   Root       = IsRoot(Actor);
-        const UInt64 Parent     = GetParentOf(Actor);
-
-        // A child waits until its parent stands under the same key, since the parent's arrival there carries it.
-        if (Parent != 0 && !Root)
-        {
-            const ZyScene::Entity Above   = Find(Parent);
-            const Ptr<Tracker>    Holding = Above.IsAlive() ? Track(Above) : nullptr;
-
-            if (Holding == nullptr || Holding->Key != Key)
+            // What hangs from it is taken out, so placing that puts it behind once more.
+            Actor.Descendants([this](ZyScene::Entity Child)
             {
-                return;
-            }
-        }
-        Tracking->Moved = false;
-
-        if (Tracking->Key == 0)
-        {
-            Arrive(Actor, * Tracking, Key, Parent);
-
-            // A runtime arrival carried everything, while a persistent one still has its changes to send.
-            if (Persistent)
-            {
-                Broadcast(Actor, * Tracking);
-            }
-            return;
-        }
-
-        // Peers keep what they hold of a replica arriving again, so what it changed goes first where they read it.
-        Broadcast(Actor, * Tracking);
-
-        if (Tracking->Key != Key)
-        {
-            // Peers load a persistent replica from the key it was placed under, so it never moves.
-            ZY_ASSERT(!Persistent, "A persistent replica changed key");
-
-            Depart(Actor, * Tracking, Key);
-            Arrive(Actor, * Tracking, Key, Parent);
-        }
-        else if (Tracking->Parent != Parent || Tracking->Root != Root || Tracking->Reenter)
-        {
-            // Reattached under the same key or owned anew, arriving again is an upsert that sets it whole.
-            Tracking->Parent = Parent;
-            Tracking->Root   = Root;
-
-            Reveal(GetChannel(Key), Actor, * Tracking);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Arrive(ZyScene::Entity Actor, Ref<Tracker> Tracking, UInt64 Key, UInt64 Parent)
-    {
-        // A child is a member of its root's channel, which is the one it travels in.
-        Ref<Channel> Target = GetChannel(Key);
-        Target.Members.Insert(Actor.GetID());
-
-        Tracking.Key    = Key;
-        Tracking.Parent = Parent;
-        Tracking.Root   = IsRoot(Actor);
-
-        // Peers load a persistent replica themselves, so only its divergence travels.
-        if ((Tracking.Identifier & kPersistent) == 0)
-        {
-            Reveal(Target, Actor, Tracking);
-        }
-
-        Descend(Actor, [this, Key, &Target](ZyScene::Entity Child)
-        {
-            const Ptr<Tracker> Below = Track(Child);
-
-            if (Below == nullptr)
-            {
-                return;
-            }
-
-            const Bool Persistent = (Below->Identifier & kPersistent) != 0;
-
-            // A child published under another key before this one arrived leaves it first, or its peers keep it.
-            if (!Persistent && Below->Key != 0 && Below->Key != Key)
-            {
-                Depart(Child, * Below, Key);
-            }
-            Below->Key    = Key;
-            Below->Parent = GetParentOf(Child);
-            Below->Root   = false;
-            Target.Members.Insert(Child.GetID());
-
-            // A persistent child is loaded by the peer, so it only goes back in line for its divergence.
-            if (Persistent)
-            {
-                Enqueue(Child, * Below);
-            }
-            else
-            {
-                Reveal(Target, Child, * Below);
-            }
-        });
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key)
-    {
-        Ref<Channel> Old = GetChannel(Tracking.Key);
-        Old.Members.Erase(Actor.GetID());
-
-        if (Old.Subscribers > 0)
-        {
-            Ref<Writer> Output = Open(Old.Stream, Opcode::Forget);
-            Output.WriteUInt(Tracking.Identifier);
-            Output.WriteUInt(Key);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Reveal(Ref<Channel> Target, ZyScene::Entity Actor, Ref<Tracker> Tracking)
-    {
-        // Nobody reads the stream of a key no peer sees, and a peer that comes to see it reads its catch-up instead.
-        if (Target.Subscribers > 0)
-        {
-            WriteEnter(Target.Stream, Actor, Tracking);
-        }
-
-        const Mask Owned = mManifest.GetOwnerMask();
-
-        if (Owned.Any())
-        {
-            if (const Ptr<Session> Owner = FindOwner(Actor, Tracking.Key))
-            {
-                WriteUpdate(Owner->Private, Tracking.Identifier, Actor, Owned, Mask(), Mask());
-            }
-        }
-
-        // Whoever sees it has it whole, so nothing waits any longer.
-        Tracking.Dirty.Reset();
-        Tracking.Dropped.Reset();
-        Tracking.Reenter = false;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Broadcast(ZyScene::Entity Actor, Ref<Tracker> Tracking)
-    {
-        const Mask Wanted  = Exchange(Tracking.Dirty, Mask());
-        const Mask Dropped = Exchange(Tracking.Dropped, Mask());
-        const Mask Shared  = mManifest.GetSharedMask();
-        const Mask Owned   = mManifest.GetOwnerMask();
-
-        // A persistent replica remembers how it left disk, which a peer arriving later is told.
-        if (Tracking.Identifier & kPersistent)
-        {
-            Tracking.Diverged |= Wanted | Dropped;
-        }
-
-        // Peers hold what the replica arrived or loaded with, which is set at spawn, save what was lost and set again.
-        const Mask Delta = Wanted & ~Dropped;
-
-        // Nobody reads the stream of a key no peer sees, and a peer that comes to see it reads its catch-up instead.
-        const Ptr<Channel> Target = FindChannel(Tracking.Key);
-
-        if (Target && Target->Subscribers > 0 && ((Wanted | Dropped) & Shared).Any())
-        {
-            WriteUpdate(Target->Stream, Tracking.Identifier, Actor, Wanted & Shared, Dropped & Shared, Delta);
-        }
-
-        if (((Wanted | Dropped) & Owned).Any())
-        {
-            if (const Ptr<Session> Owner = FindOwner(Actor, Tracking.Key))
-            {
-                WriteUpdate(Owner->Private, Tracking.Identifier, Actor, Wanted & Owned, Dropped & Owned, Delta);
-            }
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Deliver(ConstRef<ZyScene::Clock> Time)
-    {
-        // Catch-ups are built first, so assembling frames only reads channels.
-        mSessions.ForEach([this](UInt64, Ref<Unique<Session>> Peer)
-        {
-            if (!Peer->Greeted)
-            {
-                Catchup(kGlobal);
-            }
-
-            for (const UInt64 Key : Peer->Fresh)
-            {
-                if (Peer->Keys.Contains(Key))
+                if (const UInt32 Found = Find(Child))
                 {
-                    Catchup(Key);
+                    Link(Found, 0, 0);
+                    Stir(Found);
+                }
+            });
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Award(UInt32 Index, UInt64 Owner)
+    {
+        Ref<Body> Body = mBodies[Index];
+
+        if (Body.Owner == Owner)
+        {
+            return;
+        }
+
+        if (const Ptr<Unique<Session>> Found = mSessions.Find(Exchange(Body.Owner, Owner)))
+        {
+            (* Found)->Owned.EraseAll(Index);
+            (* Found)->Shifted = true;
+        }
+
+        if (const Ptr<Unique<Session>> Found = mSessions.Find(Owner))
+        {
+            (* Found)->Owned.Append(Index);
+            (* Found)->Shifted = true;
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Link(UInt32 Index, UInt32 Cell, UInt32 After)
+    {
+        Ref<Body> Body = mBodies[Index];
+
+        if (Body.Cell)
+        {
+            (Body.Prior ? mBodies[Body.Prior].Next : mCells[Body.Cell].First) = Body.Next;
+            mBodies[Body.Next].Prior = Body.Prior;
+        }
+
+        Body.Cell  = Cell;
+        Body.Prior = After;
+        Body.Next  = 0;
+
+        if (Cell)
+        {
+            Body.Next = Exchange(After ? mBodies[After].Next : mCells[Cell].First, Index);
+            mBodies[Body.Next].Prior = Index;
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    UInt32 Publisher::Locate(UInt64 Key)
+    {
+        Ref<UInt32> Index = mKeys.FindOrInsert(Key);
+
+        if (Index == 0)
+        {
+            if (mVacantCells.IsEmpty())
+            {
+                mVacantCells.Append(static_cast<UInt32>(mCells.GetSize()));
+                mCells.Append();
+            }
+            Index = mVacantCells.GetBack();
+            mVacantCells.RemoveLast();
+            mCells[Index].Key = Key;
+        }
+        return Index;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Release(UInt32 Index)
+    {
+        if (ConstRef<Cell> Cell = mCells[Index]; Cell.Key && Cell.First == 0 && Cell.Watchers == 0)
+        {
+            mKeys.Erase(Cell.Key);
+            mCells[Index] = Publisher::Cell();
+            mVacantCells.Append(Index);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Ref<Publisher::Slot> Publisher::See(Ref<Session> Session, UInt32 Cell)
+    {
+        const SInt Found = Session.Slots.Find([Cell](ConstRef<Slot> Entry)
+        {
+            return Entry.Cell == Cell;
+        });
+
+        if (Found >= 0)
+        {
+            return Session.Slots[Found];
+        }
+
+        ++mCells[Cell].Watchers;
+        return Session.Slots.Append(Cell);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Ref<Publisher::Page> Publisher::GetPage(UInt32 Cell)
+    {
+        Ref<UInt32> Index = mCells[Cell].Page;
+
+        if (Index == 0)
+        {
+            Index = ++mUsed;
+
+            if (Index == mPages.GetSize())
+            {
+                mPages.Append();
+            }
+            mPages[Index].Cell = Cell;
+        }
+        return mPages[Index];
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Arrange()
+    {
+        // Placing one may stir others, which join the end of the list.
+        for (UInt Entry = 0; Entry < mTouched.GetSize(); ++Entry)
+        {
+            Place(mTouched[Entry]);
+        }
+
+        for (const UInt32 Index : mTouched)
+        {
+            Ref<Body> Body = mBodies[Index];
+
+            if (Body.Dead)
+            {
+                Award(Index, 0);
+                Link(Index, 0, 0);
+            }
+            else if (Body.Fresh || (Body.Placed && Body.Was))
+            {
+                const ZyScene::Entity Base = Body.IsPersistent() ? ZyScene::Entity() : Body.Actor.GetArchetype();
+
+                // A spawn sets what the archetype has as well, which every side spawns it with.
+                if (Body.Fresh)
+                {
+                    Body.Diverged.Reset();
+                }
+
+                // Its values are measured from what it hangs from and kept from some by who owns it, so all go along.
+                Body.Diverged |= mManifest.Compare(Body.Actor, Base);
+                Body.Dirty     = Body.Diverged;
+                Body.Held.Reset();
+            }
+
+            if (Body.Was != Body.Cell)
+            {
+                if (const Ptr<Unique<Session>> Found = mSessions.Find(Body.Owner))
+                {
+                    (* Found)->Shifted = true;
+                }
+
+                if (mCells[Body.Was].Watchers > 0 && IsTold(Body))
+                {
+                    GetPage(Body.Was).Losses.Append(Index);
                 }
             }
-        });
 
-        // Channels no longer change, and each worker writes only its own sessions' frames.
-        const Bool   Heartbeat = Time.IsEvery(kHeartbeat);
-        const UInt32 Count     = static_cast<UInt32>(mSessions.GetSize());
-
-        mJobs.Parallel(ZyJob::Lane::Compute, Count, [this, &Time, Heartbeat](UInt32 First, UInt32 Last)
-        {
-            for (UInt32 Index = First; Index < Last; ++Index)
+            if (mCells[Body.Cell].Watchers > 0)
             {
-                Assemble(* mSessions.GetData()[Index].Second, Time, Heartbeat);
+                GetPage(Body.Cell);
+            }
+        }
+
+        mSessions.ForEach([this](UInt64, Ref<Unique<Session>> Entry)
+        {
+            if (Entry->Shifted)
+            {
+                Attend(* Entry);
             }
         });
 
-        mSessions.ForEach([this](UInt64, Ref<Unique<Session>> Peer)
+        // What a message is about may have been made after it was posted.
+        for (Ref<Letter> Letter : mLetters)
         {
-            UInt32 Start = 0;
-
-            for (const UInt32 End : Peer->Ends)
-            {
-                const ConstSpan<Byte> Frame(Peer->Out.GetData() + Start, End - Start);
-                mNetwork.Send(Peer->Link, ZyNetwork::Delivery::Reliable, Frame);
-                Start = End;
-            }
-            Peer->Fresh.Clear();
-            Peer->Departed.Clear();
-            Peer->Private.Bytes.Clear();
-            Peer->Private.Cuts.Clear();
-        });
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Assemble(Ref<Session> Peer, ConstRef<ZyScene::Clock> Time, Bool Heartbeat)
-    {
-        Peer.Out.Clear();
-        Peer.Ends.Clear();
-
-        Peer.Frame.Clear();
-        Peer.Frame.Write<UInt8>(static_cast<UInt8>(Opcode::Frame));
-        Peer.Frame.Write<Real64>(Time.GetAbsolute());
-        Peer.Frame.Write<Real32>(Time.GetMultiplier());
-
-        const Ptr<Channel> Global = FindChannel(kGlobal);
-
-        if (!Exchange(Peer.Greeted, true))
-        {
-            Begin(Peer, Opcode::Hello, 2 * sizeof(UInt64));
-            Peer.Frame.Write<UInt64>(mManifest.GetHash());
-            Peer.Frame.Write<UInt64>(Peer.Link.GetValue());
-            WriteSection(Peer, kGlobal, Global->Catchup);
-        }
-        else if (Global->Stream.Bytes.GetSize() > 0)
-        {
-            WriteSection(Peer, kGlobal, Global->Stream);
-        }
-
-        for (const UInt64 Key : Peer.Departed)
-        {
-            Begin(Peer, Opcode::Leave, 10);
-            Peer.Frame.WriteUInt(Key);
-        }
-
-        // A new key gets everything under it in place of this tick's traffic.
-        for (const UInt64 Key : Peer.Fresh)
-        {
-            if (Peer.Keys.Contains(Key))
-            {
-                WriteSection(Peer, Key, FindChannel(Key)->Catchup);
-            }
-        }
-
-        for (const UInt64 Key : Peer.Keys)
-        {
-            const Ptr<Channel> Target = FindChannel(Key);
-
-            if (Target && Target->Stream.Bytes.GetSize() > 0 && !Peer.Fresh.Contains(Key))
-            {
-                WriteSection(Peer, Key, Target->Stream);
-            }
-        }
-
-        if (Peer.Private.Bytes.GetSize() > 0)
-        {
-            WriteSection(Peer, kPrivate, Peer.Private);
-        }
-
-        // The last frame goes when it carries anything, or when a heartbeat is due.
-        if (Peer.Frame.GetSize() > kHeader || Heartbeat)
-        {
-            Seal(Peer);
+            Letter.Body = Letter.Body ? Letter.Body : Find(Letter.Actor);
         }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Publisher::Catchup(UInt64 Key)
+    void Publisher::Attend(Ref<Session> Session)
     {
-        Ref<Channel> Target = GetChannel(Key);
+        for (Ref<Slot> Entry : Session.Slots)
+        {
+            Entry.Own = false;
+        }
 
-        // Built once per tick, and a channel holding nothing costs nothing to build again.
-        if (Target.Catchup.Bytes.GetSize() > 0)
+        // A peer sees where the things it owns stand, whatever keys it was given.
+        for (const UInt32 Index : Session.Owned)
+        {
+            if (const UInt32 Cell = mBodies[Index].Cell)
+            {
+                See(Session, Cell).Own = true;
+            }
+        }
+
+        for (ConstRef<Slot> Entry : Session.Slots)
+        {
+            if (Entry.IsSeen() && Session.IsWanting(Entry))
+            {
+                GetPage(Entry.Cell).Wanted = true;
+            }
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Compose(Ref<Page> Page)
+    {
+        const UInt32 Cell  = Page.Cell;
+        const UInt32 First = mCells[Cell].First;
+
+        const auto Write = [&](Ref<Body> Body, Bool Whole)
+        {
+            // What was loaded from disk stands right already, so it is only told when its values went elsewhere.
+            const Mask Shared = mManifest.GetSharedMask();
+            const Bool Loaded = Body.IsPersistent() && !Body.Adrift && (Body.Diverged & Shared).None();
+            Record(Page.Bytes, Body, Whole ? Body.Identifier != 0 && !Loaded : Body.Placed, Whole, Shared);
+        };
+
+        for (UInt32 Index = First; Index; Index = mBodies[Index].Next)
+        {
+            if (Ref<Body> Body = mBodies[Index]; Body.Was == Cell && Body.Touched)
+            {
+                Write(Body, false);
+            }
+        }
+        Page.Middle = Page.Bytes.GetSize();
+
+        for (UInt32 Index = Page.Wanted ? First : 0; Index; Index = mBodies[Index].Next)
+        {
+            if (Ref<Body> Body = mBodies[Index]; Body.Was == Cell)
+            {
+                Write(Body, true);
+            }
+        }
+        Page.End = Page.Bytes.GetSize();
+
+        for (UInt32 Index = First; Index; Index = mBodies[Index].Next)
+        {
+            if (Ref<Body> Body = mBodies[Index]; Body.Was != Cell)
+            {
+                const UInt32 Start = Page.Bytes.GetSize();
+
+                if (mCells[Body.Was].Watchers > 0)
+                {
+                    Write(Body, false);
+                }
+
+                const UInt32 Middle = Page.Bytes.GetSize();
+                Write(Body, true);
+
+                Page.Arrivals.Append(Body.Was, Start, Middle, Page.Bytes.GetSize());
+            }
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Record(Ref<Writer> Output, Ref<Body> Body, Bool Placed, Bool Whole, Mask Audience) const
+    {
+        const Mask Wanted = (Whole ? Body.Diverged : Body.Dirty) & Audience;
+
+        if (!Placed && Wanted.None())
         {
             return;
         }
 
-        const Mask Shared = mManifest.GetSharedMask();
-        const Mask Owned  = mManifest.GetOwnerMask();
+        thread_local Writer Content;
+        Content.Clear();
 
-        if (Key == kGlobal)
+        if (Placed)
         {
-            WriteUpdate(Target.Catchup, 0, mScene.GetWorld(), Shared, Mask(), Mask());
+            // The archetype goes above two bits, one for a whole record and one for an owner.
+            const UInt64 Shape = static_cast<UInt32>(Body.Actor.GetArchetype().GetID());
+            Content.WriteUInt<UInt64>(Shape << 2 | (Whole ? 2 : 0) | (Body.Owner ? 1 : 0));
+
+            if (Body.Owner)
+            {
+                Content.WriteUInt<UInt64>(Body.Owner);
+            }
+            Content.WriteUInt<UInt64>(Head::Fold(mBodies[Body.Above].Identifier));
         }
 
-        for (const UInt64 Member : Target.Members)
-        {
-            const ZyScene::Entity Actor    = mScene.GetEntity(Member);
-            const Ptr<Tracker>    Tracking = Track(Actor);
+        Mask None;
+        mManifest.Write(Content, Body.Actor, Wanted, Whole ? None : Body.Held);
 
-            if (Tracking == nullptr)
+        Head::Write(Output, Placed ? Kind::Place : Kind::Change, Body.Identifier);
+        Output.WriteUInt<UInt32>(Content.GetSize());
+        Output.Write(Content.GetData(), Content.GetSize());
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Assemble(Ref<Session> Session)
+    {
+        thread_local Writer          Stream;
+        thread_local Sequence<UInt8> Sights;
+
+        Sights.Expand(mCells.GetSize());
+
+        for (ConstRef<Slot> Entry : Session.Slots)
+        {
+            Sights[Entry.Cell] = (Entry.Known ? kKnown : 0) | (Entry.IsSeen() ? kSeen : 0);
+        }
+
+        Session.Past.Open(Stream);
+
+        Greet(Session, Stream);
+        Show(Session, Sights, Stream);
+
+        // Nothing is taken away before what it held had the chance to be placed somewhere else.
+        Hide(Session, Sights, Stream);
+
+        for (ConstRef<Letter> Letter : mLetters)
+        {
+            ConstRef<Body> Body = mBodies[Letter.Body];
+
+            if ((Sights[Body.Dead ? Body.Was : Body.Cell] & kSeen) && Letter.Except != Session.Link.GetValue())
+            {
+                Tell(Session, Stream, ConstSpan<Byte>(mMail.GetData() + Letter.Start, Letter.Size));
+            }
+        }
+
+        for (ConstRef<Slot> Entry : Session.Slots)
+        {
+            Sights[Entry.Cell] = 0;
+        }
+
+        for (Reader Mail(Session.Mail); Mail.GetAvailable() > 0;)
+        {
+            const UInt32 Size = Mail.ReadUInt<UInt32>();
+            Tell(Session, Stream, ConstSpan<Byte>(Mail.GetData() + Mail.GetOffset(), Size));
+            Mail.Skip(Size);
+        }
+        Session.Mail.Clear();
+
+        Send(Session, Stream);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Greet(Ref<Session> Session, Ref<Writer> Stream)
+    {
+        if (Session.Beat == 0.0)
+        {
+            Head::Write(Stream, Kind::Note, ZyEnum::Cast(Note::Hello));
+            Stream.Write<UInt64>(mManifest.GetHash());
+            Stream.WriteUInt<UInt64>(Session.Link.GetValue());
+        }
+
+        ConstRef<ZyScene::Clock> Clock = * mScene.GetWorld().Get<const ZyScene::Clock>();
+
+        if (Clock.GetElapsed() >= Session.Beat || Clock.GetMultiplier() != Session.Speed)
+        {
+            Session.Beat  = Clock.GetElapsed() + kBeat;
+            Session.Speed = Clock.GetMultiplier();
+
+            Head::Write(Stream, Kind::Note, ZyEnum::Cast(Note::Clock));
+            Stream.Write<Real64>(Clock.GetAbsolute());
+            Stream.Write<Real32>(Session.Speed);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Show(Ref<Session> Session, ConstSpan<UInt8> Sights, Ref<Writer> Stream)
+    {
+        for (ConstRef<Slot> Entry : Session.Slots)
+        {
+            const UInt32 Index = mCells[Entry.Cell].Page;
+
+            if (Index == 0 || !Entry.IsSeen())
             {
                 continue;
             }
 
-            // Both sides hold a persistent replica from disk, so only what departed from disk is said.
-            if ((Tracking->Identifier & kPersistent) == 0)
+            ConstRef<Page>       Page  = mPages[Index];
+            const ConstPtr<Byte> Bytes = Page.Bytes.GetData();
+
+            // All of it comes first, so the changes behind it find every replica there.
+            if (Session.IsWanting(Entry))
             {
-                WriteEnter(Target.Catchup, Actor, * Tracking);
+                Stream.Write(Bytes + Page.Middle, Page.End - Page.Middle);
             }
-            else if (const Mask Wanted = Tracking->Diverged & Shared; Wanted.Any())
+
+            if (Entry.Known)
             {
-                WriteUpdate(Target.Catchup, Tracking->Identifier, Actor, Wanted, Mask(), Mask());
+                Stream.Write(Bytes, Page.Middle);
             }
 
-            // Its owner alone receives the rest, while it is one of the peers that start seeing the key.
-            const Ptr<Session> Owner = Owned.Any() ? FindOwner(Actor, Key) : nullptr;
-
-            if (Owner && Owner->Fresh.Contains(Key))
+            for (ConstRef<Arrival> Arrival : Page.Arrivals)
             {
-                WriteUpdate(Owner->Private, Tracking->Identifier, Actor, Owned, Mask(), Mask());
+                const Bool Held = Sights[Arrival.Was] & kKnown;
+
+                if (!Held || Session.Stale)
+                {
+                    Stream.Write(Bytes + Arrival.Middle, Arrival.End - Arrival.Middle);
+                }
+
+                if (Held)
+                {
+                    Stream.Write(Bytes + Arrival.Start, Arrival.Middle - Arrival.Start);
+                }
             }
-        }
-    }
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::WriteEnter(Ref<Block> Output, ZyScene::Entity Actor, ConstRef<Tracker> Tracking)
-    {
-        Ref<Writer> Bytes = Open(Output, Opcode::Enter);
-        Bytes.WriteUInt(Tracking.Identifier);
-        Bytes.WriteUInt(Tracking.Parent);
-
-        // The archetype by its slot, which saves keep, so the peer finds the one it loaded there.
-        Bytes.WriteUInt(static_cast<UInt32>(Actor.GetArchetype().GetID()));
-        Bytes.WriteUInt(GetOwner(Actor));
-
-        mManifest.Write(Bytes, Actor, mManifest.GetSharedMask(), Mask(), Mask());
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::WriteUpdate(
-        Ref<Block>      Output,
-        UInt64          Identifier,
-        ZyScene::Entity Actor,
-        Mask            Wanted,
-        Mask            Dropped,
-        Mask            Delta)
-    {
-        Ref<Writer> Bytes = Open(Output, Opcode::Update);
-        Bytes.WriteUInt(Identifier);
-
-        mManifest.Write(Bytes, Actor, Wanted, Dropped, Delta);
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Ref<Publisher::Channel> Publisher::GetChannel(UInt64 Key)
-    {
-        Ref<Unique<Channel>> Holder = mChannels.FindOrInsert(Key);
-
-        if (!Holder)
-        {
-            if (mSpares.IsEmpty())
+            if (Stream.GetSize() > kFrame)
             {
-                Holder = Unique<Channel>::Create();
-            }
-            else
-            {
-                Holder = Move(mSpares.GetBack());
-                mSpares.RemoveLast();
+                Send(Session, Stream);
             }
         }
-        return * Holder;
-    }
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Ptr<Publisher::Channel> Publisher::FindChannel(UInt64 Key)
-    {
-        const Ptr<Unique<Channel>> Holder = mChannels.Find(Key);
-        return Holder ? Holder->Grab() : nullptr;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Ptr<Publisher::Session> Publisher::FindSession(UInt64 Peer)
-    {
-        const Ptr<Unique<Session>> Holder = Peer ? mSessions.Find(Peer) : nullptr;
-        return Holder ? Holder->Grab() : nullptr;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Ptr<Publisher::Session> Publisher::FindOwner(ZyScene::Entity Actor, UInt64 Key)
-    {
-        const Ptr<Session> Owner = FindSession(GetOwner(Actor));
-        return Owner && Owner->Keys.Contains(Key) ? Owner : nullptr;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    UInt64 Publisher::GetParentOf(ZyScene::Entity Actor)
-    {
-        // A root stands under its own key, yet a persistent parent is loaded on every side, so the root names it.
-        if (IsRoot(Actor))
+        for (const UInt32 Index : Session.Owned)
         {
-            const ZyScene::Entity   Parent = Actor.GetParent();
-            const ConstPtr<Tracker> Holder = Parent.IsAlive() ? Track(Parent) : nullptr;
-            return Holder && (Holder->Identifier & kPersistent) ? Holder->Identifier : 0;
-        }
-
-        for (ZyScene::Entity Above = Actor.GetParent(); Above.IsAlive(); Above = Above.GetParent())
-        {
-            if (const Ptr<Tracker> Tracking = Track(Above))
+            if (Ref<Body> Body = mBodies[Index]; Body.Cell)
             {
-                return Tracking->Identifier;
+                Record(Stream, Body, false, Session.Stale || !(Sights[Body.Was] & kKnown), mManifest.GetOwnerMask());
             }
         }
-        return 0;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Ref<Writer> Publisher::Open(Ref<Block> Output, Opcode Code)
+    void Publisher::Hide(ConstRef<Session> Session, ConstSpan<UInt8> Sights, Ref<Writer> Stream)
     {
-        const UInt32 Last = Output.Cuts.IsEmpty() ? 0 : Output.Cuts.GetBack();
-
-        if (Output.Bytes.GetSize() - Last >= kMaxChunk)
+        for (ConstRef<Slot> Entry : Session.Slots)
         {
-            Output.Cuts.Append(Output.Bytes.GetSize());
-        }
-        Output.Bytes.Write<UInt8>(static_cast<UInt8>(Code));
-        return Output.Bytes;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Begin(Ref<Session> Peer, Opcode Code, UInt32 Needed)
-    {
-        ZY_ASSERT(kHeader + 1 + Needed <= ZyNetwork::kMaxFrame, "A protocol message is larger than a network frame");
-
-        // Every section is whole on its own, so a frame may end between any two of them.
-        if (Peer.Frame.GetSize() > kHeader && Peer.Frame.GetSize() + 1 + Needed > kMaxChunk)
-        {
-            Seal(Peer);
-        }
-        Peer.Frame.Write<UInt8>(static_cast<UInt8>(Code));
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::Seal(Ref<Session> Peer)
-    {
-        const UInt32 Size  = Peer.Frame.GetSize();
-        const UInt32 Bound = LZ4Bound(Size);
-
-        // Encoded where it goes, behind the room its opening takes, so nothing is copied after.
-        Peer.Out.Ensure(kPacked + Bound);
-
-        const Ptr<Byte> Room   = Peer.Out.GetData() + Peer.Out.GetSize();
-        const UInt32    Shrunk = LZ4Encode(ConstSpan(Peer.Frame.GetData(), Size), Room + kPacked, Bound);
-
-        // The opening costs five bytes, so a frame that would not shrink by more goes as it was built.
-        if (Shrunk + kPacked < Size)
-        {
-            Peer.Out.Write<UInt8>(static_cast<UInt8>(Opcode::Packed));
-            Peer.Out.Write<UInt32>(Size);
-            Peer.Out.Advance(Shrunk);
-        }
-        else
-        {
-            Peer.Out.Write<Byte>(Peer.Frame.GetData(), Size);
-        }
-        Peer.Ends.Append(Peer.Out.GetSize());
-
-        // The clock stays in place, so the next frame opens with it.
-        Peer.Frame.Clear();
-        Peer.Frame.Advance(kHeader);
-        Peer.Section = kGlobal;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::WriteSection(Ref<Session> Peer, UInt64 Key, ConstRef<Block> Messages)
-    {
-        const ConstPtr<Byte> Data  = Messages.Bytes.GetData();
-        UInt32               Start = 0;
-
-        // A section may repeat its key, so a busy channel goes out in pieces no frame outgrows.
-        const auto Piece = [&Peer, Key, Data](UInt32 First, UInt32 End)
-        {
-            Begin(Peer, Opcode::Section, 10 + (End - First));
-            Peer.Frame.WriteInt(static_cast<SInt64>(Key - Exchange(Peer.Section, Key)));
-
-            if (End > First)
+            if (!Entry.Known)
             {
-                Peer.Frame.Write<Byte>(Data + First, End - First);
+                continue;
             }
-        };
 
-        for (const UInt32 Cut : Messages.Cuts)
-        {
-            Piece(Start, Cut);
-            Start = Cut;
-        }
-        Piece(Start, Messages.Bytes.GetSize());
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Publisher::WriteMessage(Ref<Block> Output, UInt64 Skipped, ConstSpan<Byte> Message)
-    {
-        if (Message.GetSize() > kMaxChunk)
-        {
-            LOG_E("Replication: A message of {0} bytes is larger than a frame takes", Message.GetSize());
-            return;
-        }
-
-        Ref<Writer> Bytes = Open(Output, Opcode::Message);
-        Bytes.WriteUInt(Skipped);
-        Bytes.WriteUInt(static_cast<UInt32>(Message.GetSize()));
-        Bytes.Write(Message.GetData(), static_cast<UInt32>(Message.GetSize()));
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    UInt64 Publisher::GetKey(ZyScene::Entity Actor)
-    {
-        // A child stands under its root's key, the nearest ancestor naming one.
-        for (ZyScene::Entity Above = Actor; Above.IsAlive(); Above = Above.GetParent())
-        {
-            if (const ConstPtr<Locus> Place = Above.Get<const Locus>(); Place && Place->GetKey() != 0)
+            for (const UInt32 Index : mPages[mCells[Entry.Cell].Page].Losses)
             {
-                return Place->GetKey();
+                if (ConstRef<Body> Body = mBodies[Index]; !(Sights[Body.Cell] & kSeen))
+                {
+                    Head::Write(Stream, Kind::Gone, Body.Identifier);
+                }
+            }
+
+            if (Entry.IsSeen())
+            {
+                continue;
+            }
+
+            for (UInt32 Index = mCells[Entry.Cell].First; Index; Index = mBodies[Index].Next)
+            {
+                if (ConstRef<Body> Body = mBodies[Index]; Body.Was == Entry.Cell && IsTold(Body))
+                {
+                    Head::Write(Stream, Kind::Gone, Body.Identifier);
+                }
             }
         }
-        return 0;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Publisher::IsRoot(ZyScene::Entity Actor)
+    void Publisher::Tell(Ref<Session> Session, Ref<Writer> Stream, ConstSpan<Byte> Message)
     {
-        const ConstPtr<Locus> Place = Actor.Get<const Locus>();
-        return Place && Place->GetKey() != 0;
+        if (Stream.GetSize() > kFrame)
+        {
+            Send(Session, Stream);
+        }
+
+        Head::Write(Stream, Kind::Note, ZyEnum::Cast(Note::Message));
+        Stream.WriteUInt(Message.GetSize());
+        Stream.Write(Message.GetData(), static_cast<UInt32>(Message.GetSize()));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt64 Publisher::GetOwner(ZyScene::Entity Actor)
+    void Publisher::Send(Ref<Session> Session, Ref<Writer> Stream)
     {
-        const ConstPtr<Owner> Holder = Actor.Get<const Owner>();
-        return Holder ? Holder->GetPeer() : 0;
+        if (Session.Past.IsOpen(Stream))
+        {
+            mNetwork.Send(Session.Link, ZyNetwork::Delivery::Reliable, Session.Past.Pack(Stream));
+            Session.Past.Open(Stream);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Publisher::Finish()
+    {
+        for (UInt32 Index = 1; Index <= mUsed; ++Index)
+        {
+            Ref<Page> Page = mPages[Index];
+            mCells[Page.Cell].Page = 0;
+
+            Page.Wanted = false;
+            Page.Bytes.Clear();
+            Page.Arrivals.Clear();
+            Page.Losses.Clear();
+        }
+        mUsed = 0;
+
+        mSessions.ForEach([this](UInt64, Ref<Unique<Session>> Entry)
+        {
+            if (Exchange(Entry->Shifted, false))
+            {
+                Entry->Stale = false;
+                Entry->Slots.RemoveFastSomeIf([this](Ref<Slot> Seen)
+                {
+                    Seen.Known = Seen.IsSeen();
+
+                    if (!Seen.Known)
+                    {
+                        --mCells[Seen.Cell].Watchers;
+                        Release(Seen.Cell);
+                    }
+                    return !Seen.Known;
+                });
+            }
+        });
+
+        for (const UInt32 Index : mTouched)
+        {
+            Ref<Body> Body = mBodies[Index];
+            Release(Exchange(Body.Was, Body.Cell));
+
+            if (Body.Dead)
+            {
+                mNames.Erase(Body.Identifier, Index);
+                Body = Publisher::Body();
+                mVacantBodies.Append(Index);
+                continue;
+            }
+
+            Body.Touched = false;
+            Body.Placed  = false;
+            Body.Fresh   = false;
+            Body.Dirty.Reset();
+        }
+        mTouched.Clear();
+
+        mLetters.Clear();
+        mMail.Clear();
     }
 }

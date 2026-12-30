@@ -17,6 +17,7 @@
 #include "Locus.hpp"
 #include "Manifest.hpp"
 #include "Owner.hpp"
+#include "Wire.hpp"
 #include "Zyphryon.Network/Service.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -108,7 +109,7 @@ namespace ZyReplication
         /// \brief Replaces the keys a peer sees, while this side serves.
         ///
         /// \param Peer The key the peer is known by.
-        /// \param Keys The interest keys it sees from here on, the global and private ones implied.
+        /// \param Keys The interest keys it sees from here on, those of what it owns implied.
         void Watch(UInt64 Peer, ConstSpan<UInt64> Keys);
 
         /// \brief Hands an entity to a peer, which alone receives its owner components and steers it.
@@ -220,10 +221,22 @@ namespace ZyReplication
             /// \param Delta The elapsed time in seconds since the last call.
             void Tick(Real64 Delta);
 
+            /// \brief Tells a peer why it is let go, then closes its connection once that went out.
+            ///
+            /// \param Peer   The key the peer is known by, passed over when no peer holds it.
+            /// \param Reason The reason the peer is told, cut at 255 characters, or empty to tell none.
+            void Part(UInt64 Peer, Text Reason);
+
+            /// \brief Gets where a peer connects from.
+            ///
+            /// \param Peer The key the peer is known by.
+            /// \return The address, or `nullptr` when no peer holds the key.
+            ConstPtr<ZyNetwork::Address> GetAddress(UInt64 Peer) const;
+
         private:
 
-            /// \brief Represents a peer that reached the serving side and has yet to join, until its connection closes.
-            struct Knock final
+            /// \brief Represents a peer that reached the serving side, until its connection closes.
+            struct Guest final
             {
                 /// The connection the peer reached over.
                 ZyNetwork::Connection Link;
@@ -231,33 +244,40 @@ namespace ZyReplication
                 /// The address the peer connects from.
                 ZyNetwork::Address    Origin;
 
-                /// `true` once the peer showed its ticket or was let go without one, `false` while it has sent nothing.
-                Bool                  Shown = false;
-
                 /// The seconds since the peer reached the serving side.
-                Real64                Age   = 0.0;
+                Real64                Age    = 0.0;
+
+                /// `true` once its ticket was taken, `false` before.
+                Bool                  Joined = false;
+
+                /// `true` once it was told to go, after which it is heard no more, `false` before.
+                Bool                  Parted = false;
             };
 
             /// The seconds a peer has to show its ticket, which it may spend loading before its first tick.
             static constexpr Real64 kMaxKnock = 60.0;
 
+            /// \brief Checks whether the session the gate was made for is still the open one.
+            ///
+            /// \return `true` if it is, `false` once it was closed.
+            Bool IsOpen() const;
+
+            /// \brief Applies a message on the serving side.
+            ///
+            /// \param Peer    The key the peer is known by.
+            /// \param Message The message, as it arrived.
+            void Hear(UInt64 Peer, ConstSpan<Byte> Message);
+
         private:
 
-            // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-            // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+            // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+            // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
             Ref<Service>         mOwner;
             Retainer<Listener>   mListener;
-            Table<UInt64, Knock> mKnocks;
+            Table<UInt64, Guest> mGuests;
             Sequence<Byte>       mTicket;
-            Str                  mFarewell;
         };
-
-        /// \brief Tells a peer why it is let go, then closes its connection once that went out.
-        ///
-        /// \param Link   The connection the peer is reached through.
-        /// \param Reason The reason the peer is told, cut at 255 characters, or empty to tell none.
-        void Part(ZyNetwork::Connection Link, Text Reason);
 
         /// \brief Opens the session's endpoint once the table is sealed and a side is made.
         ///
@@ -279,6 +299,12 @@ namespace ZyReplication
         /// \param Loaded `true` once the load ran, `false` before it, when changes waiting their turn are taken.
         void Settle(Bool Loaded);
 
+        /// \brief Sends a message to the serving side.
+        ///
+        /// \param Type    The kind of message.
+        /// \param Message The payload.
+        void Submit(Ask Type, ConstSpan<Byte> Message);
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -286,8 +312,9 @@ namespace ZyReplication
 
         Manifest              mManifest;
         Unique<Publisher>     mPublisher;
-        Unique<Subscriber>    mSubscriber;
+        Retainer<Subscriber>  mSubscriber;
         Retainer<Gate>        mGate;
         ZyNetwork::Connection mLink;
+        Writer                mOutput;
     };
 }

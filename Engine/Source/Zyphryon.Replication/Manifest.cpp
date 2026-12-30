@@ -138,156 +138,120 @@ namespace ZyReplication
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Manifest::Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Mask Dropped, Mask Delta) const
+    Mask Manifest::Compare(ZyScene::Entity Actor, ZyScene::Entity Base) const
     {
-        const UInt32 Start = Output.GetSize();
-        Bool         Lost  = false;
+        thread_local Writer Scratch;
 
-        // A dropped component held again stays, but only a requested value is sent.
-        (Wanted | Dropped).ForEach([this, &Output, &Wanted, &Lost, Actor](UInt Index)
+        Mask Result;
+
+        for (UInt8 Index = 0; Index < mCount; ++Index)
         {
-            if (!Actor.Owns(ZyScene::Component(mEntries[Index].Identifier)))
-            {
-                Lost = true;
-                Wanted.Reset(Index);
-                Output.Write<UInt8>(static_cast<UInt8>(Index));
-            }
-        });
-
-        if (Lost)
-        {
-            Output.Write<UInt8>(kDelimiter);
-        }
-
-        // The bytes the type saves itself as, with no size, since the other side reads them through the same type.
-        const auto Present = [this, &Output, Actor, Delta](UInt Index)
-        {
-            ConstRef<Entry> Item = mEntries[Index];
-
-            // A delta is laid over the value the peer holds, which carries only what changed since the last one.
-            if (Delta.Test(Index) && Item.Adapter.Emit)
-            {
-                Output.Write<UInt8>(static_cast<UInt8>(Index) | kDelta);
-                Item.Adapter.Emit(Output, Actor.Get(ZyScene::Component(Item.Identifier)));
-                return;
-            }
-            Output.Write<UInt8>(static_cast<UInt8>(Index));
-
-            if (!Item.Info->IsTag())
-            {
-                Item.Info->Save(Output, Actor.Get(ZyScene::Component(Item.Identifier)));
-            }
-        };
-
-        // The entries the owner ignores come last, so its read stops there.
-        (Wanted & ~mOthers).ForEach(Present);
-        (Wanted & mOthers).ForEach(Present);
-
-        // The length lets a set be stepped over whole, its lowest bit telling whether the set opens with what was lost.
-        const UInt32 Length = Output.GetSize() - Start;
-        Output.WriteUInt<UInt32>((Length << 1) | (Lost ? 1u : 0u));
-
-        // Known only now, the length is written behind the set, then the two change places.
-        const Ptr<Byte> Set  = Output.GetData() + Start;
-        const UInt32    Size = Output.GetSize() - Start - Length;
-
-        Array<Byte, 5> Head;
-        Copy(Head.GetData(), Size, Set + Length);
-        Copy(Set + Size, Length, Set);
-        Copy(Set, Size, Head.GetData());
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bool Manifest::Read(Ref<Reader> Input, ZyScene::Entity Actor, Mask Ignored) const
-    {
-        ZY_ASSERT((Ignored & ~mOthers).None(), "Only the components the owner ignores may be read past");
-
-        const UInt32 Head = Input.ReadUInt<UInt32>();
-
-        // Every entry is read within the set, so a malformed one cannot reach the messages after it.
-        Reader Set = Input.Split(Head >> 1);
-
-        while ((Head & 1) != 0)
-        {
-            if (Set.GetAvailable() == 0)
-            {
-                return false;
-            }
-
-            const UInt8 Index = Set.Read<UInt8>();
-
-            if (Index == kDelimiter)
-            {
-                break;
-            }
-
-            if (Index >= mCount)
-            {
-                return false;
-            }
-
-            if (!Ignored.Test(Index))
-            {
-                Actor.Remove(ZyScene::Component(mEntries[Index].Identifier));
-            }
-        }
-
-        // What is left is the entries, the ignored ones last, which the rest of the set is stepped over with.
-        while (Set.GetAvailable() > 0)
-        {
-            const UInt8 Place = Set.Read<UInt8>();
-            const UInt8 Index = Place & ~kDelta;
-
-            if (Index >= mCount)
-            {
-                return false;
-            }
-
-            if (Ignored.Test(Index))
-            {
-                break;
-            }
-
             ConstRef<Entry>          Item = mEntries[Index];
             const ZyScene::Component Type(Item.Identifier);
 
-            if ((Place & kDelta) == 0)
-            {
-                Actor.Read(Type, Set);
-                continue;
-            }
+            const Bool Held  = Actor.Owns(Type);
+            const Bool Given = Base.IsAlive() && !Type.IsLocal() && Base.Has(Type);
 
-            // A delta lays over the value held, so one for a tag or for a component the entity lacks is a lie.
-            if (Item.Adapter.Apply == nullptr || !Actor.Has(Type))
+            if (Held != Given)
             {
-                return false;
+                // An instance that holds none of its own reads the one it inherits, which every side has alike.
+                if (Held || !Type.IsInheritable())
+                {
+                    Result.Set(Index);
+                }
             }
-            Item.Adapter.Apply(Set, Actor.Ensure(Type));
-            Actor.Notify(Type);
+            else if (Held && Item.Info->Save)
+            {
+                Scratch.Clear();
+                Item.Info->Save(Scratch, Actor.Get(Type));
+
+                const UInt32 Size = Scratch.GetSize();
+                Item.Info->Save(Scratch, Base.Get(Type));
+
+                if (Scratch.GetSize() != 2 * Size || !::Compare(Scratch.GetData(), Scratch.GetData() + Size, Size))
+                {
+                    Result.Set(Index);
+                }
+            }
         }
-        return true;
+        return Result;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Bool Manifest::Skip(Ref<Reader> Input) const
+    void Manifest::Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Ref<Mask> Held) const
     {
-        if (Input.GetAvailable() == 0)
+        const auto OnWrite = [&](UInt Index)
         {
-            return false;
-        }
+            ConstRef<Entry>          Item  = mEntries[Index];
+            const UInt8              Place = static_cast<UInt8>(Index);
+            const ZyScene::Component Type(Item.Identifier);
 
-        const UInt32 Size = Input.ReadUInt<UInt32>() >> 1;
+            if (!Actor.Owns(Type))
+            {
+                Output.Write<UInt8>(kLost);
+                Output.Write<UInt8>(Place);
+            }
+            else if (Item.Adapter.Emit && Held.Test(Index))
+            {
+                Output.Write<UInt8>(Place | kDelta);
+                Item.Adapter.Emit(Output, Actor.Get(Type));
+            }
+            else
+            {
+                Output.Write<UInt8>(Place);
 
-        // A length cut short ends on a byte that says another follows.
-        if (Size > Input.GetAvailable() || (Input.GetData()[Input.GetOffset() - 1] & 0x80) != 0)
+                if (!Item.Info->IsTag())
+                {
+                    Item.Info->Save(Output, Actor.Get(Type));
+                }
+                Held.Set(Index);
+            }
+        };
+        (Wanted & ~mOthers).ForEach(OnWrite);
+        (Wanted &  mOthers).ForEach(OnWrite);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Manifest::Read(Ref<Reader> Input, ZyScene::Entity Actor, Bool Owned) const
+    {
+        while (Input.GetAvailable() > 0)
         {
-            return false;
+            const UInt8 Code  = Input.Read<UInt8>();
+            const Bool  Lost  = Code == kLost;
+            const Bool  Delta = !Lost && (Code & kDelta);
+            const UInt8 Index = Lost ? Input.Read<UInt8>() : static_cast<UInt8>(Code & ~kDelta);
+
+            if (Index >= mCount || (Delta && !mEntries[Index].Adapter.Apply))
+            {
+                return false;
+            }
+
+            // Those an owner decides itself come last, so the rest is passed over whole.
+            if (Owned && mOthers.Test(Index))
+            {
+                break;
+            }
+
+            const ZyScene::Component Type(mEntries[Index].Identifier);
+
+            if (Lost)
+            {
+                Actor.Remove(Type);
+            }
+            else if (Delta)
+            {
+                mEntries[Index].Adapter.Apply(Input, Actor.Ensure(Type));
+                Actor.Notify(Type);
+            }
+            else
+            {
+                Actor.Read(Type, Input);
+            }
         }
-        Input.Skip(Size);
         return true;
     }
 }

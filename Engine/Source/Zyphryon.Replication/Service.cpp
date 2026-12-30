@@ -13,7 +13,6 @@
 #include "Service.hpp"
 #include "Publisher.hpp"
 #include "Subscriber.hpp"
-#include "Wire.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -27,18 +26,13 @@ namespace ZyReplication
     Service::Service(Ref<Host> Host)
         : Subsystem { Host }
     {
-        Ref<ZyScene::Service> Scene = * Host.GetService<ZyScene::Service>();
+        Ref<ZyScene::Service> Scene = * GetHost().GetService<ZyScene::Service>();
 
-        // An identity and a key belong to the entity itself, so an instance never takes them from its archetype.
         Scene.Declare<Replica>().Serializable().Local();
         Scene.Declare<Locus>().Serializable().Local();
-
-        // An owner is a live peer, which no save outlives.
         Scene.Declare<Owner>().Local();
-
-        // Authority belongs to the entity itself too.
-        Scene.Declare<Remote>().Local();
         Scene.Declare<Possessed>().Local();
+        Scene.Declare<Remote>().Local();
         Scene.Declare<Server>().Local();
         Scene.Declare<Client>().Local();
     }
@@ -60,6 +54,10 @@ namespace ZyReplication
         {
             mGate->Tick(Delta);
             mPublisher->Publish();
+        }
+        else if (mSubscriber && mSubscriber->Refresh())
+        {
+            Submit(Ask::Renew, ConstSpan<Byte>());
         }
     }
 
@@ -91,7 +89,7 @@ namespace ZyReplication
         ConstRetainer<Listener>      Listener,
         ConstSpan<Byte>              Ticket)
     {
-        ZY_ASSERT(Ticket.GetSize() <= kTicket, "A ticket must fit in kTicket bytes");
+        ZY_ASSERT(Ticket.GetSize() <= kTicket, "The ticket is longer than the serving side takes");
 
         return Open(Address, Transport, Listener, false, Ticket);
     }
@@ -110,8 +108,14 @@ namespace ZyReplication
             mLink = ZyNetwork::Connection();
         }
 
+        if (mSubscriber)
+        {
+            // The game may close the session while it hears a message out of the middle of a frame.
+            mSubscriber->Stop();
+        }
+
         mPublisher  = Unique<Publisher>();
-        mSubscriber = Unique<Subscriber>();
+        mSubscriber = Retainer<Subscriber>();
         mGate       = Retainer<Gate>();
     }
 
@@ -131,8 +135,7 @@ namespace ZyReplication
 
     void Service::Possess(UInt64 Peer, ZyScene::Entity Actor)
     {
-        // The publisher reads the change of owner, which makes the replica arrive again with its private part.
-        if (Peer != 0)
+        if (Peer)
         {
             Actor.Set(Owner(Peer));
         }
@@ -147,15 +150,9 @@ namespace ZyReplication
 
     void Service::Expel(UInt64 Peer, Text Reason)
     {
-        if (!mPublisher)
+        if (mPublisher)
         {
-            return;
-        }
-
-        // The listener hears the peer leave once the network says the connection closed.
-        if (const ZyNetwork::Connection Link = mPublisher->Expel(Peer); Link.IsValid())
-        {
-            Part(Link, Reason);
+            mGate->Part(Peer, Reason);
         }
     }
 
@@ -164,7 +161,7 @@ namespace ZyReplication
 
     ConstPtr<ZyNetwork::Address> Service::GetAddress(UInt64 Peer) const
     {
-        return mPublisher ? mPublisher->GetAddress(Peer) : nullptr;
+        return mPublisher ? mGate->GetAddress(Peer) : nullptr;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -172,9 +169,9 @@ namespace ZyReplication
 
     void Service::Send(ConstSpan<Byte> Message)
     {
-        if (mSubscriber && mLink.IsValid())
+        if (mSubscriber)
         {
-            GetHost().GetService<ZyNetwork::Service>()->Send(mLink, ZyNetwork::Delivery::Reliable, Message);
+            Submit(Ask::Message, Message);
         }
     }
 
@@ -234,16 +231,174 @@ namespace ZyReplication
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Service::Part(ZyNetwork::Connection Link, Text Reason)
+    Service::Gate::Gate(Ref<Service> Owner, ConstRetainer<Listener> Listener, ConstSpan<Byte> Ticket)
+        : mOwner    { Owner },
+          mListener { Listener }
     {
-        Writer Output(kMaximum<UInt8> + 8);
-        Output.Write<UInt8>(static_cast<UInt8>(Opcode::Expel));
-        Output.WriteText(Reason.Slice(0, Min<UInt>(Reason.GetSize(), kMaximum<UInt8>)));
+        mTicket.Append(Ticket);
+    }
 
-        // The network closes the connection once the reason went out ahead of it.
-        Ref<ZyNetwork::Service> Network = * GetHost().GetService<ZyNetwork::Service>();
-        Network.Send(Link, ZyNetwork::Delivery::Reliable, ConstSpan<Byte>(Output.GetData(), Output.GetSize()));
-        Network.Close(Link);
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::OnConnect(ZyNetwork::Connection Link, ConstRef<ZyNetwork::Address> Origin)
+    {
+        if (!IsOpen())
+        {
+            return;
+        }
+
+        // The endpoint of the serving side tells that it opened too, and is no peer.
+        if (mOwner.mPublisher && Link.IsPeer())
+        {
+            mGuests.Assign(Link.GetValue(), Guest(Link, Origin));
+        }
+        else if (mOwner.mSubscriber)
+        {
+            Ref<ZyNetwork::Service> Network = * mOwner.GetHost().GetService<ZyNetwork::Service>();
+            Network.Send(Link, ZyNetwork::Delivery::Reliable, mTicket);
+
+            mListener->OnJoin(0);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::OnDisconnect(ZyNetwork::Connection Link, ZyNetwork::Reason Reason)
+    {
+        if (!IsOpen())
+        {
+            return;
+        }
+
+        if (mOwner.mSubscriber)
+        {
+            LOG_W("Replication: the serving side went away ({0})", ZyEnum::Cast(Reason));
+
+            // What was received stays as it is until the game closes the session.
+            mOwner.mLink = ZyNetwork::Connection();
+            mListener->OnLeave(0, Str(mOwner.mSubscriber->GetReason()));
+        }
+        else if (Guest Gone; mGuests.Extract(Link.GetValue(), Gone) && Gone.Joined)
+        {
+            mOwner.mPublisher->Expel(Link);
+            mListener->OnLeave(Link.GetValue(), Text::Empty());
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::OnMessage(ZyNetwork::Connection Link, ZyNetwork::Delivery Delivery, ConstSpan<Byte> Message)
+    {
+        if (!IsOpen())
+        {
+            return;
+        }
+
+        if (mOwner.mPublisher)
+        {
+            Hear(Link.GetValue(), Message);
+        }
+        else if (const Retainer<Subscriber> Follower = mOwner.mSubscriber; !Follower->Receive(Message) && IsOpen())
+        {
+            mOwner.GetHost().GetService<ZyNetwork::Service>()->Close(Link);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::Tick(Real64 Delta)
+    {
+        mGuests.ForEach([this, Delta](UInt64 Peer, Ref<Guest> Entry)
+        {
+            Entry.Age += Delta;
+
+            if (Entry.Age > kMaxKnock && !Entry.Joined)
+            {
+                Part(Peer, "Ticket");
+            }
+        });
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::Part(UInt64 Peer, Text Reason)
+    {
+        if (const Ptr<Guest> Entry = mGuests.Find(Peer); Entry && !Exchange(Entry->Parted, true))
+        {
+            // The network closes the connection once the reason went out ahead of it.
+            mOwner.mPublisher->Expel(Entry->Link, Reason.Slice(0, Min<UInt>(Reason.GetSize(), kMaximum<UInt8>)));
+            mOwner.GetHost().GetService<ZyNetwork::Service>()->Close(Entry->Link);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    ConstPtr<ZyNetwork::Address> Service::Gate::GetAddress(UInt64 Peer) const
+    {
+        const ConstPtr<Guest> Found = mGuests.Find(Peer);
+        return Found ? AddressOf(Found->Origin) : nullptr;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Service::Gate::IsOpen() const
+    {
+        return mOwner.mGate && AddressOf(* mOwner.mGate) == this;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Service::Gate::Hear(UInt64 Peer, ConstSpan<Byte> Message)
+    {
+        const Ptr<Guest> Entry = mGuests.Find(Peer);
+
+        if (!Entry || Entry->Parted)
+        {
+            return;
+        }
+
+        if (Entry->Joined)
+        {
+            Reader Input(Message);
+
+            switch (Input.Read<Ask>())
+            {
+            case Ask::Message:
+                mListener->OnMessage(Peer, ConstSpan<Byte>(Message.GetData() + 1, Message.GetSize() - 1));
+                break;
+            case Ask::Renew:
+                mOwner.mPublisher->Renew(Peer);
+                break;
+            }
+            return;
+        }
+
+        const Bool Welcome = Message.GetSize() <= kTicket && mListener->OnKnock(Peer, Message);
+
+        // The game may have closed the session or let the peer go while it looked at the ticket.
+        if (!IsOpen() || Entry->Parted)
+        {
+            return;
+        }
+
+        if (Welcome)
+        {
+            Entry->Joined = true;
+            mOwner.mPublisher->Admit(Entry->Link);
+            mListener->OnJoin(Peer);
+        }
+        else
+        {
+            Part(Peer, "Ticket");
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -279,7 +434,7 @@ namespace ZyReplication
         }
         else
         {
-            mSubscriber = Unique<Subscriber>::Create(Scene, mManifest, Hearing);
+            mSubscriber = Retainer<Subscriber>::Create(Scene, mManifest, Hearing);
         }
 
         mGate = Retainer<Gate>::Create(* this, Hearing, Ticket);
@@ -298,136 +453,21 @@ namespace ZyReplication
 
     void Service::Settle(Bool Loaded)
     {
-        // Changes waiting their turn are taken before the load, so its reads cannot swallow them.
         if (mPublisher)
         {
-            mPublisher->Read(Loaded, true);
-        }
-        else if (mSubscriber && Loaded)
-        {
-            mSubscriber->Refresh();
+            mPublisher->Gather(Loaded);
         }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Service::Gate::Gate(Ref<Service> Owner, ConstRetainer<Listener> Listener, ConstSpan<Byte> Ticket)
-        : mOwner    { Owner },
-          mListener { Listener }
+    void Service::Submit(Ask Type, ConstSpan<Byte> Message)
     {
-        mTicket.Append(Ticket);
-    }
+        mOutput.Clear();
+        mOutput.Write(Type);
+        mOutput.Write(Message.GetData(), static_cast<UInt32>(Message.GetSize()));
 
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Service::Gate::OnConnect(ZyNetwork::Connection Link, ConstRef<ZyNetwork::Address> Origin)
-    {
-        // The serving side's own endpoint opening is no peer, and a peer is sent nothing before its ticket holds.
-        if (mOwner.mPublisher && Link.IsPeer())
-        {
-            mKnocks.Assign(Link.GetValue(), Knock { Link, Origin });
-        }
-        else if (mOwner.mSubscriber)
-        {
-            Writer Output(kTicket + 1);
-            Output.Write<UInt8>(static_cast<UInt8>(Opcode::Knock));
-            Output.Write(mTicket.GetData(), static_cast<UInt32>(mTicket.GetSize()));
-
-            Ref<ZyNetwork::Service> Network = * mOwner.GetHost().GetService<ZyNetwork::Service>();
-            Network.Send(Link, ZyNetwork::Delivery::Reliable, ConstSpan<Byte>(Output.GetData(), Output.GetSize()));
-
-            mListener->OnJoin(0);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Service::Gate::OnDisconnect(ZyNetwork::Connection Link, ZyNetwork::Reason Reason)
-    {
-        // A peer that never got past its ticket never joined, so it is not heard leaving.
-        if (mOwner.mPublisher && Link.IsPeer() && !mKnocks.Erase(Link.GetValue()))
-        {
-            mOwner.mPublisher->Expel(Link.GetValue());
-            mListener->OnLeave(Link.GetValue(), Text::Empty());
-        }
-        else if (mOwner.mSubscriber)
-        {
-            LOG_W("Replication: The serving side went away ({0})", static_cast<UInt32>(Reason));
-
-            mOwner.mLink = ZyNetwork::Connection();
-            mListener->OnLeave(0, mFarewell);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Service::Gate::OnMessage(ZyNetwork::Connection Link, ZyNetwork::Delivery Delivery, ConstSpan<Byte> Message)
-    {
-        Reader Input(Message);
-
-        // The serving side hears a waiting peer's ticket and then the game's messages, the following side only frames.
-        if (mOwner.mPublisher)
-        {
-            const UInt64 Peer = Link.GetValue();
-
-            if (const Ptr<Knock> Waiting = mKnocks.Find(Peer))
-            {
-                // Only the first message is a ticket, and one turned away is heard no more while it goes.
-                if (Exchange(Waiting->Shown, true))
-                {
-                    return;
-                }
-
-                const Bool Knocked = Input.Read<UInt8>() == static_cast<UInt8>(Opcode::Knock);
-                const Bool Fits    = Input.GetAvailable() <= kTicket;
-                const ConstSpan<Byte> Ticket(Message.GetData() + Input.GetOffset(), Input.GetAvailable());
-
-                if (Knocked && Fits && mListener->OnKnock(Peer, Ticket))
-                {
-                    Knock Admitted;
-                    mKnocks.Extract(Peer, Admitted);
-                    mListener->OnJoin(mOwner.mPublisher->Admit(Admitted.Link, Admitted.Origin));
-                }
-                else
-                {
-                    mOwner.Part(Link, "Ticket");
-                }
-            }
-            else if (mOwner.mPublisher->GetAddress(Peer))
-            {
-                mListener->OnMessage(Peer, Message);
-            }
-        }
-        else if (mOwner.mSubscriber)
-        {
-            // The serving side's last word says why this side is expelled, and the connection closes behind it.
-            if (Input.Read<UInt8>() == static_cast<UInt8>(Opcode::Expel))
-            {
-                mFarewell = Input.ReadText();
-                return;
-            }
-            mOwner.mSubscriber->Receive(Message);
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Service::Gate::Tick(Real64 Delta)
-    {
-        mKnocks.ForEach([this, Delta](UInt64, Ref<Knock> Waiting)
-        {
-            Waiting.Age += Delta;
-
-            // Let go once, it is heard no more while it goes, as one turned away is.
-            if (Waiting.Age > kMaxKnock && !Exchange(Waiting.Shown, true))
-            {
-                mOwner.Part(Waiting.Link, "Ticket");
-            }
-        });
+        GetHost().GetService<ZyNetwork::Service>()->Send(mLink, ZyNetwork::Delivery::Reliable, mOutput);
     }
 }

@@ -25,13 +25,13 @@ namespace ZyNetwork
     {
     public:
 
-        /// \brief Number of bytes a length prefix takes at the front of each frame.
-        static constexpr UInt kHeader = sizeof(UInt32);
+        /// \brief Maximum number of bytes a length prefix takes at the front of each frame.
+        static constexpr UInt kHeader = 4;
 
         /// \brief Specifies what the front of a pipe holds.
         enum class Front : UInt8
         {
-            Bare,    ///< Not even a length has arrived yet.
+            Bare,    ///< Not even a whole length has arrived yet.
             Partial, ///< A length arrived, with the frame it counts still short.
             Whole,   ///< A frame has entirely arrived, ready to be taken.
             Broken,  ///< A length arrived beyond what any frame may be, so nothing after it can be trusted.
@@ -132,28 +132,39 @@ namespace ZyNetwork
         ZY_INLINE void Frame(UInt32 Length)
         {
             const Span<Byte> Room = Stage(kHeader);
+            UInt             Size = 0;
 
-            Room[0] = static_cast<Byte>(Length);
-            Room[1] = static_cast<Byte>(Length >>  8);
-            Room[2] = static_cast<Byte>(Length >> 16);
-            Room[3] = static_cast<Byte>(Length >> 24);
+            for (; Length > 0x7F; Length >>= 7)
+            {
+                Room[Size++] = static_cast<Byte>(Length | 0x80);
+            }
+            Room[Size++] = static_cast<Byte>(Length);
 
-            Commit(kHeader);
+            Commit(Size);
         }
 
         /// \brief Reads the length prefix waiting at the front, without taking anything.
         ///
-        /// \return The number of bytes the frame at the front says it holds behind its length.
-        ZY_INLINE UInt32 Peek() const
+        /// \param Length Receives the number of bytes the frame at the front says it holds behind its length.
+        /// \return The number of bytes the length takes, or zero when no whole length is waiting.
+        ZY_INLINE UInt Peek(Ref<UInt32> Length) const
         {
-            ZY_ASSERT(GetSize() >= kHeader, "No length is waiting at the front");
+            const ConstPtr<Byte> Data  = GetData();
+            const UInt           Limit = Min(GetSize(), kHeader);
 
-            const ConstPtr<Byte> Data = GetData();
+            Length = 0;
 
-            return static_cast<UInt32>(Data[0])
-                 | static_cast<UInt32>(Data[1]) <<  8
-                 | static_cast<UInt32>(Data[2]) << 16
-                 | static_cast<UInt32>(Data[3]) << 24;
+            for (UInt Index = 0; Index < Limit; ++Index)
+            {
+                const UInt32 Octet = static_cast<UInt32>(Data[Index]);
+                Length |= (Octet & 0x7F) << (Index * 7);
+
+                if (Octet < 0x80)
+                {
+                    return Index + 1;
+                }
+            }
+            return 0;
         }
 
         /// \brief Takes the whole frame waiting at the front, stepping past it.
@@ -163,9 +174,11 @@ namespace ZyNetwork
         {
             ZY_ASSERT(IsWhole(), "No whole frame is waiting at the front");
 
-            const ConstSpan Payload(GetData() + kHeader, Peek());
+            UInt32          Length  = 0;
+            const UInt      Header  = Peek(Length);
+            const ConstSpan Payload(GetData() + Header, Length);
 
-            Consume(kHeader + Payload.GetSize());
+            Consume(Header + Length);
             return Payload;
         }
 
@@ -226,18 +239,20 @@ namespace ZyNetwork
         /// \return The share of the front frame that arrived, or \ref Front::Broken when its length says it never will.
         ZY_INLINE Front Inspect() const
         {
-            if (GetSize() < kHeader)
-            {
-                return Front::Bare;
-            }
+            UInt32     Length = 0;
+            const UInt Header = Peek(Length);
 
-            const UInt32 Length = Peek();
+            // A length that does not end within its most bytes names more than any frame may be.
+            if (Header == 0)
+            {
+                return (GetSize() < kHeader) ? Front::Bare : Front::Broken;
+            }
 
             if (Length > kMaxFrame)
             {
                 return Front::Broken;
             }
-            return (GetSize() >= kHeader + Length) ? Front::Whole : Front::Partial;
+            return (GetSize() >= Header + Length) ? Front::Whole : Front::Partial;
         }
 
         /// \brief Ensures the back has room for the given number of bytes.

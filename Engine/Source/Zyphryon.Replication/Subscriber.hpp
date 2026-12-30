@@ -13,7 +13,6 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "Listener.hpp"
-#include "Locus.hpp"
 #include "Manifest.hpp"
 #include "Replica.hpp"
 #include "Wire.hpp"
@@ -25,220 +24,116 @@
 
 namespace ZyReplication
 {
-    /// \brief Represents the side that follows a world it does not own, applying what the publisher says of it.
-    class Subscriber final
+    /// \brief Represents the following side, which writes what the serving side sends over a world.
+    class Subscriber final : public Retainable<Subscriber>
     {
     public:
 
-        /// \brief Constructs a subscriber over a world, taking in the persistent replicas it already holds.
+        /// \brief Constructs a subscriber writing over a world.
         ///
-        /// \param Scene    The world it follows, outliving the subscriber.
-        /// \param Table    The sealed table of what travels, outliving the subscriber.
-        /// \param Listener The listener told when what this side plays waits for a replica it has not loaded.
-        Subscriber(Ref<ZyScene::Service> Scene, ConstRef<Manifest> Table, ConstRetainer<Listener> Listener);
+        /// \param Scene    The world to write over.
+        /// \param Manifest The components that travel, sealed.
+        /// \param Listener The listener told about messages and what this side plays.
+        Subscriber(Ref<ZyScene::Service> Scene, ConstRef<Manifest> Manifest, ConstRetainer<Listener> Listener);
 
-        /// \brief Applies a frame from the publisher.
+        /// \brief Applies a frame.
         ///
-        /// \param Message The payload, exactly as the publisher sent it.
-        void Receive(ConstSpan<Byte> Message);
+        /// \param Frame The frame, as it arrived.
+        /// \return `true` if every record made sense, `false` once one did not, after which nothing is applied anymore.
+        Bool Receive(ConstSpan<Byte> Frame);
 
-        /// \brief Takes in the persistent replicas loaded since the last call, applying what waited for them.
-        void Refresh();
+        /// \brief Takes in what was loaded from disk since the last call.
+        ///
+        /// \return `true` if the serving side has to send all this side sees once more, `false` otherwise.
+        Bool Refresh();
 
-        /// \brief Finds the entity a replica identifier stands for, letting go of one no longer standing.
+        /// \brief Stops applying records, also those left of a frame being applied, and leaves the world as it is.
+        ZY_INLINE void Stop()
+        {
+            mRejected = true;
+        }
+
+        /// \brief Finds the entity a replica identifier names.
         ///
         /// \param Identifier The identifier the replica travels under.
-        /// \return The entity, or one naming nothing when no living entity carries the identifier.
+        /// \return The entity, or one naming nothing while none is held.
         ZyScene::Entity Find(UInt64 Identifier);
 
-    private:
-
-        /// \brief Represents a message held for a replica this side does not hold yet, its cell not loaded.
-        struct Pending final
+        /// \brief Gets the reason the serving side gave for letting this side go.
+        ///
+        /// \return The reason, or empty when it gave none.
+        ZY_INLINE Text GetReason() const
         {
-            /// The key of the section the message came in, which a leave of that key drops it with.
-            UInt64 Key;
-
-            /// The identifier of the replica the message is about, the one updated or the child arriving.
-            UInt64 Identifier;
-
-            /// The number of messages held up to it, which tells an older one from a newer.
-            UInt64 Turn;
-
-            /// The message, an update of the replica or the arrival of a child beneath it.
-            Opcode Code;
-
-            /// The bytes of the message after its opcode, or of the update's set.
-            Blob   Data;
-        };
-
-        /// \brief Represents a replica this side now holds, whose waiting messages are applied next.
-        struct Landing final
-        {
-            /// The identifier the replica travels under.
-            UInt64 Identifier;
-
-            /// The turn of the arrival it came with, which holds every older update already, or zero for none.
-            UInt64 Since;
-        };
-
-        /// The largest frame a packed one may unpack to, which is the largest the network carries.
-        static constexpr UInt32 kMaxUnpacked = 1024 * 1024;
-
-        /// The most bytes held for replicas this side does not hold yet, past which the publisher is refused.
-        static constexpr UInt32 kMaxHeld     = 4 * kMaxUnpacked;
-
-        /// The most replicas one already held is attached beneath, past which the publisher is refused.
-        static constexpr UInt32 kMaxDepth    = 256;
-
-        /// The most keys this side sees at once, past which the publisher is refused.
-        static constexpr UInt32 kMaxKeys     = 64 * 1024;
-
-        /// \brief Takes in one persistent replica, applying the messages that waited for it.
-        ///
-        /// \param Actor  The entity loaded from disk.
-        /// \param Record The identity it travels under, runtime ones skipped.
-        void Take(ZyScene::Entity Actor, ConstRef<Replica> Record);
-
-        /// \brief Holds a message for a replica this side does not hold yet, refusing the publisher past \ref kMaxHeld.
-        ///
-        /// \param Under      The identifier of the replica it waits for.
-        /// \param Identifier The identifier of the replica it is about.
-        /// \param Code       The message, an update or an arrival.
-        /// \param Bytes      The bytes of the message after its opcode, or of the update's set.
-        void Hold(UInt64 Under, UInt64 Identifier, Opcode Code, ConstSpan<Byte> Bytes);
-
-        /// \brief Applies the messages that waited for a replica this side now holds, from one list instead of nesting.
-        ///
-        /// \param Identifier The identifier the replica travels under, already found by \ref Find.
-        /// \param Since      The turn of the arrival it came with, or zero for a replica loaded from disk.
-        void Release(UInt64 Identifier, UInt64 Since);
-
-        /// \brief Counts a held message off, as it is replayed or dropped.
-        ///
-        /// \param Item The message, still holding its bytes.
-        /// \return `true` if it still counts, `false` for an arrival a later one or a forget made void.
-        ZY_INLINE Bool Discount(ConstRef<Pending> Item)
-        {
-            mHeld -= GetCost(Item.Data.GetSize());
-            return Item.Code != Opcode::Enter || mArrivals.Erase(Item.Identifier, Item.Turn);
-        }
-
-        /// \brief Unpacks a frame packed with LZ4 and applies it, refusing the publisher when it does not unpack whole.
-        ///
-        /// \param Input The message, at its opcode.
-        void Unpack(Ref<Reader> Input);
-
-        /// \brief Applies one message.
-        ///
-        /// \param Input The frame, at the message's opcode.
-        void Dispatch(Ref<Reader> Input);
-
-        /// \brief Applies the greeting, which starts the session over.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnHello(Ref<Reader> Input);
-
-        /// \brief Lets go of a key this side no longer sees, sweeping the world once behind the last of a frame.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnLeave(Ref<Reader> Input);
-
-        /// \brief Opens the section of a key, which also says this side sees it.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnSection(Ref<Reader> Input);
-
-        /// \brief Creates a replica, or overwrites the one already held, landing all it names in one move.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnEnter(Ref<Reader> Input);
-
-        /// \brief Applies what changed on a replica, or on the world for id zero.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnUpdate(Ref<Reader> Input);
-
-        /// \brief Destroys a replica that was destroyed or moved to a key this side does not see.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnForget(Ref<Reader> Input);
-
-        /// \brief Hands the listener the game's message, unless it is one this side's own entity passes over.
-        ///
-        /// \param Input The frame, after the opcode.
-        void OnMessage(Ref<Reader> Input);
-
-        /// \brief Sets who owns a replica, tagging it this side's or another's.
-        ///
-        /// \param Actor The entity whose owner is set.
-        /// \param Peer  The key the owner is known by, or zero for nobody.
-        void Claim(ZyScene::Entity Actor, UInt64 Peer);
-
-        /// \brief Destroys every runtime root under a key this side does not see.
-        ///
-        /// \param Played `true` to destroy what this side plays too, `false` to keep it for its next key.
-        void Clear(Bool Played);
-
-        /// \brief Destroys a replica, letting go of its identifier.
-        ///
-        /// \param Actor The entity destroyed, which must be alive.
-        void Destroy(ZyScene::Entity Actor);
-
-        /// \brief Reads past a set, refusing the publisher when it is not whole.
-        ///
-        /// \param Input The frame, at the set.
-        /// \return The bytes of the set, or none once refused.
-        ConstSpan<Byte> Extract(Ref<Reader> Input);
-
-        /// \brief Applies a set to an entity.
-        ///
-        /// \param Actor   The entity written, the world entity for singletons.
-        /// \param Set     The bytes of the set.
-        /// \param Ignored The components read past whole, which this side keeps as it decided them.
-        void Apply(ZyScene::Entity Actor, ConstSpan<Byte> Set, Mask Ignored);
-
-        /// \brief Checks whether a peer key is this side's.
-        ///
-        /// \param Peer The key a peer is known by, or zero for nobody.
-        /// \return `true` if it names this side, `false` otherwise.
-        ZY_INLINE Bool IsMine(UInt64 Peer) const
-        {
-            return Peer != 0 && Peer == mIdentity;
-        }
-
-        /// \brief Gets what a held message counts against \ref kMaxHeld.
-        ///
-        /// \param Size The bytes of the message.
-        /// \return The bytes, with room for the record kept of it.
-        ZY_INLINE static UInt GetCost(UInt Size)
-        {
-            return Size + sizeof(Pending);
+            return mReason;
         }
 
     private:
 
-        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        /// The most entities a replica may hang beneath, which bounds how deep a walk over them goes.
+        static constexpr UInt32 kDepth = 64;
+
+        /// \brief Represents a replica this side holds.
+        struct Held final
+        {
+            /// The entity.
+            ZyScene::Entity Actor;
+
+            /// `true` until all its values were read, `false` once it only needs what changes.
+            Bool            Fresh = true;
+        };
+
+        /// \brief Applies the records of a frame.
+        ///
+        /// \param Input The reader over the records.
+        /// \return `true` if every one made sense, `false` at the first that did not.
+        Bool Apply(Ref<Reader> Input);
+
+        /// \brief Applies a record that concerns no replica.
+        ///
+        /// \param Type  The kind of note.
+        /// \param Input The reader, behind the opening of the record, left after it.
+        /// \return `true` if the note made sense, `false` otherwise.
+        Bool Heed(Note Type, Ref<Reader> Input);
+
+        /// \brief Puts a replica where a record tells it hangs, making it when it is not held, and reads its values.
+        ///
+        /// \param Identifier The identifier of the replica.
+        /// \param Input      The reader over the record, at the archetype.
+        /// \return `true` if the record made sense, `false` otherwise.
+        Bool Place(UInt64 Identifier, Ref<Reader> Input);
+
+        /// \brief Marks a replica as this side's to steer or another's.
+        ///
+        /// \param Actor The replica.
+        /// \param Peer  The key of the peer that owns it, or zero for none.
+        void Award(ZyScene::Entity Actor, UInt64 Peer);
+
+        /// \brief Takes in the persistent replicas that landed since the last call.
+        void Land();
+
+        /// \brief Checks whether what hangs from an entity goes no deeper than allowed.
+        ///
+        /// \param Actor The entity.
+        /// \param Room  The number of entities that may hang one beneath another.
+        /// \return `true` if it goes no deeper, `false` otherwise.
+        static Bool IsShallow(ZyScene::Entity Actor, UInt32 Room);
+
+    private:
+
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Ref<ZyScene::Service>                  mScene;
         ConstRef<Manifest>                     mManifest;
         Retainer<Listener>                     mListener;
-        Table<UInt64, ZyScene::Entity>         mReplicas;
-        Bag<UInt64>                            mKeys;
-        Table<UInt64, Sequence<Pending>>       mPending;
-        Table<UInt64, UInt64>                  mArrivals;
-        UInt                                   mHeld;
-        UInt64                                 mTurn;
-        UInt64                                 mSince;
-        Sequence<Landing>                      mReleases;
-        ZyScene::Cursor<ZyScene::Set<Replica>> mLanded;
-        ZyScene::Query                         mRoots;
-        Sequence<Byte>                         mUnpacked;
-        UInt64                                 mIdentity;
-        UInt64                                 mSection;
-        Bool                                   mAccepted;
+        ZyScene::Cursor<ZyScene::Set<Replica>> mLandings;
+        Table<UInt64, Held>                    mReplicas;
+        History                                mPast;
+        Writer                                 mStream;
+        Str                                    mReason;
+        UInt64                                 mPeer;
+        Bool                                   mSkipped;
+        Bool                                   mStale;
         Bool                                   mRejected;
-        Bool                                   mSwept;
     };
 }

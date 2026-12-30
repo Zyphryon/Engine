@@ -27,440 +27,472 @@
 
 namespace ZyReplication
 {
-    /// \brief Represents the side that owns the world and tells every peer what it sees of it.
+    /// \brief Represents the serving side, which sends each peer the difference between what it knows and should see.
     class Publisher final
     {
     public:
 
-        /// \brief Constructs a publisher over a world, taking in every replica it already holds.
+        /// \brief Constructs a publisher of everything in a world that holds a \ref Locus.
         ///
-        /// \param Scene   The world it publishes, outliving the publisher.
-        /// \param Jobs    The job service frames are assembled on, outliving the publisher.
-        /// \param Network The network service frames are sent through, outliving the publisher.
-        /// \param Table   The sealed table of what travels, outliving the publisher.
+        /// \param Scene    The world to publish.
+        /// \param Jobs     The service the frames are built on.
+        /// \param Network  The service the frames are sent through.
+        /// \param Manifest The components that travel, sealed.
         Publisher(
             Ref<ZyScene::Service>   Scene,
             Ref<ZyJob::Service>     Jobs,
             Ref<ZyNetwork::Service> Network,
-            ConstRef<Manifest>      Table);
+            ConstRef<Manifest>      Manifest);
 
-        /// \brief Takes on a peer reached through the network.
+        /// \brief Takes in a peer, which sees the world entity alone at first.
         ///
-        /// \param Link   The connection the peer is reached through, whose value becomes its key.
-        /// \param Origin The address the peer connects from.
-        /// \return The key the peer is known by, as \ref ZyNetwork::Connection::GetValue derives it.
-        UInt64 Admit(ZyNetwork::Connection Link, ConstRef<ZyNetwork::Address> Origin);
+        /// \param Link The connection the peer is reached through.
+        /// \return The key the peer is known by.
+        UInt64 Admit(ZyNetwork::Connection Link);
 
-        /// \brief Drops a peer and every key it saw.
+        /// \brief Forgets a peer, admitted or not, after telling it why.
         ///
-        /// \param Peer The key the peer is known by.
-        /// \return The connection the peer was reached through, or an invalid one when it was not admitted.
-        ZyNetwork::Connection Expel(UInt64 Peer);
-
-        /// \brief Gets where a peer connects from.
-        ///
-        /// \param Peer The key the peer is known by.
-        /// \return The address, or `nullptr` when no peer holds the key.
-        ZY_INLINE ConstPtr<ZyNetwork::Address> GetAddress(UInt64 Peer) const
-        {
-            const ConstPtr<Unique<Session>> Found = mSessions.Find(Peer);
-            return Found ? AddressOf((* Found)->Origin) : nullptr;
-        }
+        /// \param Link   The connection the peer is reached through.
+        /// \param Reason The reason the peer is told, or empty to tell none.
+        void Expel(ZyNetwork::Connection Link, Text Reason = Text::Empty());
 
         /// \brief Replaces the keys a peer sees.
         ///
         /// \param Peer The key the peer is known by.
-        /// \param Keys The interest keys it sees from here on, the global and private ones implied.
+        /// \param Keys The interest keys it sees from here on, the cells of what it owns implied.
         void Subscribe(UInt64 Peer, ConstSpan<UInt64> Keys);
 
-        /// \brief Sends every peer what changed since the last publish, once the world has moved for the tick.
-        void Publish();
-
-        /// \brief Hands a peer the game's message with its next frame, after what changed in the world before it.
+        /// \brief Sends a peer all it sees once more, after it missed some of it.
         ///
-        /// \param Peer    The key the peer is known by, nobody receiving it when the peer was not admitted.
-        /// \param Message The payload, up to \ref kMaxChunk bytes, a longer one dropped and logged.
+        /// \param Peer The key the peer is known by.
+        void Renew(UInt64 Peer);
+
+        /// \brief Sends a message to a peer, behind its next frame.
+        ///
+        /// \param Peer    The key the peer is known by.
+        /// \param Message The payload.
         void Post(UInt64 Peer, ConstSpan<Byte> Message);
 
-        /// \brief Hands the game's message to the peers that see an entity, with their next frame after what changed.
+        /// \brief Sends a message to the peers that see an entity, behind their next frame.
         ///
-        /// \param Actor    The entity it is about, the world for every peer, and none hears of one never published.
+        /// \param Actor    The entity it is about, the world entity to reach every peer.
         /// \param Audience The peers that receive the message, as they would a component of the entity.
-        /// \param Message  The payload, up to \ref kMaxChunk bytes, a longer one dropped and logged.
+        /// \param Message  The payload.
         void Post(ZyScene::Entity Actor, Audience Audience, ConstSpan<Byte> Message);
 
-        /// \brief Reads every pull list, marking in the trackers what changed.
+        /// \brief Takes in every change made so far.
         ///
-        /// \param Restoring `true` right after a load, whose values mark nothing, `false` otherwise.
-        /// \param Whole     `true` to read the changes of rated components whose turn has not come, `false` otherwise.
-        void Read(Bool Restoring, Bool Whole);
+        /// \param Loaded `true` when the peers load the same from disk, `false` when the changes have to travel.
+        void Gather(Bool Loaded);
 
-        /// \brief Finds the entity a replica identifier stands for.
+        /// \brief Sends every peer what changed since the last call.
+        void Publish();
+
+        /// \brief Checks whether any peer sees an entity.
         ///
-        /// \param Identifier The identifier the replica travels under.
-        /// \return The entity, or one naming nothing when no living entity carries the identifier.
+        /// \param Actor The entity, alive or destroyed since the last publish.
+        /// \return `true` if a peer sees it, `false` if none does or it was never published.
+        Bool IsWatched(ZyScene::Entity Actor) const;
+
+        /// \brief Finds the entity that travels under an identifier.
+        ///
+        /// \param Identifier The identifier of the replica.
+        /// \return The entity, or one naming nothing when none does.
         ZyScene::Entity Find(UInt64 Identifier) const;
 
-        /// \brief Checks whether any peer sees a replica, which is whether one sees the key it was published under.
-        ///
-        /// \param Actor The entity, alive or just destroyed.
-        /// \return `true` when a peer sees it, `false` when none does or it was never published.
-        Bool IsWatched(ZyScene::Entity Actor);
-
     private:
 
-        /// \brief Represents messages written back to back, and the places a section may be cut between them.
-        struct Block final
-        {
-            /// The messages, each opening with its opcode.
-            Writer           Bytes;
+        /// The bit of a cell whose members the peer was sent before.
+        static constexpr UInt8  kKnown = 1;
 
-            /// The offsets a section may be cut at, each the start of a message, in ascending order.
-            Sequence<UInt32> Cuts;
+        /// The bit of a cell the peer sees.
+        static constexpr UInt8  kSeen  = 2;
+
+        /// The cell of the world entity, which every peer sees.
+        static constexpr UInt32 kWorld = 1;
+
+        /// The bytes past which a frame is sent and the next one opened.
+        static constexpr UInt32 kFrame = 1u << 15;
+
+        /// The seconds of real time between two tellings of the clock to a peer.
+        static constexpr Real64 kBeat  = 0.5;
+
+        /// \brief Represents an entity that travels.
+        struct Body final
+        {
+            /// The entity.
+            ZyScene::Entity Actor;
+
+            /// The identifier it travels under, zero for the world entity.
+            UInt64          Identifier = 0;
+
+            /// The key of the peer that owns it, or zero for none.
+            UInt64          Owner      = 0;
+
+            /// The components that changed since the last publish.
+            Mask            Dirty;
+
+            /// The components that differ from what a peer starts with, its archetype or its copy on disk.
+            Mask            Diverged;
+
+            /// The components the peers that see it hold already, which then receive only what they changed.
+            Mask            Held;
+
+            /// The nearest replica it hangs from, or zero for none.
+            UInt32          Above      = 0;
+
+            /// The cell it stands in, or zero for none.
+            UInt32          Cell       = 0;
+
+            /// The cell the peers knew it in after the last publish, or zero for none.
+            UInt32          Was        = 0;
+
+            /// The member after it in its cell, where what hangs from it follows, or zero at the end.
+            UInt32          Next       = 0;
+
+            /// The member before it in its cell, or zero at the front.
+            UInt32          Prior      = 0;
+
+            /// `true` while it waits in the list of what changed, `false` otherwise.
+            Bool            Touched    = false;
+
+            /// `true` while it may have moved and waits to be placed, `false` otherwise.
+            Bool            Moved      = false;
+
+            /// `true` if its parent or owner changed since the last publish, `false` if both stayed.
+            Bool            Placed     = false;
+
+            /// `true` if its parent or owner is not the one it was loaded with, `false` otherwise.
+            Bool            Adrift     = false;
+
+            /// `true` until its first publish, `false` after.
+            Bool            Fresh      = true;
+
+            /// `true` if it is gone and only waits to be told, `false` while it stands.
+            Bool            Dead       = false;
+
+            /// \brief Checks whether both sides load it from disk.
+            ///
+            /// \return `true` if it is persistent, `false` if only a frame makes it.
+            ZY_INLINE Bool IsPersistent() const
+            {
+                return (Identifier & kPersistent) != 0;
+            }
         };
 
-        /// \brief Represents what the publisher remembers about a replica between two publishes.
-        struct Tracker final
+        /// \brief Represents everything that stands under one interest key.
+        struct Cell final
         {
-            /// The identifier in the world of the entity holding the tracker, zero for a free slot.
-            UInt64 Actor      = 0;
+            /// The key, or zero for the cell of the world entity and one that is free.
+            UInt64 Key      = 0;
 
-            /// The key the replica was last published under, zero before its first publish.
-            UInt64 Key        = 0;
+            /// The first member, or zero for none.
+            UInt32 First    = 0;
 
-            /// The identifier the replica travels under, zero for the world, whose singletons it marks.
-            UInt64 Identifier = 0;
+            /// The number of peers that see it.
+            UInt32 Watchers = 0;
 
-            /// The identifier of the replica it is attached to, zero for a root.
-            UInt64 Parent     = 0;
-
-            /// The components changed since the last publish.
-            Mask   Dirty;
-
-            /// The components lost since the last publish.
-            Mask   Dropped;
-
-            /// The components of a persistent replica that departed from disk, changed or removed alike.
-            Mask   Diverged;
-
-            /// `true` when the replica already waits in line for the next publish, `false` otherwise.
-            Bool   Queued     = false;
-
-            /// `true` when the replica has to arrive whole again, as it does after changing owner, `false` otherwise.
-            Bool   Reenter    = false;
-
-            /// `true` when the replica stands under a key of its own, `false` for a child under its root's.
-            Bool   Root       = false;
-
-            /// `true` when its locus landed or was told changed since its last publish, `false` while it held still.
-            Bool   Moved      = false;
+            /// The page of what changed in it since the last publish, or zero for none.
+            UInt32 Page     = 0;
         };
 
-        /// \brief Represents one interest key's traffic for a tick and the replicas standing under it.
-        struct Channel final
+        /// \brief Represents a member that came into a cell, written for who knew it before and who did not.
+        struct Arrival final
         {
-            /// The messages written for this key during the tick, which every subscriber reads.
-            Block       Stream;
+            /// The cell it was known in before, or zero for none.
+            UInt32 Was;
 
-            /// The whole of what stands under the key, built once per tick for the peers that start seeing it.
-            Block       Catchup;
+            /// The first byte of what changed for a peer that knew it.
+            UInt32 Start;
 
-            /// The replicas standing under the key, roots and children alike, by their identifier in the world.
-            Bag<UInt64> Members;
+            /// The first byte of its whole record for a peer that did not, behind the last byte of what changed.
+            UInt32 Middle;
 
-            /// The number of peers that see the key.
-            UInt32      Subscribers = 0;
+            /// The byte behind the last one.
+            UInt32 End;
         };
 
-        /// \brief Represents one peer, the keys it sees and the frames built for it this tick.
+        /// \brief Represents a message about an entity.
+        struct Letter final
+        {
+            /// The entity.
+            ZyScene::Entity Actor;
+
+            /// The body of the entity, or zero while it has none.
+            UInt32          Body;
+
+            /// The key of the peer left out, or zero for none.
+            UInt64          Except;
+
+            /// The first byte of the message.
+            UInt32          Start;
+
+            /// The number of bytes of the message.
+            UInt32          Size;
+        };
+
+        /// \brief Represents what changed in a cell since the last publish, written once for every peer that sees it.
+        struct Page final
+        {
+            /// The cell.
+            UInt32            Cell   = 0;
+
+            /// `true` if a peer needs the whole cell, `false` if every one knows it.
+            Bool              Wanted = false;
+
+            /// The records of the page, with the changes of the members that stayed first.
+            Writer            Bytes;
+
+            /// The byte behind the changes of the members that stayed, where their whole records follow when wanted.
+            UInt32            Middle = 0;
+
+            /// The byte behind the whole records of the members that stayed.
+            UInt32            End    = 0;
+
+            /// The members that came.
+            Sequence<Arrival> Arrivals;
+
+            /// The bodies of the members that left.
+            Sequence<UInt32>  Losses;
+        };
+
+        /// \brief Represents a cell a peer sees, or saw until the last publish.
+        struct Slot final
+        {
+            /// The cell.
+            UInt32 Cell;
+
+            /// `true` while a key of the peer names it, `false` otherwise.
+            Bool   Watched = false;
+
+            /// `true` while something the peer owns stands in it, `false` otherwise.
+            Bool   Own     = false;
+
+            /// `true` once the peer was sent what stands in it, `false` before.
+            Bool   Known   = false;
+
+            /// \brief Checks whether the peer sees the cell.
+            ///
+            /// \return `true` if it does, `false` if it has to be told that it does not any more.
+            ZY_INLINE Bool IsSeen() const
+            {
+                return Watched || Own;
+            }
+        };
+
+        /// \brief Represents a peer and what it knows.
         struct Session final
         {
-            /// The connection the peer is reached through, whose value is the key the peer is known by.
+            /// The connection the peer is reached through.
             ZyNetwork::Connection Link;
 
-            /// The address the peer connects from.
-            ZyNetwork::Address    Origin;
+            /// The cells the peer sees, the one of the world entity first.
+            Sequence<Slot>        Slots;
 
-            /// The interest keys the peer sees.
-            Bag<UInt64>           Keys;
+            /// The bodies of the entities the peer owns.
+            Sequence<UInt32>      Owned;
 
-            /// The keys the peer started seeing since its last frame.
-            Sequence<UInt64>      Fresh;
+            /// The messages to the peer alone, each behind its length.
+            Writer                Mail;
 
-            /// The keys the peer stopped seeing since its last frame.
-            Sequence<UInt64>      Departed;
+            /// The last bytes sent to the peer.
+            History               Past;
 
-            /// The messages only this peer receives, as the owner of what they name.
-            Block                 Private;
+            /// The real time in seconds the peer is next told the clock at, or zero before its first frame.
+            Real64                Beat    = 0.0;
 
-            /// The frame being built, behind the clock it opens with.
-            Writer                Frame;
+            /// The speed of the clock the peer was told last.
+            Real32                Speed   = 0.0f;
 
-            /// The sealed frames of the tick back to back, each packed or as it was built.
-            Writer                Out;
+            /// `true` while the cells the peer sees may have changed, `false` otherwise.
+            Bool                  Shifted = false;
 
-            /// The end of each sealed frame in \ref Out.
-            Sequence<UInt32>      Ends;
+            /// `true` to send all the peer sees once more, `false` to send only what changed.
+            Bool                  Stale   = false;
 
-            /// The key of the last section in the frame being built, which the next one is told from.
-            UInt64                Section = kGlobal;
-
-            /// `true` once the peer was greeted, `false` before its first frame.
-            Bool                  Greeted = false;
+            /// \brief Checks whether the peer has to be sent all that stands in a cell.
+            ///
+            /// \param Entry The place of the cell in what the peer sees.
+            /// \return `true` if it was never sent or asked for once more, `false` otherwise.
+            ZY_INLINE Bool IsWanting(ConstRef<Slot> Entry) const
+            {
+                return !Entry.Known || (Stale && Entry.Cell != kWorld);
+            }
         };
 
-        /// The bytes a frame header takes, its opcode, the clock and its multiplier.
-        static constexpr UInt32 kHeader    = sizeof(UInt8) + sizeof(Real64) + sizeof(Real32);
-
-        /// The bytes a packed frame opens with, its opcode and the size it unpacks to.
-        static constexpr UInt32 kPacked    = sizeof(UInt8) + sizeof(UInt32);
-
-        /// The bytes a stream piece and a frame are cut at, always between two messages.
-        static constexpr UInt32 kMaxChunk  = 32 * 1024;
-
-        /// The seconds of real time between two frames to a peer that has nothing new.
-        static constexpr Real64 kHeartbeat = 1.0;
-
-        /// \brief Finds the tracker of a replica, by the entity's slot rather than a lookup.
+        /// \brief Finds the body of an entity.
         ///
-        /// \param Actor The entity, alive or just destroyed.
-        /// \return The tracker, or null when the entity is not tracked.
-        ZY_INLINE Ptr<Tracker> Track(ZyScene::Entity Actor)
+        /// \param Actor The entity.
+        /// \return The place of the body, or zero for none.
+        UInt32 Find(ZyScene::Entity Actor) const;
+
+        /// \brief Finds or makes the body of an entity.
+        ///
+        /// \param Actor  The entity.
+        /// \param Loaded `true` if the peers load the same from disk, `false` if it has to travel.
+        /// \return The place of the body, or zero for an entity that never travels.
+        UInt32 Enroll(ZyScene::Entity Actor, Bool Loaded);
+
+        /// \brief Puts a body into the list of what changed.
+        ///
+        /// \param Index The place of the body.
+        void Touch(UInt32 Index);
+
+        /// \brief Puts a body into the list of what changed, as one that may have moved.
+        ///
+        /// \param Index The place of the body.
+        void Stir(UInt32 Index);
+
+        /// \brief Works out what a body hangs from, who owns it and which cell it stands in.
+        ///
+        /// \param Index The place of the body, passed over when neither it nor what it hangs from may have moved.
+        void Place(UInt32 Index);
+
+        /// \brief Hands a body to the peer its entity names as the owner.
+        ///
+        /// \param Index The place of the body.
+        /// \param Owner The key of the peer, or zero for none.
+        void Award(UInt32 Index, UInt64 Owner);
+
+        /// \brief Moves a body from the members of its cell to those of another.
+        ///
+        /// \param Index The place of the body.
+        /// \param Cell  The cell, or zero for none.
+        /// \param After The member of the cell it goes behind, or zero to go to the front.
+        void Link(UInt32 Index, UInt32 Cell, UInt32 After);
+
+        /// \brief Checks whether a body goes wherever the one it hangs from goes.
+        ///
+        /// \param Body The body.
+        /// \return `true` if it does, `false` if it stands by itself or beneath one that is persistent.
+        ZY_INLINE Bool IsCarried(ConstRef<Body> Body) const
         {
-            const UInt32 Slot = static_cast<UInt32>(Actor.GetID());
-            return Slot < mTrackers.GetSize() && mTrackers[Slot].Actor == Actor.GetID()
-                ? AddressOf(mTrackers[Slot])
-                : nullptr;
+            return Body.Above && !mBodies[Body.Above].IsPersistent();
         }
 
-        /// \brief Gets the tracker of an entity, making a blank one when it has none.
+        /// \brief Checks whether a peer that loses a body has to be told so.
         ///
-        /// \param Actor The entity, which must be alive.
-        /// \return The tracker, valid until another is made.
-        ZY_INLINE Ref<Tracker> Enlist(ZyScene::Entity Actor)
+        /// \param Body The body.
+        /// \return `true` if it has, `false` if it keeps the body or drops it along with the one it hangs from.
+        ZY_INLINE Bool IsTold(ConstRef<Body> Body) const
         {
-            const UInt32 Slot = static_cast<UInt32>(Actor.GetID());
-            mTrackers.Expand(Slot + 1);
-
-            // A slot an earlier entity left is taken over whole.
-            if (mTrackers[Slot].Actor != Actor.GetID())
-            {
-                mTrackers[Slot]       = Tracker();
-                mTrackers[Slot].Actor = Actor.GetID();
-            }
-            return mTrackers[Slot];
+            const Bool Follows = !Body.Placed && IsCarried(Body) && (!Body.Dead || mBodies[Body.Above].Dead);
+            return !Body.IsPersistent() && !Follows;
         }
 
-        /// \brief Takes in an entity whose locus landed or changed, giving a new replica its identifier.
-        ///
-        /// \param Actor The entity holding the locus, skipped when dead or kept to one side.
-        void Place(ZyScene::Entity Actor);
-
-        /// \brief Puts a replica in line for the next publish, once.
-        ///
-        /// \param Actor    The entity the tracker belongs to.
-        /// \param Tracking The tracker, marked as waiting in line.
-        void Enqueue(ZyScene::Entity Actor, Ref<Tracker> Tracking);
-
-        /// \brief Takes a replica off the wire, so its key's subscribers forget it, and drops its tracker.
-        ///
-        /// \param Actor    The entity that lost its locus or its life.
-        /// \param Tracking The tracker of the entity, blank once this returns.
-        void Retire(ZyScene::Entity Actor, Ref<Tracker> Tracking);
-
-        /// \brief Moves one replica in line into its channels, as an arrival, a move or what it changed.
-        ///
-        /// \param Actor The entity taken off the line, skipped when it died or is no longer tracked.
-        void Process(ZyScene::Entity Actor);
-
-        /// \brief Publishes a replica for the first time under a key, with its subtree.
-        ///
-        /// \param Actor    The entity arriving.
-        /// \param Tracking The tracker of the entity, published under the key once this returns.
-        /// \param Key      The interest key it stands under.
-        /// \param Parent   The identifier of the replica it is attached to, zero for a root.
-        void Arrive(ZyScene::Entity Actor, Ref<Tracker> Tracking, UInt64 Key, UInt64 Parent);
-
-        /// \brief Takes a replica out of the key it was under, telling that key's peers where it went.
-        ///
-        /// \param Actor    The entity leaving, dropped from the old key's members.
-        /// \param Tracking The tracker of the entity, still holding the key it leaves.
-        /// \param Key      The interest key it moves under, which peers that also watch it keep the replica in.
-        void Depart(ZyScene::Entity Actor, ConstRef<Tracker> Tracking, UInt64 Key);
-
-        /// \brief Writes a replica whole into its channel, with its owner's part to its owner.
-        ///
-        /// \param Target   The channel of the key it stands under, left unwritten while no peer sees it.
-        /// \param Actor    The entity written.
-        /// \param Tracking The tracker of the entity, left with nothing waiting.
-        void Reveal(Ref<Channel> Target, ZyScene::Entity Actor, Ref<Tracker> Tracking);
-
-        /// \brief Writes what a replica changed or lost into its channel and its owner's private stream.
-        ///
-        /// \param Actor    The entity written.
-        /// \param Tracking The tracker of the entity, left with nothing waiting.
-        void Broadcast(ZyScene::Entity Actor, Ref<Tracker> Tracking);
-
-        /// \brief Hands every descendant travelling in an entity's channel to a callback, parents first.
-        ///
-        /// \param Actor The entity whose children are walked, itself not handed.
-        /// \param Visit The callable, taking each descendant, never a root beneath nor a part.
-        template<typename Callable>
-        ZY_INLINE void Descend(ZyScene::Entity Actor, AnyRef<Callable> Visit)
-        {
-            Actor.Children([this, &Visit](ZyScene::Entity Child)
-            {
-                // A root beneath stands under its own key, and parts come with the peer's archetype.
-                if (!IsRoot(Child) && !Child.IsPart())
-                {
-                    Visit(Child);
-                    Descend(Child, Visit);
-                }
-            });
-        }
-
-        /// \brief Builds and hands out every peer's frames.
-        ///
-        /// \param Time The world's clock, which every frame opens with.
-        void Deliver(ConstRef<ZyScene::Clock> Time);
-
-        /// \brief Builds a peer's frames from channels that no longer change this tick, on any worker.
-        ///
-        /// \param Peer      The session whose frames are built.
-        /// \param Time      The world's clock, which every frame opens with.
-        /// \param Heartbeat `true` to send a frame even when it carries nothing, `false` otherwise.
-        void Assemble(Ref<Session> Peer, ConstRef<ZyScene::Clock> Time, Bool Heartbeat);
-
-        /// \brief Builds a key's catch-up once per tick, with the owner's part to each owner starting to see it.
-        ///
-        /// \param Key The interest key, or \ref kGlobal for the world's singletons.
-        void Catchup(UInt64 Key);
-
-        /// \brief Writes a replica whole, with everything its key's subscribers receive.
-        ///
-        /// \param Output   The stream the arrival goes into.
-        /// \param Actor    The entity written.
-        /// \param Tracking The tracker of the entity, naming its identifier and parent.
-        void WriteEnter(Ref<Block> Output, ZyScene::Entity Actor, ConstRef<Tracker> Tracking);
-
-        /// \brief Writes an update of some components.
-        ///
-        /// \param Output     The stream the update goes into.
-        /// \param Identifier The identifier the replica travels under, or zero for the world.
-        /// \param Actor      The entity written, the world entity for singletons.
-        /// \param Wanted     The components to write, named gone when the entity does not hold them.
-        /// \param Dropped    The components the entity lost, named gone unless it holds them again.
-        /// \param Delta      The components the peers hold, written as what they changed since their last delta.
-        void WriteUpdate(
-            Ref<Block>      Output,
-            UInt64          Identifier,
-            ZyScene::Entity Actor,
-            Mask            Wanted,
-            Mask            Dropped,
-            Mask            Delta);
-
-        /// \brief Gets the channel of a key, taking over a spare one or creating it when needed.
+        /// \brief Finds or makes the cell of a key.
         ///
         /// \param Key The interest key.
-        /// \return The channel, whose address holds while it stands.
-        Ref<Channel> GetChannel(UInt64 Key);
+        /// \return The cell.
+        UInt32 Locate(UInt64 Key);
 
-        /// \brief Finds the channel of a key without creating it, safe to call on any worker.
+        /// \brief Gives a cell back once nothing stands in it and no peer sees it.
         ///
-        /// \param Key The interest key.
-        /// \return The channel, or null when nothing stands under the key and nobody sees it.
-        Ptr<Channel> FindChannel(UInt64 Key);
+        /// \param Index The cell.
+        void Release(UInt32 Index);
 
-        /// \brief Finds the session of a peer.
+        /// \brief Finds or makes the slot of a cell.
         ///
-        /// \param Peer The key the peer is known by, or zero for nobody.
-        /// \return The session, or null when the peer was not admitted.
-        Ptr<Session> FindSession(UInt64 Peer);
+        /// \param Session The peer that sees the cell.
+        /// \param Cell    The cell.
+        /// \return The slot.
+        Ref<Slot> See(Ref<Session> Session, UInt32 Cell);
 
-        /// \brief Finds the session of a replica's owner while it sees a key.
+        /// \brief Gets the page of a cell.
         ///
-        /// \param Actor The entity whose owner is looked for.
-        /// \param Key   The interest key the replica stands under.
-        /// \return The session, or null when nobody owns it, or its owner was not admitted or does not see the key.
-        Ptr<Session> FindOwner(ZyScene::Entity Actor, UInt64 Key);
+        /// \param Cell The cell.
+        /// \return The page, which holds until the next one is asked for.
+        Ref<Page> GetPage(UInt32 Cell);
 
-        /// \brief Gets the identifier of the nearest replicated ancestor.
-        ///
-        /// \param Actor The entity whose ancestors are walked.
-        /// \return The identifier, or zero for a root.
-        UInt64 GetParentOf(ZyScene::Entity Actor);
+        /// \brief Works out everything the pages need to be written and the frames to be put together.
+        void Arrange();
 
-        /// \brief Starts a message in a stream, cutting before it once the piece since the last cut fills a chunk.
+        /// \brief Works out the cells a peer sees after its keys or the place of what it owns changed.
         ///
-        /// \param Output The stream the message goes into.
-        /// \param Code   The opcode of the message.
-        /// \return The writer the rest of the message goes into.
-        static Ref<Writer> Open(Ref<Block> Output, Opcode Code);
+        /// \param Session The peer.
+        void Attend(Ref<Session> Session);
 
-        /// \brief Starts a message in a frame, first sealing the frame when the message would take it past a chunk.
+        /// \brief Writes the records of a page.
         ///
-        /// \param Peer   The session whose frame the message goes into.
-        /// \param Code   The opcode of the message.
-        /// \param Needed The bytes the message carries after its opcode.
-        static void Begin(Ref<Session> Peer, Opcode Code, UInt32 Needed);
+        /// \param Page The page.
+        void Compose(Ref<Page> Page);
 
-        /// \brief Seals the frame being built into the tick's frames, packed with LZ4 when that shrinks it.
+        /// \brief Writes the record of a body, or nothing when there is nothing to tell.
         ///
-        /// \param Peer The session whose frame is sealed, left with a frame holding only its clock.
-        static void Seal(Ref<Session> Peer);
+        /// \param Output   The writer to append to.
+        /// \param Body     The body.
+        /// \param Placed   `true` to tell where it hangs and whose it is, `false` to write its components alone.
+        /// \param Whole    `true` to write all it is, `false` to write what changed since the last publish.
+        /// \param Audience The components that may be written.
+        void Record(Ref<Writer> Output, Ref<Body> Body, Bool Placed, Bool Whole, Mask Audience) const;
 
-        /// \brief Writes a channel's messages as one section per piece, which a new key gets even when empty.
+        /// \brief Puts together and sends what a peer has to be told.
         ///
-        /// \param Peer     The session whose frames the section goes into.
-        /// \param Key      The interest key of the section.
-        /// \param Messages The messages, cut where they mark.
-        static void WriteSection(Ref<Session> Peer, UInt64 Key, ConstRef<Block> Messages);
+        /// \param Session The peer.
+        void Assemble(Ref<Session> Session);
 
-        /// \brief Writes the game's message, which one peer may be told to pass over.
+        /// \brief Writes who the peer is on its first frame, and what time it is.
         ///
-        /// \param Output  The stream the message goes into.
-        /// \param Skipped The key of the peer that passes over it, or zero for none.
-        /// \param Message The payload, up to \ref kMaxChunk bytes, a longer one dropped and logged.
-        static void WriteMessage(Ref<Block> Output, UInt64 Skipped, ConstSpan<Byte> Message);
+        /// \param Session The peer.
+        /// \param Stream  The frame.
+        void Greet(Ref<Session> Session, Ref<Writer> Stream);
 
-        /// \brief Gets the key a replica stands under, its own or its root's.
+        /// \brief Writes what came and changed in the cells a peer sees.
         ///
-        /// \param Actor The entity whose ancestors are walked.
-        /// \return The key, or zero while it stands under none.
-        static UInt64 GetKey(ZyScene::Entity Actor);
+        /// \param Session The peer.
+        /// \param Sights  The \ref kKnown and \ref kSeen bits the peer has for each cell.
+        /// \param Stream  The frame.
+        void Show(Ref<Session> Session, ConstSpan<UInt8> Sights, Ref<Writer> Stream);
 
-        /// \brief Checks whether an entity stands under a key of its own.
+        /// \brief Writes what a peer does not see any more.
         ///
-        /// \param Actor The entity checked.
-        /// \return `true` for a root, `false` for a child or an entity with no locus.
-        static Bool IsRoot(ZyScene::Entity Actor);
+        /// \param Session The peer.
+        /// \param Sights  The \ref kKnown and \ref kSeen bits the peer has for each cell.
+        /// \param Stream  The frame.
+        void Hide(ConstRef<Session> Session, ConstSpan<UInt8> Sights, Ref<Writer> Stream);
 
-        /// \brief Gets the peer that owns a replica.
+        /// \brief Writes a message, sending the frame first once it is full.
         ///
-        /// \param Actor The entity checked.
-        /// \return The key of the peer, or zero for nobody.
-        static UInt64 GetOwner(ZyScene::Entity Actor);
+        /// \param Session The peer.
+        /// \param Stream  The frame.
+        /// \param Message The payload.
+        void Tell(Ref<Session> Session, Ref<Writer> Stream, ConstSpan<Byte> Message);
+
+        /// \brief Sends a frame and opens the next one.
+        ///
+        /// \param Session The peer.
+        /// \param Stream  The frame, passed over when it is empty.
+        void Send(Ref<Session> Session, Ref<Writer> Stream);
+
+        /// \brief Forgets what changed once every peer was told.
+        void Finish();
 
     private:
 
-        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+        // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Ref<ZyScene::Service>          mScene;
         Ref<ZyJob::Service>            mJobs;
         Ref<ZyNetwork::Service>        mNetwork;
         ConstRef<Manifest>             mManifest;
-        Table<UInt64, Unique<Session>> mSessions;
-        Table<UInt64, Unique<Channel>> mChannels;
-        Sequence<Unique<Channel>>      mSpares;
-        Sequence<Tracker>              mTrackers;
-        Table<UInt64, ZyScene::Entity> mReplicas;
-        Sequence<ZyScene::Entity>      mQueue;
-        Sequence<ZyScene::Entity>      mTouched;
-        Sequence<Manifest::Feed>       mFeeds;
         Manifest::Feed                 mLoci;
         Manifest::Feed                 mOwners;
-        UInt64                         mNext;
+        Sequence<Manifest::Feed>       mFeeds;
+        Sequence<Body>                 mBodies;
+        Sequence<UInt32>               mVacantBodies;
+        Sequence<UInt32>               mPlaces;
+        Table<UInt64, UInt32>          mNames;
+        Sequence<Cell>                 mCells;
+        Sequence<UInt32>               mVacantCells;
+        Table<UInt64, UInt32>          mKeys;
+        Sequence<Page>                 mPages;
+        UInt32                         mUsed;
+        Table<UInt64, Unique<Session>> mSessions;
+        Sequence<UInt32>               mTouched;
+        Sequence<Letter>               mLetters;
+        Writer                         mMail;
+        UInt64                         mSerial;
         UInt64                         mTick;
     };
 }

@@ -357,39 +357,34 @@ inline namespace ZyBase
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 LZ4Encode(ConstSpan<Byte> Source, Ptr<Byte> Destination, UInt32 Capacity)
+    template<typename Callable>
+    ZY_INLINE static UInt32 LZ4EncodeFast(
+        ConstSpan<Byte>  Stream,
+        UInt32           Start,
+        Ptr<Byte>        Destination,
+        AnyRef<Callable> Find)
     {
-        ZY_ASSERT(Capacity >= LZ4Bound(Source.GetSize()), "LZ4Encode requires Capacity >= LZ4Bound(Source size)");
-
-        const ConstPtr<Byte> Origin   = Source.GetData();
-        const UInt32         Length   = static_cast<UInt32>(Source.GetSize());
+        const ConstPtr<Byte> Origin   = Stream.GetData();
+        const UInt32         Length   = static_cast<UInt32>(Stream.GetSize());
         const ConstPtr<Byte> InputEnd = Origin + Length;
 
         Ptr<Byte>            Output   = Destination;
-        ConstPtr<Byte>       Anchor   = Origin;
+        ConstPtr<Byte>       Anchor   = Origin + Start;
 
         // Inputs too small to hold a match are emitted verbatim as a single literal run.
-        if (Length >= kLZ4MatchFindMargin + 1)
+        if (Length - Start >= kLZ4MatchFindMargin + 1)
         {
-            // A short input reaches few buckets, so the table is cut to its size and cleared only that far.
-            const UInt32 Log = Min(CountDigitsBinary(Length), kLZ4HashLog);
-
-            UInt32 Table[kLZ4HashSize];
-            Zero(Table, 1u << Log);
-
             const ConstPtr<Byte> MatchFindLimit = InputEnd - kLZ4MatchFindMargin;
             const ConstPtr<Byte> MatchLimit     = InputEnd - kLZ4LastLiterals;
             const ConstPtr<Byte> WildEnd        = Length >= kLZ4WildStride ? InputEnd - kLZ4WildStride : Origin;
 
-            ConstPtr<Byte> Input  = Origin + 1;
+            // An empty table names the first byte of the stream, so that one is never looked for itself.
+            ConstPtr<Byte> Input  = Origin + Max(Start, 1u);
             UInt32         Search = 1 << kLZ4SkipTrigger;
 
             while (Input <= MatchFindLimit)
             {
-                const UInt32   Hash  = LZ4Hash(Input, 32 - Log);
-                ConstPtr<Byte> Match = Origin + Table[Hash];
-
-                Table[Hash] = static_cast<UInt32>(Input - Origin);
+                ConstPtr<Byte> Match = Find(Input);
 
                 // Skip ahead faster the longer we go without a match.
                 if (static_cast<UInt32>(Input - Match) > kLZ4MaxOffset || LZ4Read32(Match) != LZ4Read32(Input))
@@ -426,6 +421,62 @@ inline namespace ZyBase
         LZ4WriteLiterals(Output, Anchor, static_cast<UInt32>(InputEnd - Anchor), Origin);
 
         return static_cast<UInt32>(Output - Destination);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    UInt32 LZ4Encode(ConstSpan<Byte> Source, Ptr<Byte> Destination, UInt32 Capacity)
+    {
+        ZY_ASSERT(Capacity >= LZ4Bound(Source.GetSize()), "LZ4Encode requires Capacity >= LZ4Bound(Source size)");
+
+        // A short input reaches few buckets, so the table is cut to its size and cleared only that far.
+        const UInt32 Log = Min(CountDigitsBinary(Max(static_cast<UInt32>(Source.GetSize()), 1u)), kLZ4HashLog);
+
+        UInt32 Table[kLZ4HashSize];
+        Zero(Table, 1u << Log);
+
+        const ConstPtr<Byte> Origin = Source.GetData();
+
+        return LZ4EncodeFast(Source, 0, Destination, [&Table, Origin, Log](ConstPtr<Byte> Input)
+        {
+            const UInt32         Hash  = LZ4Hash(Input, 32 - Log);
+            const ConstPtr<Byte> Match = Origin + Table[Hash];
+
+            Table[Hash] = static_cast<UInt32>(Input - Origin);
+            return Match;
+        });
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    UInt32 LZ4Encode(
+        Ref<LZ4Index>   Index,
+        ConstSpan<Byte> Stream,
+        UInt32          Start,
+        Ptr<Byte>       Destination,
+        UInt32          Capacity)
+    {
+        ZY_ASSERT(Capacity >= LZ4Bound(Stream.GetSize() - Start), "LZ4Encode requires room for the worst case");
+
+        static constexpr UInt32 kLog = CountDigitsBinary(LZ4Index().Places.GetSize()) - 1;
+
+        const ConstPtr<Byte> Origin  = Stream.GetData();
+        const UInt32         Dropped = Index.Dropped;
+
+        return LZ4EncodeFast(Stream, Start, Destination, [&Index, Origin, Dropped](ConstPtr<Byte> Input)
+        {
+            const UInt32 Hash  = LZ4Hash(Input, 32 - kLog - 16);
+            const UInt32 Place = static_cast<UInt32>(Input - Origin);
+            const UInt32 Entry = (Hash << 16) | ((Dropped + Place) & 0xFFFF);
+            const UInt32 Known = Exchange(Index.Places[Hash >> 16], Entry);
+
+            // A place met under another tag, or dropped from the stream since, is told too far back to be taken.
+            const UInt32 Offset = (Entry - Known) & 0xFFFF;
+            const Bool   Likely = (Entry ^ Known) >> 16 == 0 && Offset > 0 && Offset <= Place;
+            return Input - (Likely ? Offset : kLZ4MaxOffset + 1);
+        });
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -521,7 +572,7 @@ inline namespace ZyBase
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    UInt32 LZ4Decode(ConstSpan<Byte> Source, Ptr<Byte> Destination, UInt32 Capacity)
+    UInt32 LZ4Decode(ConstSpan<Byte> Source, Ptr<Byte> Destination, UInt32 Capacity, UInt32 Prefix)
     {
         ConstPtr<Byte>       Input         = Source.GetData();
         const ConstPtr<Byte> InputEnd      = Source.GetData() + Source.GetSize();
@@ -582,7 +633,7 @@ inline namespace ZyBase
             const UInt32 Offset = static_cast<UInt32>(Input[0]) | (static_cast<UInt32>(Input[1]) << 8);
             Input += 2;
 
-            if (Offset == 0 || Offset > static_cast<UInt32>(Output - Destination))
+            if (Offset == 0 || Offset > static_cast<UInt32>(Output - Destination) + Prefix)
             {
                 return 0;
             }

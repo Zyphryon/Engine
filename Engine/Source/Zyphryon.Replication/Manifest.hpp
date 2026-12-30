@@ -21,11 +21,11 @@
 
 namespace ZyReplication
 {
-    /// \brief The most component types that can replicate, one bit each in a mask.
-    inline constexpr UInt8 kMaxComponents = 128;
+    /// \brief The most component types that can replicate, one bit each in a mask and one place left to mark a loss.
+    inline constexpr UInt8 kMaxComponents = 127;
 
     /// \brief Names a set of replicated components, one bit per place in the manifest.
-    using Mask = Bitset<kMaxComponents, UInt64>;
+    using Mask = Bitset<kMaxComponents + 1, UInt64>;
 
     /// \brief Concept that is satisfied when \p Type serializes either whole or as what changed since its last delta.
     template<typename Type>
@@ -39,8 +39,11 @@ namespace ZyReplication
     {
     public:
 
-        /// \brief Names a reader of one pull list, appending the entities it gained since the last call.
-        using Drain = Delegate<void(Ref<Sequence<ZyScene::Entity>>)>;
+        /// \brief Names what is called with each entity a pull list gained.
+        using Visitor = Delegate<void(ZyScene::Entity)>;
+
+        /// \brief Names a reader of one pull list, visiting the entities it gained since the last call.
+        using Drain = Delegate<void(ConstRef<Visitor>)>;
 
         /// \brief Represents a world's readers of one component's pull lists.
         struct Feed final
@@ -136,7 +139,7 @@ namespace ZyReplication
             return mEntries[Index];
         }
 
-        /// \brief Gets the components written into a key's channel, which every peer that sees the entity reads.
+        /// \brief Gets the components written once for every peer that sees the entity.
         ///
         /// \return The mask of the `Everyone` and `Others` components.
         ZY_INLINE Mask GetSharedMask() const
@@ -144,20 +147,12 @@ namespace ZyReplication
             return mShared;
         }
 
-        /// \brief Gets the components written into the owner's private channel alone.
+        /// \brief Gets the components written for the owner alone.
         ///
         /// \return The mask of the `Owner` components.
         ZY_INLINE Mask GetOwnerMask() const
         {
             return mOwner;
-        }
-
-        /// \brief Gets the components the owner of an entity ignores.
-        ///
-        /// \return The mask of the `Others` components.
-        ZY_INLINE Mask GetOthersMask() const
-        {
-            return mOthers;
         }
 
         /// \brief Checks whether a component's changes are read on a tick, which its rate and place spread.
@@ -175,39 +170,39 @@ namespace ZyReplication
         /// \return The hash of the wire format and of every entry's name, size and audience, in order.
         UInt64 GetHash() const;
 
-        /// \brief Writes a set behind its length, what the entity lacks first and what its owner ignores last.
+        /// \brief Finds the components an entity holds otherwise than an instance of an archetype does at first.
         ///
-        /// \param Output  The writer to append the set to.
-        /// \param Actor   The entity, the world entity for singletons.
-        /// \param Wanted  The components to write, named gone when the entity does not hold them.
-        /// \param Dropped The components the entity lost, named gone unless it holds them again.
-        /// \param Delta   The components the peers hold, written as what they changed since their last delta.
-        void Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Mask Dropped, Mask Delta) const;
+        /// \param Actor The entity, which must be alive.
+        /// \param Base  The archetype, or an entity naming nothing to find every component the entity holds.
+        /// \return The components that differ, those the entity lost among them.
+        Mask Compare(ZyScene::Entity Actor, ZyScene::Entity Base) const;
 
-        /// \brief Reads a set into an entity, removing what is gone and adding or overwriting what is present.
+        /// \brief Writes components of an entity one after another, those its owner ignores last.
         ///
-        /// \param Input   The reader, at the set, left after it.
-        /// \param Actor   The entity, which must be alive, the world entity for singletons.
-        /// \param Ignored The components read past whole, which this side keeps as it decided them, `Others` ones only.
-        /// \return `true` if the set was read whole, `false` if cut short, naming an unknown component or lying.
-        Bool Read(Ref<Reader> Input, ZyScene::Entity Actor, Mask Ignored) const;
+        /// \param Output The writer to append to.
+        /// \param Actor  The entity, the world entity for singletons.
+        /// \param Wanted The components to write, told lost when the entity does not hold them.
+        /// \param Held   The components the peers hold, written as what they changed, and receives those written whole.
+        void Write(Ref<Writer> Output, ZyScene::Entity Actor, Mask Wanted, Ref<Mask> Held) const;
 
-        /// \brief Reads past a set without applying it, checking its length fits.
+        /// \brief Reads components over an entity until the reader ends.
         ///
-        /// \param Input The reader, at the set, left after it.
-        /// \return `true` if the set fits what is left, `false` if it was cut short.
-        Bool Skip(Ref<Reader> Input) const;
+        /// \param Input The reader, holding nothing but the components.
+        /// \param Actor The entity, which must be alive, the world entity for singletons.
+        /// \param Owned `true` to keep the `Others` components as this side decided them, `false` to read every one.
+        /// \return `true` if every byte made sense, `false` if one names no component.
+        Bool Read(Ref<Reader> Input, ZyScene::Entity Actor, Bool Owned) const;
 
     private:
 
-        /// The version of the wire format, which goes up whenever sets or sections are written another way.
-        static constexpr UInt64 kFormat    = 2;
+        /// The version of the wire format, which goes up whenever anything is written another way.
+        static constexpr UInt64 kFormat = 4;
 
-        /// The byte that closes the absent entries of a set that has any, past every place in the table.
-        static constexpr UInt8  kDelimiter = 0xFF;
+        /// The bit set on the place of a component when only what it changed follows.
+        static constexpr UInt8  kDelta  = 0x80;
 
-        /// The bit set on a present entry's place when what follows is its delta, past every place in the table.
-        static constexpr UInt8  kDelta     = 0x80;
+        /// The byte ahead of the place of a component the entity lost, past every place a component takes.
+        static constexpr UInt8  kLost   = 0xFF;
 
         /// \brief Represents a reader of one pull list, kept inside a \ref Drain.
         template<typename List>
@@ -216,15 +211,12 @@ namespace ZyReplication
             /// The cursor over the list.
             ZyScene::Cursor<List> Source;
 
-            /// \brief Appends every entity the list gained since the last call.
+            /// \brief Visits every entity the list gained since the last call.
             ///
-            /// \param Output The list that receives them.
-            ZY_INLINE void operator()(Ref<Sequence<ZyScene::Entity>> Output)
+            /// \param Visit The function called with each of them.
+            ZY_INLINE void operator()(ConstRef<Visitor> Visit)
             {
-                Source.Each([&](ZyScene::Entity Actor)
-                {
-                    Output.Append(Actor);
-                });
+                Source.Each(Visit);
             }
         };
 

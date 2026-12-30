@@ -368,7 +368,7 @@ namespace ZyNetwork::TCP
 
         if (mInbound.IsBroken())
         {
-            LOG_E("Network: a peer announced a {0} byte message, beyond what is accepted", mInbound.Peek());
+            LOG_E("Network: a peer announced a message beyond the {0} byte(s) accepted", kMaxFrame);
 
             Retire(Watcher, mLink, Reason::Protocol, Output);
             return;
