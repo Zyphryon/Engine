@@ -342,9 +342,6 @@ namespace ZyRuntime
 
         Teardown();
 
-        // The application no longer owns `main`, so this is the last place its log tail can be written out.
-        ZyLog::Flush();
-
 #if defined(ZY_PLATFORM_WEB)
 
         // Unregister the main loop callback to stop the engine from ticking after shutdown.

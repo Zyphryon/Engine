@@ -12,14 +12,28 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+#include "Zyphryon.Base/Functional/Delegate.hpp"
 #include "Zyphryon.Base/Lexical/String.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-namespace ZyLog   // TODO: Proper implementation
+namespace ZyLog
 {
+    /// \brief Represents the callable handed each logged message, on whichever thread logged it.
+    using Receiver = Delegate<void(UInt8 Priority, Text Message)>;
+
+    /// \brief Sets what is handed each message besides the console, one at a time.
+    ///
+    /// \param Target The receiver, which must not log itself, or an empty one for none.
+    ZY_API void SetReceiver(AnyRef<Receiver> Target);
+
+    /// \brief Sets the lowest priority still logged, where a message below it is not even formatted.
+    ///
+    /// \param Priority The lowest priority, from 0 (debug), which logs everything, to 3 (error).
+    ZY_API void SetLevel(UInt8 Priority);
+
     /// \brief Writes a formatted message to all active log outputs.
     ///
     /// \param Priority The severity of the message, from 0 (debug) to 3 (error), which picks its prefix and color.
@@ -52,9 +66,6 @@ namespace ZyLog   // TODO: Proper implementation
             Write(Priority, Pattern, ConstSpan<ZyFormat::Argument>());
         }
     }
-
-    /// \brief Flushes the logging console.
-    void Flush();
 
 /// \def LOG_D
 /// \brief Logs a debug-level message.
