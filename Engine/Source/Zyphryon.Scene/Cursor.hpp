@@ -43,7 +43,7 @@ namespace ZyScene
         /// \brief Constructs a cursor of a world's changes from now on, archetypes left out, sleepers kept by removals.
         ///
         /// \param Owner The world whose changes the cursor reads.
-        ZY_INLINE explicit Cursor(Ref<Storage> Owner)
+        explicit Cursor(Ref<Storage> Owner)
             : Cursor(Owner, Unique<Selection>::Create())
         {
         }
@@ -60,7 +60,7 @@ namespace ZyScene
         }
 
         /// \brief Lets go of the position, so the list drops what only this cursor had left to read.
-        ZY_INLINE ~Cursor()
+        ~Cursor()
         {
             for (const UInt32 Handle : mHandles)
             {
@@ -117,7 +117,7 @@ namespace ZyScene
         ///
         /// \param Owner The world whose changes the cursor reads.
         /// \param State The selection, whose terms are declared.
-        ZY_INLINE Cursor(Ref<Storage> Owner, AnyRef<Unique<Selection>> State)
+        Cursor(Ref<Storage> Owner, AnyRef<Unique<Selection>> State)
             : mOwner   { AddressOf(Owner) },
               mState   { Adopt(Owner, Move(State)) },
               mHandles { Subscribe(Owner) },
@@ -129,7 +129,7 @@ namespace ZyScene
         ///
         /// \param Owner The world keeping the lists.
         /// \return The handle of each subscription.
-        ZY_INLINE static Array<UInt32, List::kSize> Subscribe(Ref<Storage> Owner)
+        static Array<UInt32, List::kSize> Subscribe(Ref<Storage> Owner)
         {
             Ref<Ledger> Lists = Owner.mLedger;
 
@@ -149,7 +149,7 @@ namespace ZyScene
         /// \param Owner The world that keeps the selection current.
         /// \param State The terms of the reader, handed over.
         /// \return The selection kept current by the world, or `nullptr` for removals asking for nothing more.
-        ZY_INLINE static Ptr<Selection> Adopt(Ref<Storage> Owner, AnyRef<Unique<Selection>> State)
+        static Ptr<Selection> Adopt(Ref<Storage> Owner, AnyRef<Unique<Selection>> State)
         {
             if constexpr (List::kKind == Pull::Removed)
             {
@@ -258,9 +258,9 @@ namespace ZyScene
                 ConstRef<Sequence<Handle>> Actors = Lists.GetActors(mHandles[Index], First);
 
                 // Entries come in runs from one chunk, which is worked out once for the whole run.
-                typename Reader::Places Where;
-                ConstPtr<Chunk>         Last     = nullptr;
-                Bool                    Complete = false;
+                Walk::Spot      Where[Reader::kCount + 1];
+                ConstPtr<Chunk> Last     = nullptr;
+                Bool            Complete = false;
 
                 for (UInt64 Next = Lists.GetPosition(mHandles[Index]); Next < Ends[Index]; ++Next)
                 {

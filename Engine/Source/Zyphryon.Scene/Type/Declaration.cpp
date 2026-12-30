@@ -26,4 +26,44 @@ namespace ZyScene
     {
         mWorld->Registered(mIdentifier);
     }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Enrollment::Set(Trait Which)
+    {
+        Registry::Get().Amend(mIdentifier, [Which](Ref<Metatype> Info)
+        {
+            Info.Set(Which, true);
+        });
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Enrollment::Imply(UInt32 Implied)
+    {
+        ZY_ASSERT(Implied != mIdentifier, "A component cannot bring itself along");
+
+        Registry::Get().Amend(mIdentifier, [Implied](Ref<Metatype> Info)
+        {
+            if (!Info.Implies.Contains(Implied))
+            {
+                Info.Implies.Append(Implied);
+            }
+        });
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Enrollment::Present(Text Group, UInt32 Icon, Authoring Policy)
+    {
+        ZY_ASSERT(!Group.IsEmpty(), "A described component is listed under a group");
+
+        Registry::Get().Amend(mIdentifier, [&](Ref<Metatype> Info)
+        {
+            Info.Presentation = Description(Group, Icon, Policy);
+        });
+    }
 }

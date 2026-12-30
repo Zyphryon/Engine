@@ -33,21 +33,12 @@ namespace ZyScene
     {
     protected:
 
-        /// \brief Constructs a description with the terms asked for so far.
+        /// \brief Constructs a description that asks for nothing yet, archetypes and sleepers left out.
         ///
         /// \param Owner The world it is made in.
-        /// \param State The terms asked for so far.
         /// \param Name  The name profiles show.
         /// \param Phase The phase a system runs in, zero for a query.
-        ZY_INLINE Draft(Ptr<World> Owner, AnyRef<Unique<Selection>> State, Text Name, UInt32 Phase)
-            : mWorld  { Owner },
-              mState  { Move(State) },
-              mName   { Name },
-              mPhase  { Phase },
-              mRate   { 1 },
-              mSpread { false }
-        {
-        }
+        Draft(Ptr<World> Owner, Text Name, UInt32 Phase);
 
         /// \brief Takes over another description.
         ///
@@ -78,27 +69,11 @@ namespace ZyScene
 
             Blueprint::Declare(* mState);
 
-            // A callback reading only singletons, asked for nothing else, matches the world alone that holds them.
             if constexpr (!Blueprint::kEntity)
             {
-                const Bool Unasked
-                    = mState->Owned.IsEmpty() && mState->Required.IsEmpty() && mState->Alternatives.IsEmpty();
-
-                if (Unasked && !mState->Globals.IsEmpty() && mState->Globals.GetSize() == mState->Fields.GetSize())
-                {
-                    mState->Required.Append(mState->Globals);
-                }
+                Confine();
             }
-
-            // Whether the walk spreads never changes, so it is settled here rather than on every run.
-            if (mSpread)
-            {
-                Install(Chore<Function, true>(Enlist(), Forward<Callable>(Callback)));
-            }
-            else
-            {
-                Install(Chore<Function, false>(Enlist(), Forward<Callable>(Callback)));
-            }
+            Install(Chore<Function>(Enlist(), Forward<Callable>(Callback)));
         }
 
         /// \brief Makes a system that reads a pull list.
@@ -110,6 +85,9 @@ namespace ZyScene
             Reader Source(GetStorage(), Move(mState));
             Install(Tap<Reader, StripAll<Callable>> { Move(Source), Forward<Callable>(Callback) });
         }
+
+        /// \brief Matches the world alone when the callback reads only singletons and nothing else was asked for.
+        void Confine();
 
         /// \brief Makes the query this description asks for.
         ///
@@ -129,7 +107,7 @@ namespace ZyScene
     private:
 
         /// \brief Represents what a phase runs for a system that walks the entities it matches.
-        template<typename Callable, Bool Spread>
+        template<typename Callable>
         struct Chore final
         {
             /// The query it walks, let go of with it.
@@ -141,7 +119,7 @@ namespace ZyScene
             /// \brief Walks what the system matches when its turn comes, spread over the workers when it may.
             ZY_INLINE void operator()()
             {
-                if constexpr (Spread)
+                if (Scope.mState->Spread)
                 {
                     Walk::Spread(* Scope.mOwner, * Scope.mState, Callback);
                 }
@@ -179,7 +157,6 @@ namespace ZyScene
         Str               mName;
         UInt32            mPhase;
         UInt16            mRate;
-        Bool              mSpread;
     };
 
     /// \brief Represents a query or system described with chained calls and made from its callback.
@@ -267,7 +244,7 @@ namespace ZyScene
         {
             mState->Ancestors.Append(IdentifierOf<StripAll<Type>>());
             mState->Ordered = true;
-            mSpread         = true;
+            mState->Spread  = true;
             return Move(* this);
         }
 
@@ -299,7 +276,7 @@ namespace ZyScene
         ZY_INLINE AnyRef<Builder> Spread() &&
             requires IsAnyOf<Kind, System>
         {
-            mSpread = true;
+            mState->Spread = true;
             return Move(* this);
         }
 
@@ -349,7 +326,7 @@ namespace ZyScene
         /// \param Name  The name profiles show, empty for a query.
         /// \param Phase The phase a system runs in, zero for a query.
         ZY_INLINE Builder(Ptr<World> Owner, Text Name, UInt32 Phase)
-            : Draft(Owner, Unique<Selection>::Create(), Name, Phase)
+            : Draft(Owner, Name, Phase)
         {
         }
 

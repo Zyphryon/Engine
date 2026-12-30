@@ -13,7 +13,6 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "Plan.hpp"
-#include "Zyphryon.Job/Service.hpp"
 #include "Zyphryon.Scene/Entity.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -87,41 +86,9 @@ namespace ZyScene
         /// \param State    The query, whose fields are declared for the callback.
         /// \param Callback The callable, safe to call from many threads at once and writing only in place.
         template<typename Callable>
-        static void Spread(Ref<Storage> Owner, Ref<Selection> State, Ref<Callable> Callback)
+        ZY_INLINE static void Spread(Ref<Storage> Owner, Ref<Selection> State, Ref<Callable> Callback)
         {
-            ZY_ASSERT(!Owner.mDeferral.IsSpreading(), "A spread walk cannot start inside another");
-
-            if (!HasGlobals(Owner, State))
-            {
-                return;
-            }
-
-            if (State.Ordered)
-            {
-                Cascade(Owner, State, Callback);
-                return;
-            }
-
-            // Every match's rows laid end to end, so shares cut across chunks.
-            UInt32 Total = 0;
-            State.Offsets.Clear();
-
-            for (const Ptr<Chunk> Target : State.Chunks)
-            {
-                State.Offsets.Append(Total);
-                Total += Target->GetSize();
-            }
-            State.Offsets.Append(Total);
-
-            if (Total == 0)
-            {
-                return;
-            }
-
-            Owner.Enter();
-            Dispatch(Owner, State, 0, Total, Callback);
-            Record(Owner, State);
-            Owner.Leave();
+            Spread(Owner, State, Errand(AddressOf(Visit<Callable>), AddressOf(Callback)));
         }
 
     private:
@@ -141,6 +108,48 @@ namespace ZyScene
         /// The place one field is read from, spelled per field so a row loop can take one apart for each.
         template<typename Field>
         using Address = Ptr<Byte>;
+
+        /// The instances one field steps per row, spelled per field for the same reason.
+        template<typename Field>
+        using Advance = UInt;
+
+        /// \brief Represents where one field of a matched chunk is read from.
+        struct Spot final
+        {
+            /// The one place every row reads the field from, when it does not step.
+            Ptr<Byte> Fixed;
+
+            /// The first byte of the field's run inside a page.
+            UInt32    Offset;
+
+            /// The instances the field steps per row, zero when it is read from one place.
+            UInt32    Step;
+
+            /// `true` when the field is read from the nearest ancestor, `false` otherwise.
+            Bool      Climbs;
+
+            /// \brief Gets where the field starts in a page, or the one place every row reads it from.
+            ///
+            /// \param Page The first byte of the page.
+            /// \return The first byte.
+            ZY_INLINE Ptr<Byte> Start(Ptr<Byte> Page) const
+            {
+                return Step ? Page + Offset : Fixed;
+            }
+        };
+
+        /// \brief Represents the callback of a spread walk, handed a stretch of rows at a time whatever its type.
+        struct Errand final
+        {
+            /// \brief The body of a walk made for one callback, as \ref Visit is.
+            using Function = void (*)(Ref<Storage>, ConstRef<Selection>, ConstPtr<UInt64>, UInt32, UInt32, ConstPtr<void>);
+
+            /// The body made for the callback.
+            Function       Body;
+
+            /// The callback, safe to call from many threads at once.
+            ConstPtr<void> Callback;
+        };
 
         /// \brief Specifies how the fields of a page step from one row to the next.
         enum class Stride : UInt8
@@ -165,41 +174,6 @@ namespace ZyScene
             /// The number of fields.
             static constexpr UInt kCount = sizeof...(Parts);
 
-            /// \brief Represents where each field of one matched chunk is read from, one extra slot so none is empty.
-            struct Places final
-            {
-                /// The first byte of each field's run inside a page.
-                UInt32    Offsets[kCount + 1];
-
-                /// The one place every row reads each field from, when it does not step.
-                Ptr<Byte> Fixed[kCount + 1];
-
-                /// The instances each field steps per row, zero for one read from one place.
-                UInt      Steps[kCount + 1];
-
-                /// `true` for each field read from the nearest ancestor, `false` for the rest.
-                Bool      Climbs[kCount + 1];
-
-                /// `true` when every field steps, `false` when one is read from one place.
-                Bool      Dense;
-
-                /// `true` when the written fields step and the read ones stay in one place, `false` otherwise.
-                Bool      Invariant;
-
-                /// `true` when some field is read from the nearest ancestor, `false` when none climbs.
-                Bool      Climbing;
-
-                /// \brief Gets where a field starts in a page, or the one place every row reads it from.
-                ///
-                /// \param Page  The first byte of the page.
-                /// \param Field The position of the field.
-                /// \return The first byte.
-                ZY_INLINE Ptr<Byte> Start(Ptr<Byte> Page, UInt Field) const
-                {
-                    return Steps[Field] ? Page + Offsets[Field] : Fixed[Field];
-                }
-            };
-
             /// \brief Climbs the ancestor fields again for an entity below another parent than the last one.
             ///
             /// \param Owner The storage the query belongs to.
@@ -212,7 +186,7 @@ namespace ZyScene
             ZY_INLINE static void Climb(
                 Ref<Storage>         Owner,
                 ConstRef<Selection>  State,
-                ConstRef<Places>     Where,
+                ConstPtr<Spot>       Where,
                 Handle               Actor,
                 Ref<UInt32>          Above,
                 Ref<Pointers>...     Bases)
@@ -222,21 +196,20 @@ namespace ZyScene
                 if (Parent != Above)
                 {
                     Above = Parent;
-                    ((Bases = Where.Climbs[Index] ? FindAncestor(Owner, Parent, State.Fields[Index]) : Bases), ...);
+                    ((Bases = Where[Index].Climbs ? FindAncestor(Owner, Parent, State.Fields[Index]) : Bases), ...);
                 }
             }
 
             /// \brief Gets how many instances a field steps per row, as the way a page is walked says.
             ///
-            /// \param Where    The places each field of the chunk is read from.
-            /// \param Position The position of the field.
+            /// \param Held The instances the field steps per row in the chunk.
             /// \return The instances, one for a field that steps and zero for one read from one place.
             template<Stride Mode, typename Field>
-            ZY_INLINE static UInt Step(ConstRef<Places> Where, UInt Position)
+            ZY_INLINE static UInt Step(UInt Held)
             {
                 if constexpr (Mode == Stride::Chunk || Mode == Stride::Climb)
                 {
-                    return Where.Steps[Position];
+                    return Held;
                 }
                 else
                 {
@@ -250,53 +223,57 @@ namespace ZyScene
             /// \param State The query, holding the source of each field per match.
             /// \param Match The position of the chunk among the matches.
             /// \param Into  Receives where each field is read from.
-            static void Prepare(Ref<Storage> Owner, ConstRef<Selection> State, UInt32 Match, Ref<Places> Into)
+            /// \return The way the fields step from one row of the chunk to the next.
+            static Stride Prepare(Ref<Storage> Owner, ConstRef<Selection> State, UInt32 Match, Ptr<Spot> Into)
             {
                 constexpr Bool kTags[kCount + 1]   = { Parts::kTag..., false };
                 constexpr Bool kWrites[kCount + 1] = { Parts::kWritten..., false };
 
                 ConstRef<Chunk> Target = * State.Chunks[Match];
 
-                Zero(AddressOf(Into), 1);
-                Into.Dense     = true;
-                Into.Invariant = true;
+                Bool Dense     = true;
+                Bool Invariant = true;
+                Bool Climbing  = false;
 
                 for (UInt32 Field = 0; Field < kCount; ++Field)
                 {
                     const UInt16 Source = State.GetSource(Match, Field);
+                    Ref<Spot>    Place  = Into[Field];
 
                     if (kTags[Field])
                     {
+                        Place = Spot();
                         continue;
                     }
 
                     if (Source < Selection::kAncestor)
                     {
-                        Into.Offsets[Field] = Target.GetColumns()[Source].Offset;
-                        Into.Steps[Field]   = 1;
-                        Into.Invariant      = Into.Invariant && kWrites[Field];
+                        Place.Fixed  = nullptr;
+                        Place.Offset = Target.GetColumns()[Source].Offset;
+                        Place.Step   = 1;
+                        Place.Climbs = false;
+                        Invariant    = Invariant && kWrites[Field];
                         continue;
                     }
 
-                    Into.Dense     = false;
-                    Into.Invariant = Into.Invariant && !kWrites[Field] && Source != Selection::kAncestor;
-
-                    switch (Source)
-                    {
-                    case Selection::kLent:
-                        Into.Fixed[Field] = FindLent(Owner, Target.GetBase(), State.Fields[Field]);
-                        break;
-                    case Selection::kGlobal:
-                        Into.Fixed[Field] = GetSingleton(Owner, State.Fields[Field]);
-                        break;
-                    case Selection::kAncestor:
-                        Into.Climbs[Field] = true;
-                        Into.Climbing      = true;
-                        break;
-                    default:
-                        break;
-                    }
+                    Place.Climbs = Source == Selection::kAncestor;
+                    Place.Fixed  = Place.Climbs ? nullptr : Locate(Owner, Target, State.Fields[Field], Source);
+                    Place.Offset = 0;
+                    Place.Step   = 0;
+                    Climbing     = Climbing || Place.Climbs;
+                    Invariant    = Invariant && !kWrites[Field] && !Place.Climbs;
+                    Dense        = false;
                 }
+
+                if (Dense)
+                {
+                    return Stride::Dense;
+                }
+                if (Invariant)
+                {
+                    return Stride::Written;
+                }
+                return Climbing ? Stride::Climb : Stride::Chunk;
             }
 
             /// \brief Hands the rows of a stretch of one matched chunk to a callback, page by page.
@@ -318,8 +295,8 @@ namespace ZyScene
             {
                 ConstRef<Chunk> Target = * State.Chunks[Match];
 
-                Places Where;
-                Prepare(Owner, State, Match, Where);
+                Spot         Where[kCount + 1];
+                const Stride Mode = Prepare(Owner, State, Match, Where);
 
                 // Page by page, each page's rows from where the stretch enters it to where it leaves.
                 for (UInt32 Row = Begin; Row < End;)
@@ -333,30 +310,34 @@ namespace ZyScene
 
                     for (UInt32 Field = 0; Field < kCount; ++Field)
                     {
-                        Bases[Field] = Where.Start(Base, Field);
+                        Bases[Field] = Where[Field].Start(Base);
                     }
 
-                    if (Where.Dense)
+                    if (Mode == Stride::Dense)
                     {
-                        Loop<Stride::Dense>(Owner, Callback, State, Handles, Where, First, Last, Bases[Index]...);
+                        Loop<Stride::Dense>(
+                            Owner, Callback, State, Handles, Where, First, Last, Bases[Index]..., Where[Index].Step...);
                     }
-                    else if (Where.Invariant)
+                    else if (Mode == Stride::Written)
                     {
-                        Loop<Stride::Written>(Owner, Callback, State, Handles, Where, First, Last, Bases[Index]...);
+                        Loop<Stride::Written>(
+                            Owner, Callback, State, Handles, Where, First, Last, Bases[Index]..., Where[Index].Step...);
                     }
-                    else if ((Parts::kPointer || ...) && Where.Climbing)
+                    else if ((Parts::kPointer || ...) && Mode == Stride::Climb)
                     {
-                        Loop<Stride::Climb>(Owner, Callback, State, Handles, Where, First, Last, Bases[Index]...);
+                        Loop<Stride::Climb>(
+                            Owner, Callback, State, Handles, Where, First, Last, Bases[Index]..., Where[Index].Step...);
                     }
                     else
                     {
-                        Loop<Stride::Chunk>(Owner, Callback, State, Handles, Where, First, Last, Bases[Index]...);
+                        Loop<Stride::Chunk>(
+                            Owner, Callback, State, Handles, Where, First, Last, Bases[Index]..., Where[Index].Step...);
                     }
                     Row += Last - First;
                 }
             }
 
-            /// \brief Calls back for rows in the order given, jumping between chunks and preparing each on entry.
+            /// \brief Calls back for rows in the order given, a run of rows of one chunk at a time.
             ///
             /// \param Owner    The storage the query belongs to.
             /// \param State    The query whose matches are walked.
@@ -369,36 +350,88 @@ namespace ZyScene
                 ConstSpan<UInt64>   Rows,
                 Ref<Callable>       Callback)
             {
-                Places     Where;
-                Ptr<Chunk> Target = nullptr;
+                const ConstPtr<UInt64> Last = Rows.GetData() + Rows.GetSize();
 
-                // The parent the ancestor fields last climbed from, which siblings sorted side by side share.
-                UInt32 Above = ~0u;
-
-                for (const UInt64 Key : Rows)
+                for (ConstPtr<UInt64> Next = Rows.GetData(); Next != Last;)
                 {
-                    const UInt32 Match = static_cast<UInt32>(Key >> 32);
-                    const UInt32 Row   = static_cast<UInt32>(Key);
+                    const UInt32 Match = static_cast<UInt32>(* Next >> 32);
 
-                    if (State.Chunks[Match] != Target)
-                    {
-                        Target = State.Chunks[Match];
-                        Prepare(Owner, State, Match, Where);
-                        Above = ~0u;
-                    }
+                    Spot Where[kCount + 1];
+                    Prepare(Owner, State, Match, Where);
 
-                    const Handle Actor = Target->GetHandle(Row);
-
-                    if constexpr ((Parts::kPointer || ...))
-                    {
-                        Climb(Owner, State, Where, Actor, Above, Where.Fixed[Index]...);
-                    }
-
-                    Hand(Owner, Where, * Target, Actor, Row, Callback);
+                    Next = Chase(
+                        Owner,
+                        Callback,
+                        State,
+                        * State.Chunks[Match],
+                        Where,
+                        Next,
+                        Last,
+                        Where[Index].Fixed...,
+                        Where[Index].Step...);
                 }
             }
 
-            /// \brief Calls back once per row, each field's start held apart so the loop keeps it in a register.
+            /// \brief Calls back for the next rows while they share a chunk, each field held apart as in \ref Loop.
+            ///
+            /// \param Owner    The storage the query belongs to.
+            /// \param Callback The callable, handed each row.
+            /// \param State    The query whose matches are walked.
+            /// \param Target   The chunk the first row sits in.
+            /// \param Where    The places each field of the chunk is read from.
+            /// \param Next     The first row, which the walk goes on from until one sits in another chunk.
+            /// \param Last     The row past the last one.
+            /// \param Bases    The one place each field is read from, or `nullptr` for the ones that step or climb.
+            /// \param Steps    The instances each field steps per row.
+            /// \return The first row that sits in another chunk, or the one past the last.
+            template<typename Callable>
+            ZY_INLINE static ConstPtr<UInt64> Chase(
+                Ref<Storage>        Owner,
+                Ref<Callable>       Callback,
+                ConstRef<Selection> State,
+                ConstRef<Chunk>     Target,
+                ConstPtr<Spot>      Where,
+                ConstPtr<UInt64>    Next,
+                ConstPtr<UInt64>    Last,
+                Address<Parts>...   Bases,
+                Advance<Parts>...   Steps)
+            {
+                const UInt32 Match = static_cast<UInt32>(* Next >> 32);
+
+                // The parent the ancestor fields last climbed from, which siblings sorted side by side share.
+                UInt32    Above = ~0u;
+                Ptr<Byte> Page  = nullptr;
+
+                do
+                {
+                    const UInt32 Row = static_cast<UInt32>(* Next);
+
+                    // Siblings mostly sit side by side too, so the page rarely changes from one row to the next.
+                    if (const Ptr<Byte> Base = Target.GetPage(Row); Base != Page)
+                    {
+                        Page = Base;
+                        ((Bases = Steps ? Base + Where[Index].Offset : Bases), ...);
+                    }
+
+                    const Handle Actor = Target.GetHandle(Row);
+
+                    if constexpr ((Parts::kPointer || ...))
+                    {
+                        Climb(Owner, State, Where, Actor, Above, Bases...);
+                    }
+
+                    ZY_INLINE_CALL Call(
+                        Owner,
+                        Callback,
+                        Actor,
+                        Fetch<Parts>(Bases, Steps, Target.GetPlace(Row))...);
+                }
+                while (++Next != Last && static_cast<UInt32>(* Next >> 32) == Match);
+
+                return Next;
+            }
+
+            /// \brief Calls back once per row, each field's start and step held apart so they stay in registers.
             ///
             /// \param Owner    The storage the query belongs to.
             /// \param Callback The callable, handed each row.
@@ -408,16 +441,18 @@ namespace ZyScene
             /// \param First    The first row of the page.
             /// \param Last     The row past the last one.
             /// \param Bases    The start of each field in the page, or the one place every row reads it from.
+            /// \param Steps    The instances each field steps per row.
             template<Stride Mode, typename Callable>
             ZY_INLINE static void Loop(
                 Ref<Storage>        Owner,
                 Ref<Callable>       Callback,
                 ConstRef<Selection> State,
                 ConstPtr<Handle>    Handles,
-                ConstRef<Places>    Where,
+                ConstPtr<Spot>      Where,
                 UInt                First,
                 UInt                Last,
-                Address<Parts>...   Bases)
+                Address<Parts>...   Bases,
+                Advance<Parts>...   Steps)
             {
                 // The parent the ancestor fields last climbed from, which siblings share.
                 UInt32 Above = ~0u;
@@ -433,7 +468,7 @@ namespace ZyScene
                         Owner,
                         Callback,
                         Handles[Row],
-                        Fetch<Parts>(Bases, Step<Mode, Parts>(Where, Index), Row)...);
+                        Fetch<Parts>(Bases, Step<Mode, Parts>(Steps), Row)...);
                 }
             }
 
@@ -441,12 +476,12 @@ namespace ZyScene
             ///
             /// \param Where The places each field of the chunk is read from.
             /// \return `true` if every field it must be handed has a place, `false` otherwise.
-            ZY_INLINE static Bool IsComplete(ConstRef<Places> Where)
+            ZY_INLINE static Bool IsComplete(ConstPtr<Spot> Where)
             {
-                return ((Parts::kPointer || Parts::kTag || Where.Steps[Index] || Where.Fixed[Index]) && ...);
+                return ((Parts::kPointer || Parts::kTag || Where[Index].Step || Where[Index].Fixed) && ...);
             }
 
-            /// \brief Calls back for one row of a prepared chunk, as a reader or an ordered walk does for each.
+            /// \brief Calls back for one row of a prepared chunk, as a reader does for each.
             ///
             /// \param Owner    The storage the entity lives in.
             /// \param Where    The places each field of the chunk is read from.
@@ -456,22 +491,21 @@ namespace ZyScene
             /// \param Callback The callable, handed the entity's fields.
             template<typename Callable>
             ZY_INLINE static void Hand(
-                Ref<Storage>     Owner,
-                ConstRef<Places> Where,
-                ConstRef<Chunk>  Holder,
-                Handle           Actor,
-                UInt32           Row,
-                Ref<Callable>    Callback)
+                Ref<Storage>    Owner,
+                ConstPtr<Spot>  Where,
+                ConstRef<Chunk> Holder,
+                Handle          Actor,
+                UInt32          Row,
+                Ref<Callable>   Callback)
             {
                 const Ptr<Byte> Base  = Holder.GetPage(Row);
                 const UInt      Place = Holder.GetPlace(Row);
 
-                Call(Owner, Callback, Actor, Fetch<Parts>(Where.Start(Base, Index), Where.Steps[Index], Place)...);
+                Call(Owner, Callback, Actor, Fetch<Parts>(Where[Index].Start(Base), Where[Index].Step, Place)...);
             }
         };
 
         /// \brief Represents the rows of a spread walk still to hand out, drained by the caller and the workers.
-        template<typename Callable>
         struct Pool final
         {
             /// The storage the query belongs to.
@@ -481,7 +515,7 @@ namespace ZyScene
             Ptr<Selection>   State;
 
             /// The callback each share is walked with.
-            Ptr<Callable>    Callback;
+            Errand           Work;
 
             /// The next share to hand out.
             Atomic<UInt32>   Next;
@@ -503,116 +537,68 @@ namespace ZyScene
 
             /// \brief Constructs the work of a spread walk, cut into shares of as many rows each.
             ///
-            /// \param Owner    The storage the query belongs to.
-            /// \param State    The query whose matches are walked.
-            /// \param Callback The callable each share is walked with.
-            /// \param Begin    The first row the shares cover.
-            /// \param End      The row past the last one.
-            /// \param Shares   The number of shares to aim at, never zero.
-            /// \param Sorted   The rows of an ordered walk, or `nullptr` for the matches laid end to end.
-            ZY_INLINE Pool(
+            /// \param Owner  The storage the query belongs to.
+            /// \param State  The query whose matches are walked.
+            /// \param Work   The callback each share is walked with.
+            /// \param Begin  The first row the shares cover.
+            /// \param End    The row past the last one.
+            /// \param Shares The number of shares to aim at, never zero.
+            /// \param Sorted The rows of an ordered walk, or `nullptr` for the matches laid end to end.
+            Pool(
                 Ref<Storage>     Owner,
                 Ref<Selection>   State,
-                Ref<Callable>    Callback,
+                ConstRef<Errand> Work,
                 UInt32           Begin,
                 UInt32           End,
                 UInt32           Shares,
-                ConstPtr<UInt64> Sorted)
-                : Owner    { AddressOf(Owner) },
-                  State    { AddressOf(State) },
-                  Callback { AddressOf(Callback) },
-                  Next     { 0 },
-                  Grain    { (End - Begin + Shares - 1) / Shares },
-                  Shares   { (End - Begin + Grain - 1) / Grain },
-                  First    { Begin },
-                  End      { End },
-                  Sorted   { Sorted }
-            {
-            }
+                ConstPtr<UInt64> Sorted);
 
             /// \brief Takes the next share, when one is left, and holds what the calling thread changes in it apart.
             ///
             /// \param Begin Receives the first row of the share, when one is taken.
             /// \param Until Receives the row past the last one, when one is taken.
             /// \return `true` if a share was taken, `false` when none is left.
-            ZY_INLINE Bool Take(Ref<UInt32> Begin, Ref<UInt32> Until)
-            {
-                const UInt32 Share = Next.fetch_add(1, std::memory_order_relaxed);
-
-                if (Share >= Shares)
-                {
-                    return false;
-                }
-                Owner->mDeferral.Bind(Share);
-
-                Begin = First + Share * Grain;
-                Until = Min(Begin + Grain, End);
-                return true;
-            }
+            Bool Take(Ref<UInt32> Begin, Ref<UInt32> Until);
 
             /// \brief Walks shares until none is left.
-            ZY_INLINE void Drain()
-            {
-                UInt32 Begin;
-                UInt32 Until;
-
-                while (Take(Begin, Until))
-                {
-                    Visit(* Owner, * State, Sorted, Begin, Until, * Callback);
-                }
-            }
+            void Drain();
         };
+
+        /// \brief Hands every match to a callback, whatever its type, as the walk made for it asks.
+        ///
+        /// \param Owner The storage the query belongs to.
+        /// \param State The query, whose fields are declared for the callback.
+        /// \param Work  The callback.
+        static void Spread(Ref<Storage> Owner, Ref<Selection> State, ConstRef<Errand> Work);
+
+        /// \brief Finds the one place every row of a chunk reads a field from, when no column of its own holds it.
+        ///
+        /// \param Owner      The storage the query belongs to.
+        /// \param Target     The chunk.
+        /// \param Identifier The identifier of the component the field reads.
+        /// \param Source     The source of the field, past the columns.
+        /// \return The first byte of the value, or `nullptr` when nothing holds it.
+        static Ptr<Byte> Locate(Ref<Storage> Owner, ConstRef<Chunk> Target, UInt32 Identifier, UInt16 Source);
 
         /// \brief Checks whether the world holds every singleton the query reads, without which it walks nothing.
         ///
         /// \param Owner The storage holding the world entity.
         /// \param State The query, listing the singletons it reads.
         /// \return `true` if the world entity holds them all, `false` otherwise.
-        ZY_INLINE static Bool HasGlobals(Ref<Storage> Owner, ConstRef<Selection> State)
-        {
-            for (const UInt32 Identifier : State.Globals)
-            {
-                if (!GetSingleton(Owner, Identifier))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        static Bool HasGlobals(Ref<Storage> Owner, ConstRef<Selection> State);
 
         /// \brief Marks the components a walk declared it writes, before its waiting changes move any row.
         ///
         /// \param Owner The storage the query belongs to.
         /// \param State The query just walked.
-        ZY_INLINE static void Record(Ref<Storage> Owner, ConstRef<Selection> State)
-        {
-            if (!State.Writes.IsEmpty() && Owner.mLedger.IsActive())
-            {
-                Owner.Mark(State);
-            }
-        }
+        static void Record(Ref<Storage> Owner, ConstRef<Selection> State);
 
         /// \brief Gets where the world entity keeps a component.
         ///
         /// \param Owner      The storage holding the world entity.
         /// \param Identifier The identifier of the component to find.
         /// \return The first byte of the value, or `nullptr` when the world holds none.
-        ZY_INLINE static Ptr<Byte> GetSingleton(Ref<Storage> Owner, UInt32 Identifier)
-        {
-            ConstRef<Directory::Slot> World = Owner.mDirectory[Storage::kWorld.GetIndex()];
-            return const_cast<Ptr<Byte>>(Owner.mDirectory.FindValue(* World.Holder, World.Row, Identifier));
-        }
-
-        /// \brief Finds where the archetype an entity is made from, or one it is made from in turn, lends a component.
-        ///
-        /// \param Owner      The storage holding the archetypes.
-        /// \param Base       The slot of the archetype, or zero for none.
-        /// \param Identifier The identifier of the component to find.
-        /// \return The first byte of the value, or `nullptr` when no archetype up the chain lends it.
-        ZY_INLINE static Ptr<Byte> FindLent(Ref<Storage> Owner, UInt32 Base, UInt32 Identifier)
-        {
-            return const_cast<Ptr<Byte>>(Owner.mDirectory.FindLent(Base, Identifier));
-        }
+        static Ptr<Byte> GetSingleton(Ref<Storage> Owner, UInt32 Identifier);
 
         /// \brief Finds where the nearest entity up a chain keeps a component, held or lent.
         ///
@@ -622,7 +608,19 @@ namespace ZyScene
         /// \return The first byte of the value, or `nullptr` when nothing up the chain carries it.
         ZY_INLINE static Ptr<Byte> FindAncestor(Ref<Storage> Owner, UInt32 From, UInt32 Identifier)
         {
-            return const_cast<Ptr<Byte>>(Owner.mDirectory.FindAncestor(From, Identifier));
+            // The first one nearly always holds it, so only the climb past it is a call.
+            if (From)
+            {
+                ConstRef<Directory::Slot> Entry = Owner.mDirectory[From];
+
+                if (const SInt16 Column = Entry.Holder->Find(Identifier); Column >= 0)
+                {
+                    return const_cast<Ptr<Byte>>(Entry.Holder->At(Column, Entry.Row));
+                }
+            }
+
+            UInt32 Cursor = From;
+            return const_cast<Ptr<Byte>>(Owner.mDirectory.FindAncestor(Cursor, Identifier));
         }
 
         /// \brief Gets the time on a steady clock.
@@ -632,21 +630,23 @@ namespace ZyScene
 
         /// \brief Hands a stretch of rows to a callback, out of the sorted rows of an ordered walk or the matches.
         ///
-        /// \param Owner    The storage the query belongs to.
-        /// \param State    The query, whose offsets are laid out when the rows are not sorted.
-        /// \param Sorted   The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
-        /// \param Begin    The first row of the stretch.
-        /// \param End      The row past the last one.
-        /// \param Callback The callable, handed each row.
+        /// \param Owner  The storage the query belongs to.
+        /// \param State  The query, whose offsets are laid out when the rows are not sorted.
+        /// \param Sorted The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
+        /// \param Begin  The first row of the stretch.
+        /// \param End    The row past the last one.
+        /// \param Target The callable, handed each row.
         template<typename Callable>
-        ZY_INLINE static void Visit(
+        static void Visit(
             Ref<Storage>        Owner,
             ConstRef<Selection> State,
             ConstPtr<UInt64>    Sorted,
             UInt32              Begin,
             UInt32              End,
-            Ref<Callable>       Callback)
+            ConstPtr<void>      Target)
         {
+            Ref<Callable> Callback = * static_cast<Ptr<Callable>>(const_cast<Ptr<void>>(Target));
+
             if (Sorted)
             {
                 const ConstSpan Rows(Sorted + Begin, End - Begin);
@@ -678,85 +678,37 @@ namespace ZyScene
 
         /// \brief Hands a stretch of rows to a callback on this thread, timing it.
         ///
-        /// \param Owner    The storage the query belongs to.
-        /// \param State    The query, whose offsets are laid out when the rows are not sorted.
-        /// \param Begin    The first row of the stretch.
-        /// \param End      The row past the last one, which is past the first.
-        /// \param Callback The callable, handed each row.
-        /// \param Sorted   The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
+        /// \param Owner  The storage the query belongs to.
+        /// \param State  The query, whose offsets are laid out when the rows are not sorted.
+        /// \param Begin  The first row of the stretch.
+        /// \param End    The row past the last one, which is past the first.
+        /// \param Work   The callback, handed each row.
+        /// \param Sorted The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
         /// \return The seconds one row took.
-        template<typename Callable>
         static Real64 Measure(
             Ref<Storage>        Owner,
             ConstRef<Selection> State,
             UInt32              Begin,
             UInt32              End,
-            Ref<Callable>       Callback,
-            ConstPtr<UInt64>    Sorted = nullptr)
-        {
-            const Real64 Start = GetTime();
-            Visit(Owner, State, Sorted, Begin, End, Callback);
-            return Max(GetTime() - Start, 1e-9) / (End - Begin);
-        }
+            ConstRef<Errand>    Work,
+            ConstPtr<UInt64>    Sorted = nullptr);
 
         /// \brief Spreads a stretch of rows over the caller and the compute workers, in shares of a few microseconds.
         ///
-        /// \param Owner    The storage the query belongs to.
-        /// \param State    The query, whose cost per row is known and whose offsets are laid out when not sorted.
-        /// \param Begin    The first row of the stretch.
-        /// \param End      The row past the last one.
-        /// \param Callback The callable, thread-safe and changing only its own entity.
-        /// \param Sorted   The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
+        /// \param Owner  The storage the query belongs to.
+        /// \param State  The query, whose cost per row is known and whose offsets are laid out when not sorted.
+        /// \param Begin  The first row of the stretch.
+        /// \param End    The row past the last one.
+        /// \param Work   The callback, thread-safe and changing only its own entity.
+        /// \param Sorted The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
         /// \return The seconds one row took on the share the caller timed.
-        template<typename Callable>
         static Real64 Distribute(
             Ref<Storage>     Owner,
             Ref<Selection>   State,
             UInt32           Begin,
             UInt32           End,
-            Ref<Callable>    Callback,
-            ConstPtr<UInt64> Sorted = nullptr)
-        {
-            Ref<ZyJob::Service> Jobs    = Owner.GetService<ZyJob::Service>();
-            const UInt32        Threads = Jobs.GetConcurrency(ZyJob::Lane::Compute) + 1;
-            const UInt32        Shares  = GetShares(State, End - Begin, Threads);
-
-            Pool<Callable> Work(Owner, State, Callback, Begin, End, Shares, Sorted);
-
-            const UInt32 Helpers = Min(Min(Threads - 1, Work.Shares - 1), kMaxHelpers);
-
-            Array<ZyJob::Handle, kMaxHelpers> Tasks;
-
-            // Each share holds its changes apart, and they are appended in share order once every worker is done.
-            Owner.mDeferral.Spread(Work.Shares, Owner.mDirectory.GetSize());
-
-            for (UInt32 Helper = 0; Helper < Helpers; ++Helper)
-            {
-                Tasks[Helper] = Jobs.Submit(ZyJob::Lane::Compute, [Where = AddressOf(Work)]
-                {
-                    Where->Drain();
-                });
-            }
-
-            // The caller times one share, then drains like any worker, so one slow to wake costs only its share.
-            Real64 Cost = State.Cost;
-            UInt32 First;
-            UInt32 Until;
-
-            if (Work.Take(First, Until))
-            {
-                Cost = Measure(Owner, State, First, Until, Callback, Sorted);
-            }
-            Work.Drain();
-
-            for (UInt32 Helper = 0; Helper < Helpers; ++Helper)
-            {
-                Jobs.Wait(Tasks[Helper]);
-            }
-
-            Owner.mDeferral.Gather();
-            return Cost;
-        }
+            ConstRef<Errand> Work,
+            ConstPtr<UInt64> Sorted = nullptr);
 
         /// \brief Gets how many shares a spread walk cuts its rows into.
         ///
@@ -768,73 +720,26 @@ namespace ZyScene
 
         /// \brief Hands a stretch of rows to a callback, spread when the cost of a row says it pays, and times it.
         ///
-        /// \param Owner    The storage the query belongs to.
-        /// \param State    The query, whose offsets are laid out when the rows are not sorted.
-        /// \param Begin    The first row of the stretch.
-        /// \param End      The row past the last one, which is past the first.
-        /// \param Callback The callable, thread-safe and changing only its own entity.
-        /// \param Sorted   The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
-        template<typename Callable>
+        /// \param Owner  The storage the query belongs to.
+        /// \param State  The query, whose offsets are laid out when the rows are not sorted.
+        /// \param Begin  The first row of the stretch.
+        /// \param End    The row past the last one, which is past the first.
+        /// \param Work   The callback, thread-safe and changing only its own entity.
+        /// \param Sorted The rows of an ordered walk, sorted parents first, or `nullptr` for the matches.
         static void Dispatch(
             Ref<Storage>     Owner,
             Ref<Selection>   State,
             UInt32           Begin,
             UInt32           End,
-            Ref<Callable>    Callback,
-            ConstPtr<UInt64> Sorted = nullptr)
-        {
-            // The first walk runs here to time a row, which later walks decide by and spread walks only lower.
-            if (State.Cost * (End - Begin) > kSpreadSeconds)
-            {
-                State.Pace = Distribute(Owner, State, Begin, End, Callback, Sorted);
-                State.Cost = Min(State.Cost, State.Pace);
-            }
-            else
-            {
-                const Real64 Row = Measure(Owner, State, Begin, End, Callback, Sorted);
-
-                // A walk shorter than a share is timed too coarsely to say what a row costs.
-                if (Row * (End - Begin) >= kShareSeconds)
-                {
-                    State.Cost = State.Cost > 0 ? Min(Row, State.Cost * 1.25) : Row;
-                }
-            }
-        }
+            ConstRef<Errand> Work,
+            ConstPtr<UInt64> Sorted = nullptr);
 
         /// \brief Hands every match to a callback parents first, each depth spread over the workers when it pays.
         ///
-        /// \param Owner    The storage the query belongs to.
-        /// \param State    The query, which is ordered.
-        /// \param Callback The callable, reading only what the depths above it wrote and writing only in place.
-        template<typename Callable>
-        static void Cascade(Ref<Storage> Owner, Ref<Selection> State, Ref<Callable> Callback)
-        {
-            // A walk with no row to visit holds nothing, which is what most idle systems cost.
-            if (State.Count() == 0)
-            {
-                return;
-            }
-
-            Owner.Enter();
-
-            Sort(Owner, State);
-            const ConstPtr<UInt64> Rows = State.Gathered.GetData();
-
-            // A depth reads only what the depths above it wrote, so each one is a walk of its own, timed alike.
-            for (UInt32 Level = 0, Begin = 0; Level < State.Offsets.GetSize(); ++Level)
-            {
-                const UInt32 End = State.Offsets[Level];
-
-                if (End != Begin)
-                {
-                    Dispatch(Owner, State, Begin, End, Callback, Rows);
-                }
-                Begin = End;
-            }
-
-            Record(Owner, State);
-            Owner.Leave();
-        }
+        /// \param Owner The storage the query belongs to.
+        /// \param State The query, which is ordered.
+        /// \param Work  The callback, reading only what the depths above it wrote and writing only in place.
+        static void Cascade(Ref<Storage> Owner, Ref<Selection> State, ConstRef<Errand> Work);
 
         /// \brief Sorts the rows of every match parents first, unless the last order still holds.
         ///

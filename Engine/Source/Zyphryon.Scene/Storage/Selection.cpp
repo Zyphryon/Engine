@@ -22,6 +22,53 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Selection::Selection()
+        : Declared { nullptr },
+          Cost     { 0 },
+          Pace     { 0 },
+          Links    { 0 },
+          Ordered  { false },
+          Spread   { false }
+    {
+        Excluded.Append(IdentifierOf<Prefab>());
+        Excluded.Append(IdentifierOf<Asleep>());
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Selection::AddField(UInt32 Identifier, Mode Access, Bool Pointer)
+    {
+        const Bool Singleton = Registry::Get().GetMetatype(Identifier).Has(Trait::Singleton);
+
+        Fields.Append(Identifier);
+
+        if (Pointer)
+        {
+            if (Ancestors.Contains(Identifier))
+            {
+                Access = Mode::Ancestor;
+            }
+            else if (Singleton)
+            {
+                Access = Mode::Global;
+            }
+        }
+        else if (Singleton)
+        {
+            Access = Mode::Global;
+            Globals.Append(Identifier);
+        }
+        else
+        {
+            Insert(Access == Mode::Write ? Owned : Required, Identifier);
+        }
+        Modes.Append(Access);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     Bool Selection::Matches(ConstRef<Chunk> Target, ConstRef<Directory> Slots) const
     {
         for (const UInt32 Identifier : Owned)
@@ -163,5 +210,16 @@ namespace ZyScene
         {
             return Target->GetSize();
         });
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Selection::Insert(Ref<Sequence<UInt32>> Terms, UInt32 Identifier)
+    {
+        if (!Terms.Contains(Identifier))
+        {
+            Terms.Append(Identifier);
+        }
     }
 }

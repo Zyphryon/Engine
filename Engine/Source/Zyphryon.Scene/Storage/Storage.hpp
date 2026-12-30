@@ -214,23 +214,24 @@ namespace ZyScene
                 return;
             }
 
-            // A spread walk only writes in place, and its record waits with its other changes.
-            if (mDeferral.IsSpreading())
+            // What an instance gains or changes is one more entry, and only the rest has more to work out.
+            if (Kind == Pull::Removed || mDeferral.IsSpreading() || Directory::IsArchetype(Actor.GetIndex()))
             {
-                Queue(Deferral::Operation::Notify, Actor, Identifier, Handle(), nullptr, false);
-                return;
+                Report(Identifier, Kind, Actor, Value);
             }
-
-            // Only a removal keeps the chunk the entity left.
-            const UInt32 Index  = Actor.GetIndex();
-            const UInt32 Source = (Kind == Pull::Removed ? mDirectory[Index].Holder->GetIndex() : 0);
-            mLedger.Record(Identifier, Kind, Actor, Value, Source);
-
-            if (Directory::IsArchetype(Index))
+            else
             {
-                RecordHeirs(Identifier, Kind, Index, Value);
+                mLedger.Record(Identifier, Kind, Actor, nullptr, 0);
             }
         }
+
+        /// \brief Records a change a reader watches that is a removal, waits, or reaches the heirs of an archetype.
+        ///
+        /// \param Identifier The identifier of the component that changed.
+        /// \param Kind       The change, exactly one.
+        /// \param Actor      The entity, which must be alive.
+        /// \param Value      The value leaving on a removal, or `nullptr`.
+        void Report(UInt32 Identifier, Pull Kind, Handle Actor, ConstPtr<Byte> Value);
 
         /// \brief Records a change of what an archetype lends for every heir reading it.
         ///

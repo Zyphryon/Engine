@@ -164,6 +164,44 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    ConstPtr<Byte> Directory::FindAncestor(Ref<UInt32> Cursor, UInt32 Identifier) const
+    {
+        for (; Cursor; Cursor = GetParent(Cursor))
+        {
+            ConstRef<Slot> Entry = (* this)[Cursor];
+
+            if (const ConstPtr<Byte> Found = FindValue(* Entry.Holder, Entry.Row, Identifier))
+            {
+                return Found;
+            }
+        }
+        return nullptr;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    ConstPtr<Byte> Directory::Borrow(UInt32 Base, UInt32 Identifier) const
+    {
+        for (; Base; Base = mFixed.Slots[Base].Holder->GetBase())
+        {
+            ConstRef<Chunk> Holder = * mFixed.Slots[Base].Holder;
+
+            if (const SInt16 Column = Holder.Find(Identifier); Column != Chunk::kAbsent)
+            {
+                if (!(Holder.GetFlags(Identifier) & Chunk::kLends))
+                {
+                    return nullptr;
+                }
+                return Column >= 0 ? Holder.At(Column, mFixed.Slots[Base].Row) : AddressOf(kPresent);
+            }
+        }
+        return nullptr;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     Ref<Directory::Family> Directory::Tie(UInt32 Index)
     {
         Ref<Sequence<Family>> Families = Pick(Index).Families;

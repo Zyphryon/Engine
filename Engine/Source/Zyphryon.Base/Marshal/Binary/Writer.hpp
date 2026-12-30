@@ -276,7 +276,7 @@ inline namespace ZyBase
         /// \brief Reallocates the buffer to hold at least \p Required bytes, moving the ones written so far.
         ///
         /// \param Required The number of bytes the buffer must accommodate, raised to twice its capacity when lower.
-        void Grow(UInt Required)
+        ZY_COLD void Grow(UInt Required)
         {
             const UInt      Capacity = Max(static_cast<UInt>(16), mCapacity * 2, Required);
             const Ptr<Byte> Data     = static_cast<Ptr<Byte>>(::operator new[](sizeof(Byte) * Capacity));

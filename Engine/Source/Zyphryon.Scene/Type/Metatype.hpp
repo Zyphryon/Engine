@@ -72,7 +72,7 @@ namespace ZyScene
         Trait                Traits;
 
         /// \brief Constructs a type with no name, no lifecycle and no trait but the one saying its code is loaded.
-        ZY_INLINE Metatype()
+        Metatype()
             : Construct { nullptr },
               Destruct  { nullptr },
               Relocate  { nullptr },

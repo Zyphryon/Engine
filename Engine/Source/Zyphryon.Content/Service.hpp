@@ -129,7 +129,7 @@ namespace ZyContent
         /// \param  Parent The parent scope for resolving relative URIs, or `nullptr`.
         /// \return The handle to the resource, which finishes loading in the background.
         template<typename Type>
-        ZY_INLINE Retainer<Type> Load(ConstRef<Uri> Key, Ptr<Scope> Parent = nullptr)
+        Retainer<Type> Load(ConstRef<Uri> Key, Ptr<Scope> Parent = nullptr)
         {
             Retainer<Type> Asset = Parent
                 ? Type::GetCache().GetOrCreate(Uri::Expand(Key, Parent->GetResource()->GetKey()), true)
@@ -157,7 +157,7 @@ namespace ZyContent
         /// \tparam Type  The resource type to unload.
         /// \param  Asset The resource to unload.
         template<typename Type>
-        ZY_INLINE void Unload(ConstRetainer<Type> Asset)
+        void Unload(ConstRetainer<Type> Asset)
         {
             if (!Asset->HasFinished())
             {
@@ -180,7 +180,7 @@ namespace ZyContent
         /// \tparam Type  The resource type whose cache to prune.
         /// \param  Force `true` to remove every finished asset, `false` to remove only the unreferenced ones.
         template<typename Type>
-        ZY_INLINE void Prune(Bool Force)
+        void Prune(Bool Force)
         {
             Type::GetCache().Prune(Force, [this](Ref<Type> Asset)
             {

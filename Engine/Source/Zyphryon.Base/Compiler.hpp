@@ -109,6 +109,14 @@
 #   define ZY_INLINE inline __attribute__((always_inline))
 #endif
 
+/// \def ZY_COLD
+/// \brief Keeps the decorated function out of its callers, which all share the one copy.
+#if   defined(ZY_COMPILER_MSVC)
+#   define ZY_COLD __declspec(noinline)
+#else
+#   define ZY_COLD __attribute__((noinline))
+#endif
+
 /// \def ZY_EXPORT
 /// \brief Marks a symbol so a library carries it out where whatever loaded the library can find it.
 #if   defined(ZY_PLATFORM_WINDOWS)

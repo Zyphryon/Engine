@@ -86,7 +86,7 @@ namespace ZyScene
         /// \brief Writes the fields into a selection, adding what a match must carry for them.
         ///
         /// \param State The selection, whose ancestor components are declared already.
-        ZY_INLINE static void Declare(Ref<Selection> State)
+        static void Declare(Ref<Selection> State)
         {
             State.Chunks.Clear();
             State.Sources.Clear();
@@ -105,38 +105,15 @@ namespace ZyScene
         ///
         /// \param State The selection to write the field into.
         template<typename Field>
-        static void AddField(Ref<Selection> State)
+        ZY_INLINE static void AddField(Ref<Selection> State)
         {
             using Mode = Selection::Mode;
 
-            constexpr Mode kAccess = Field::kWritten ? Mode::Write : Mode::Read;
+            // A tag taken by reference is only looked for, while one taken by pointer is asked for as it is spelled.
+            constexpr Bool kWrites = Field::kPointer ? Field::kWritten : Field::kOwned;
 
             const UInt32 Identifier = IdentifierOf<StripAll<typename Field::Value>>();
-            const Bool   Singleton  = Registry::Get().GetMetatype(Identifier).Has(Trait::Singleton);
-
-            State.Fields.Append(Identifier);
-
-            if constexpr (Field::kPointer)
-            {
-                if (State.Ancestors.Contains(Identifier))
-                {
-                    State.Modes.Append(Mode::Ancestor);
-                }
-                else
-                {
-                    State.Modes.Append(Singleton ? Mode::Global : kAccess);
-                }
-            }
-            else if (Singleton)
-            {
-                State.Modes.Append(Mode::Global);
-                State.Globals.Append(Identifier);
-            }
-            else
-            {
-                Selection::Insert(Field::kOwned ? State.Owned : State.Required, Identifier);
-                State.Modes.Append(Field::kOwned ? Mode::Write : Mode::Read);
-            }
+            State.AddField(Identifier, kWrites ? Mode::Write : Mode::Read, Field::kPointer);
         }
     };
 

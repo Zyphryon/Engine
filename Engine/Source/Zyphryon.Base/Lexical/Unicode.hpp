@@ -83,7 +83,7 @@ inline namespace ZyBase
         /// \param Codepoint The codepoint to encode.
         /// \param Output    Receives the bytes, with room for as many as `GetLength` gives.
         /// \return The number of bytes written, from one to four.
-        ZY_INLINE static constexpr UInt Encode(UInt32 Codepoint, Ptr<Char> Output)
+        static constexpr UInt Encode(UInt32 Codepoint, Ptr<Char> Output)
         {
             const UInt Length = GetLength(Codepoint);
 
@@ -139,7 +139,7 @@ inline namespace ZyBase
         /// \param Content The text to convert, whose broken bytes become U+FFFD.
         /// \return The sequence of UTF-16 code units, or an empty sequence when \p Content does not fit.
         template<UInt Capacity = 0>
-        ZY_INLINE static constexpr Sequence<Wide, Capacity> Widen(Text Content)
+        static constexpr Sequence<Wide, Capacity> Widen(Text Content)
         {
             Sequence<Wide, Capacity> Result;
 
@@ -194,7 +194,7 @@ inline namespace ZyBase
         /// \param Output  Receives the characters kept, appended to what it holds.
         /// \return The number of characters written.
         template<UInt Capacity>
-        ZY_INLINE static constexpr UInt Clean(Text Content, Bool Lines, UInt Room, Ref<String<Capacity>> Output)
+        static constexpr UInt Clean(Text Content, Bool Lines, UInt Room, Ref<String<Capacity>> Output)
         {
             UInt Added  = 0;
             UInt Cursor = 0;
@@ -301,7 +301,7 @@ inline namespace ZyBase
         /// \param Content The text to step through.
         /// \param Offset  The offset to step from.
         /// \return The offset, or the size of the text past the last word.
-        ZY_INLINE static constexpr UInt Forward(Text Content, UInt Offset)
+        static constexpr UInt Forward(Text Content, UInt Offset)
         {
             UInt Cursor = Min(Offset, Content.GetSize());
 
@@ -322,7 +322,7 @@ inline namespace ZyBase
         /// \param Content The text to step through.
         /// \param Offset  The offset to step from.
         /// \return The offset, or `0` before the first word.
-        ZY_INLINE static constexpr UInt Backward(Text Content, UInt Offset)
+        static constexpr UInt Backward(Text Content, UInt Offset)
         {
             UInt Cursor = Min(Offset, Content.GetSize());
 
@@ -344,7 +344,7 @@ inline namespace ZyBase
         /// \param Offset  The offset of the character, where one past the end takes the last character.
         /// \param Start   Receives where the run starts.
         /// \param End     Receives where the run ends.
-        ZY_INLINE static constexpr void Word(Text Content, UInt Offset, Ref<UInt> Start, Ref<UInt> End)
+        static constexpr void Word(Text Content, UInt Offset, Ref<UInt> Start, Ref<UInt> End)
         {
             if (Content.IsEmpty())
             {

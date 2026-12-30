@@ -72,8 +72,19 @@ namespace ZyEngine
         template<typename Type>
         ZY_INLINE Retainer<Type> GetService() const
         {
-            const ConstPtr<Retainer<Unit>> Found = mServices.Find(Hash<Type>());
-            return Found ? Retainer<Type>::Cast(* Found) : Retainer<Type>();
+            return Retainer<Type>(static_cast<Ptr<Type>>(Find(Hash<Type>())));
+        }
+
+    private:
+
+        /// \brief Finds a registered service by the type it was registered as.
+        ///
+        /// \param Type The hash of the service type.
+        /// \return The service, or `nullptr` when none of that type is registered.
+        ZY_COLD Ptr<Unit> Find(UInt64 Type) const
+        {
+            const ConstPtr<Retainer<Unit>> Found = mServices.Find(Type);
+            return Found ? static_cast<Ptr<Unit>>(* Found) : nullptr;
         }
 
     private:

@@ -54,7 +54,7 @@ inline namespace ZyBase
         /// \brief Constructs a hash table with initial data.
         ///
         /// \param List The key-value pairs to populate the table with.
-        ZY_INLINE Table(ConstSpan<Pair> List)
+        Table(ConstSpan<Pair> List)
             : Table { }
         {
             Reserve(List.GetSize());
@@ -68,7 +68,7 @@ inline namespace ZyBase
         /// \brief Constructs a hash table by copying all key-value pairs from another table.
         ///
         /// \param Other The table to copy from.
-        ZY_INLINE Table(ConstRef<Table> Other)
+        Table(ConstRef<Table> Other)
             : Table { }
         {
             Reserve(Other.mSize);
@@ -154,7 +154,7 @@ inline namespace ZyBase
         /// \brief Rebuilds the hash index for pairs written directly into the dense array.
         ///
         /// \param Count The number of pairs present in the dense array.
-        ZY_INLINE void Reindex(UInt Count)
+        void Reindex(UInt Count)
         {
             ZY_ASSERT(mSize == 0u, "Reindex requires an empty index");
             ZY_ASSERT(Count <= GetCapacity(), "Bulk load exceeds reserved capacity");
@@ -187,7 +187,7 @@ inline namespace ZyBase
         /// \param Data   The value to associate with the key.
         /// \return `true` if a new key was inserted, `false` if an existing key was updated.
         template<typename KeyType = Key, typename ValueType>
-        ZY_INLINE Bool Assign(AnyRef<KeyType> Needle, AnyRef<ValueType> Data)
+        Bool Assign(AnyRef<KeyType> Needle, AnyRef<ValueType> Data)
         {
             UInt32 Metadata;
             UInt32 Slot;
@@ -233,7 +233,7 @@ inline namespace ZyBase
         /// \param Predicate The callable invoked with the matching value, which removes the entry by returning `true`.
         /// \return `true` if the key was found and the predicate caused its removal, `false` otherwise.
         template<typename KeyType = Key, typename Callable>
-        ZY_INLINE Bool EraseIf(AnyRef<KeyType> Needle, AnyRef<Callable> Predicate)
+        Bool EraseIf(AnyRef<KeyType> Needle, AnyRef<Callable> Predicate)
         {
             const UInt32 Match = Search(Needle);
 
@@ -249,7 +249,7 @@ inline namespace ZyBase
         ///
         /// \param Predicate The callable invoked with each key-value pair, which removes the entry by returning `true`.
         template<typename Callable>
-        ZY_INLINE void EraseIf(AnyRef<Callable> Predicate)
+        void EraseIf(AnyRef<Callable> Predicate)
         {
             for (SInt Index = static_cast<SInt>(mSize) - 1; Index >= 0; --Index)
             {
@@ -267,7 +267,7 @@ inline namespace ZyBase
         /// \param Output Receives the value the key mapped to, left untouched when it is absent.
         /// \return `true` if the key was found and removed, `false` otherwise.
         template<typename KeyType = Key>
-        ZY_INLINE Bool Extract(AnyRef<KeyType> Needle, Ref<Value> Output)
+        Bool Extract(AnyRef<KeyType> Needle, Ref<Value> Output)
         {
             if (const UInt32 Match = Search(Needle); Match != kInvalid)
             {
@@ -327,7 +327,7 @@ inline namespace ZyBase
         /// \param Needle The key to search for or insert.
         /// \return The reference to the value associated with the key.
         template<typename KeyType = Key>
-        ZY_INLINE Ref<Value> FindOrInsert(AnyRef<KeyType> Needle)
+        Ref<Value> FindOrInsert(AnyRef<KeyType> Needle)
         {
             UInt32 Metadata;
             UInt32 Slot;
@@ -420,7 +420,7 @@ inline namespace ZyBase
         /// \brief Allocates storage for the hash table with the given capacity.
         ///
         /// \param Capacity The number of slots to allocate (must be a power of two).
-        ZY_INLINE void Allocate(UInt Capacity)
+        void Allocate(UInt Capacity)
         {
             const UInt Offset = Align<UInt>(2u * Capacity * sizeof(UInt32), alignof(Pair));
             const UInt Size   = Offset + Capacity * sizeof(Pair);
@@ -446,7 +446,7 @@ inline namespace ZyBase
         }
 
         /// \brief Destroys the live pairs without touching the index.
-        ZY_INLINE void Destroy()
+        void Destroy()
         {
             if constexpr (!IsTriviallyDestructible<Pair>)
             {
@@ -595,7 +595,7 @@ inline namespace ZyBase
         ///
         /// \param Entry The dense array index of the entry to remove.
         /// \param Match The slot index in the control array that points to the entry.
-        ZY_INLINE void Remove(UInt32 Entry, UInt32 Match)
+        void Remove(UInt32 Entry, UInt32 Match)
         {
             const UInt32 EntryLast = mSize - 1u;
 
@@ -625,7 +625,7 @@ inline namespace ZyBase
         /// \brief Reallocates the table with a new capacity and rehashes all existing elements.
         ///
         /// \param Capacity The new capacity for the table (must be a power of two).
-        void Rehash(UInt Capacity)
+        ZY_COLD void Rehash(UInt Capacity)
         {
             const Ptr<UInt32> OldControl = mControl;
             const Ptr<Pair>   OldEntries = mEntries;

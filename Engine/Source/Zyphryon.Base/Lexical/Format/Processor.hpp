@@ -48,8 +48,6 @@ namespace ZyFormat
             Write(Buffer, Pattern, ConstSpan<Argument>());
         }
 
-    private:
-
         /// \brief Writes a pattern into the output, each placeholder as the argument at its position.
         ///
         /// \param Buffer     The output to write to.

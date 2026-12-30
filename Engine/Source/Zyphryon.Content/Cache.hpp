@@ -29,7 +29,7 @@ namespace ZyContent
         /// \brief Gets the total memory footprint of every asset in the cache.
         ///
         /// \return The summed footprint, in bytes.
-        ZY_INLINE UInt64 GetMemoryUsage() const
+        UInt64 GetMemoryUsage() const
         {
             Guard Lock(mMutex);
 
@@ -48,7 +48,7 @@ namespace ZyContent
         /// \param CreateIfNeeded `true` to create the asset when it is not found, `false` to only look it up.
         /// \return The asset, or `nullptr` if not found and not created.
         template<typename Source>
-        ZY_INLINE Retainer<Type> GetOrCreate(AnyRef<Source> Key, Bool CreateIfNeeded)
+        Retainer<Type> GetOrCreate(AnyRef<Source> Key, Bool CreateIfNeeded)
             requires IsAnyOf<StripAll<Source>, Uri>
         {
             Guard Lock(mMutex);
@@ -73,7 +73,7 @@ namespace ZyContent
         ///
         /// \param Key The URI of the asset to remove.
         /// \return `true` if the asset was found and had finished loading, otherwise `false`.
-        ZY_INLINE Bool Remove(ConstRef<Uri> Key)
+        Bool Remove(ConstRef<Uri> Key)
         {
             Guard Lock(mMutex);
 
@@ -88,7 +88,7 @@ namespace ZyContent
         /// \param Force      `true` to remove every finished asset, `false` to remove only those the cache solely owns.
         /// \param Dispatcher The callback to invoke for each asset before it is removed.
         template<typename Function>
-        ZY_INLINE void Prune(Bool Force, AnyRef<Function> Dispatcher)
+        void Prune(Bool Force, AnyRef<Function> Dispatcher)
         {
             Guard Lock(mMutex);
 

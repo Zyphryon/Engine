@@ -105,29 +105,21 @@ inline namespace ZyBase
         ///
         /// \param Key   The key to associate with the value.
         /// \param Value `true` or `false` to set.
-        ZY_INLINE void SetBool(Text Key, Bool Value)
-        {
-            mNode->GetObject().Assign(Key, Value);
-        }
+        void SetBool(Text Key, Bool Value);
 
         /// \brief Gets the boolean value for the specified key.
         ///
         /// \param Key     The key to look up.
         /// \param Default `true` or `false` to return if the key is not found or the value is not a boolean.
         /// \return `true` or `false` as the key holds it, or the default if it is not found or not a boolean.
-        ZY_INLINE Bool GetBool(Text Key, Bool Default = false) const
-        {
-            const ConstPtr<JsonValue> Value = Find(Key);
-
-            return (Value && Value->IsBool()) ? Value->GetBool() : Default;
-        }
+        Bool GetBool(Text Key, Bool Default = false) const;
 
         /// \brief Sets a numeric value for the specified key.
         ///
         /// \param Key   The key to associate with the value.
         /// \param Value The numeric value to set.
         template<IsNumeric Type>
-        ZY_INLINE void SetNumber(Text Key, Type Value)
+        void SetNumber(Text Key, Type Value)
         {
             mNode->GetObject().Assign(Key, Value);
         }
@@ -149,22 +141,14 @@ inline namespace ZyBase
         ///
         /// \param Key   The key to associate with the value.
         /// \param Value The text value to set.
-        ZY_INLINE void SetString(Text Key, Text Value)
-        {
-            mNode->GetObject().Assign(Key, Value);
-        }
+        void SetString(Text Key, Text Value);
 
         /// \brief Gets the string value for the specified key.
         ///
         /// \param Key     The key to look up.
         /// \param Default The value to return if the key is not found or the value is not a string.
         /// \return The string value, or the default if the key is not found or the value is not a string.
-        ZY_INLINE Text GetString(Text Key, Text Default = Text::Empty()) const
-        {
-            const ConstPtr<JsonValue> Value = Find(Key);
-
-            return (Value && Value->IsString()) ? Value->GetString() : Default;
-        }
+        Text GetString(Text Key, Text Default = Text::Empty()) const;
 
         /// \brief Sets an enumeration value for the specified key as its name.
         ///
@@ -173,7 +157,7 @@ inline namespace ZyBase
         template<IsEnum Type>
         ZY_INLINE void SetEnum(Text Key, Type Value)
         {
-            mNode->GetObject().Assign(Key, ZyEnum::GetName(Value));
+            SetString(Key, ZyEnum::GetName(Value));
         }
 
         /// \brief Gets the enumeration value for the specified key.
@@ -184,9 +168,7 @@ inline namespace ZyBase
         template<IsEnum Type>
         ZY_INLINE Type GetEnum(Text Key, Type Default = { }) const
         {
-            const ConstPtr<JsonValue> Value = Find(Key);
-
-            return (Value && Value->IsString()) ? ZyEnum::Cast<Type>(Value->GetString(), Default) : Default;
+            return ZyEnum::Cast<Type>(GetString(Key), Default);
         }
 
         /// \brief Sets an array value for the specified key and returns a wrapper for it.
@@ -205,24 +187,13 @@ inline namespace ZyBase
         ///
         /// \param Key The key to associate with the object.
         /// \return The JSON object wrapper for the newly created element.
-        ZY_INLINE JsonObject SetObject(Text Key)
-        {
-            Ref<JsonValue> Value = mNode->GetObject().FindOrInsert(Key);
-            Value.SetObject();
-
-            return JsonObject(Value);
-        }
+        JsonObject SetObject(Text Key);
 
         /// \brief Gets the object value for the specified key.
         ///
         /// \param Key The key to look up.
         /// \return The JSON object wrapper, or a null wrapper if the key is not found or the value is not an object.
-        ZY_INLINE JsonObject GetObject(Text Key) const
-        {
-            const Ptr<JsonValue> Value = Find(Key);
-
-            return (Value && Value->IsObject()) ? JsonObject(* Value) : JsonObject();
-        }
+        JsonObject GetObject(Text Key) const;
 
         /// \brief Visits every member of the object, in storage order.
         ///
@@ -258,10 +229,7 @@ inline namespace ZyBase
         ///
         /// \param Key The key to look up.
         /// \return The value, or `nullptr` when the key is not found or the object wraps no node.
-        ZY_INLINE Ptr<JsonValue> Find(Text Key) const
-        {
-            return mNode ? mNode->GetObject().Find(Key) : nullptr;
-        }
+        Ptr<JsonValue> Find(Text Key) const;
 
     private:
 

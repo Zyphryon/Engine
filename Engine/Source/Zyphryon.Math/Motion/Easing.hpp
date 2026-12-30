@@ -378,7 +378,7 @@ inline namespace ZyMath
     /// \param Time     The normalized time value in [0, 1].
     /// \return The eased value according to the specified function.
     template<typename Type>
-    ZY_INLINE Type Ease(Easing Function, Type Time)
+    Type Ease(Easing Function, Type Time)
     {
         switch (Function)
         {

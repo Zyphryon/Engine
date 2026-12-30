@@ -97,6 +97,19 @@ namespace ZyScene
         /// \return The registry, made the first time it is asked for.
         static Ref<Registry> Get();
 
+        /// \brief Registers a type the first time it is asked about, for the reader that keeps its identifier.
+        ///
+        /// \param Kept Receives the identifier, which every later read finds there.
+        /// \param Name The name it is declared under, or empty for its compiler name.
+        /// \return The identifier the type answers to, never zero.
+        template<typename Type>
+        ZY_COLD static UInt32 Enroll(Ref<Atomic<UInt32>> Kept, Text Name)
+        {
+            const UInt32 Identifier = Get().Register(Metatype::Of<Type>(), Name);
+            Kept.store(Identifier, std::memory_order_relaxed);
+            return Identifier;
+        }
+
     private:
 
         /// \brief Gets a registered type the caller may change, with the lock already held.
@@ -147,14 +160,8 @@ namespace ZyScene
             // No guard, so the common read is one load, and a race at worst registers the same type twice.
             static Atomic<UInt32> Identifier(0);
 
-            UInt32 Value = Identifier.load(std::memory_order_relaxed);
-
-            if (Value == 0)
-            {
-                Value = Registry::Get().Register(Metatype::Of<Type>(), Name);
-                Identifier.store(Value, std::memory_order_relaxed);
-            }
-            return Value;
+            const UInt32 Value = Identifier.load(std::memory_order_relaxed);
+            return Value ? Value : Registry::Enroll<Type>(Identifier, Name);
         }
         else
         {

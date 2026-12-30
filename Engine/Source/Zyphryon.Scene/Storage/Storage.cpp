@@ -133,6 +133,29 @@ namespace ZyScene
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    void Storage::Report(UInt32 Identifier, Pull Kind, Handle Actor, ConstPtr<Byte> Value)
+    {
+        // A spread walk only writes in place, and its record waits with its other changes.
+        if (mDeferral.IsSpreading())
+        {
+            Queue(Deferral::Operation::Notify, Actor, Identifier, Handle(), nullptr, false);
+            return;
+        }
+
+        // Only a removal keeps the chunk the entity left.
+        const UInt32 Index  = Actor.GetIndex();
+        const UInt32 Source = (Kind == Pull::Removed ? mDirectory[Index].Holder->GetIndex() : 0);
+        mLedger.Record(Identifier, Kind, Actor, Value, Source);
+
+        if (Directory::IsArchetype(Index))
+        {
+            RecordHeirs(Identifier, Kind, Index, Value);
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     void Storage::RecordHeirs(UInt32 Identifier, Pull Kind, UInt32 Archetype, ConstPtr<Byte> Value)
     {
         ConstRef<Metatype> Info = Registry::Get().GetMetatype(Identifier);

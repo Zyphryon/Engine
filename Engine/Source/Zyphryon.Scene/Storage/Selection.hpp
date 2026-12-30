@@ -113,20 +113,21 @@ namespace ZyScene
         /// `true` when matches are visited parents first, `false` when they are visited in the order they were made.
         Bool                       Ordered;
 
+        /// `true` when a system spreads its walks over the workers when it pays, `false` when one thread walks them.
+        Bool                       Spread;
+
         /// \brief Constructs a selection that asks for nothing, leaving archetypes and sleepers out until asked.
-        ZY_INLINE Selection()
-            : Declared { nullptr },
-              Cost     { 0 },
-              Pace     { 0 },
-              Links    { 0 },
-              Ordered  { false }
-        {
-            Excluded.Append(IdentifierOf<Prefab>());
-            Excluded.Append(IdentifierOf<Asleep>());
-        }
+        Selection();
 
         /// \brief Selections are not copied, since a query points at its own.
         Selection(ConstRef<Selection> Other) = delete;
+
+        /// \brief Writes one field as walks read it, adding what a match must carry for it.
+        ///
+        /// \param Identifier The identifier of the component the field hands out.
+        /// \param Access     The way it is read when the component is no singleton and climbs to no ancestor.
+        /// \param Pointer    `true` when it is handed as a pointer, which may be missing, `false` by reference.
+        void AddField(UInt32 Identifier, Mode Access, Bool Pointer);
 
         /// \brief Checks whether a chunk answers the query.
         ///
@@ -175,12 +176,6 @@ namespace ZyScene
         ///
         /// \param Terms      The required, owned or written terms to add to.
         /// \param Identifier The identifier of the component to add.
-        ZY_INLINE static void Insert(Ref<Sequence<UInt32>> Terms, UInt32 Identifier)
-        {
-            if (!Terms.Contains(Identifier))
-            {
-                Terms.Append(Identifier);
-            }
-        }
+        static void Insert(Ref<Sequence<UInt32>> Terms, UInt32 Identifier);
     };
 }

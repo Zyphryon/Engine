@@ -203,21 +203,7 @@ namespace ZyScene
         /// \return The value, \ref kPresent for a tag, or `nullptr` when nothing lends it.
         ZY_INLINE ConstPtr<Byte> FindLent(UInt32 Base, UInt32 Identifier) const
         {
-            // Only archetypes lend, and they all sit in the fixed slots.
-            for (; Base; Base = mFixed.Slots[Base].Holder->GetBase())
-            {
-                ConstRef<Chunk> Holder = * mFixed.Slots[Base].Holder;
-
-                if (const SInt16 Column = Holder.Find(Identifier); Column != Chunk::kAbsent)
-                {
-                    if (!(Holder.GetFlags(Identifier) & Chunk::kLends))
-                    {
-                        return nullptr;
-                    }
-                    return Column >= 0 ? Holder.At(Column, mFixed.Slots[Base].Row) : AddressOf(kPresent);
-                }
-            }
-            return nullptr;
+            return Base ? Borrow(Base, Identifier) : nullptr;
         }
 
         /// \brief Gets what an entity in a chunk sees of a component, held or lent.
@@ -250,19 +236,7 @@ namespace ZyScene
         /// \param Cursor     The slot to look at first, or zero for none, which receives the slot found, or zero.
         /// \param Identifier The identifier of the component to look for.
         /// \return The value, \ref kPresent for a tag, or `nullptr` when nothing up the chain sees it.
-        ZY_INLINE ConstPtr<Byte> FindAncestor(Ref<UInt32> Cursor, UInt32 Identifier) const
-        {
-            for (; Cursor; Cursor = GetParent(Cursor))
-            {
-                ConstRef<Slot> Entry = (* this)[Cursor];
-
-                if (const ConstPtr<Byte> Found = FindValue(* Entry.Holder, Entry.Row, Identifier))
-                {
-                    return Found;
-                }
-            }
-            return nullptr;
-        }
+        ConstPtr<Byte> FindAncestor(Ref<UInt32> Cursor, UInt32 Identifier) const;
 
         /// \brief Gets a slot.
         ///
@@ -343,6 +317,13 @@ namespace ZyScene
             const UInt32 Local = Locate(Index);
             return Local < Families.GetSize() ? AddressOf(Families[Local]) : nullptr;
         }
+
+        /// \brief Gets what the nearest archetype up a chain holding a component lends of it.
+        ///
+        /// \param Base       The slot of the archetype the chain starts at, never zero.
+        /// \param Identifier The identifier of the component to look for.
+        /// \return The value, \ref kPresent for a tag, or `nullptr` when nothing lends it.
+        ConstPtr<Byte> Borrow(UInt32 Base, UInt32 Identifier) const;
 
         /// \brief Gets where a slot sits in the hierarchy, growing the families to reach it, which moves them.
         ///

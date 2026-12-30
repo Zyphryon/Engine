@@ -58,7 +58,7 @@ namespace ZyContent
         /// \brief Checks whether the URI has a schema component.
         ///
         /// \return `true` if a schema is present, otherwise `false`.
-        ZY_INLINE Bool HasSchema() const
+        Bool HasSchema() const
         {
             return !GetSchema().IsEmpty();
         }
@@ -66,7 +66,7 @@ namespace ZyContent
         /// \brief Checks whether the URI has a directory component.
         ///
         /// \return `true` if a directory is present, otherwise `false`.
-        ZY_INLINE Bool HasDirectory() const
+        Bool HasDirectory() const
         {
             return !GetDirectory().IsEmpty();
         }
@@ -74,7 +74,7 @@ namespace ZyContent
         /// \brief Checks whether the URI has an extension component.
         ///
         /// \return `true` if an extension is present, otherwise `false`.
-        ZY_INLINE Bool HasExtension() const
+        Bool HasExtension() const
         {
             return !GetExtension().IsEmpty();
         }
@@ -90,7 +90,7 @@ namespace ZyContent
         /// \brief Gets the schema component of the URI.
         ///
         /// \return The schema portion before "://", or empty if none.
-        ZY_INLINE Text GetSchema() const
+        Text GetSchema() const
         {
             return StrBefore(mUrl, "://");
         }
@@ -98,7 +98,7 @@ namespace ZyContent
         /// \brief Gets the path component of the URI.
         ///
         /// \return The path portion after the schema, or empty if none.
-        ZY_INLINE Text GetPath() const
+        Text GetPath() const
         {
             return StrAfter(mUrl, "://");
         }
@@ -106,7 +106,7 @@ namespace ZyContent
         /// \brief Gets the directory component of the URI.
         ///
         /// \return The directory portion before the last '/', or empty if none.
-        ZY_INLINE Text GetDirectory() const
+        Text GetDirectory() const
         {
             return StrBeforeLast(mUrl, '/');
         }
@@ -114,7 +114,7 @@ namespace ZyContent
         /// \brief Gets the filename component of the URI.
         ///
         /// \return The filename portion after the last '/', or empty if none.
-        ZY_INLINE Text GetFilename() const
+        Text GetFilename() const
         {
             return StrAfterLast(mUrl, '/');
         }
@@ -122,7 +122,7 @@ namespace ZyContent
         /// \brief Gets the stem (filename without extension) of the URI.
         ///
         /// \return The filename without its extension, or empty if none.
-        ZY_INLINE Text GetStem() const
+        Text GetStem() const
         {
             return StrBeforeLast(GetFilename(), '.');
         }
@@ -130,7 +130,7 @@ namespace ZyContent
         /// \brief Gets the extension component of the URI.
         ///
         /// \return The extension portion after the last '.', or empty if none.
-        ZY_INLINE Text GetExtension() const
+        Text GetExtension() const
         {
             return StrAfterLast(GetFilename(), '.');
         }
@@ -168,7 +168,7 @@ namespace ZyContent
         /// \param Relative The relative URI to expand.
         /// \param Parent   The parent URI to resolve against.
         /// \return The URI with the relative path resolved against the parent.
-        ZY_INLINE static Uri Expand(ConstRef<Uri> Relative, ConstRef<Uri> Parent)
+        static Uri Expand(ConstRef<Uri> Relative, ConstRef<Uri> Parent)
         {
             if (!Relative.HasSchema())
             {

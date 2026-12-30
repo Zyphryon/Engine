@@ -40,6 +40,23 @@ namespace ZyScene
         /// \brief Tells the world the component is declared, which reads back the values a save kept as bytes for it.
         void Finish();
 
+        /// \brief Gives the component a trait.
+        ///
+        /// \param Which The trait, or several taken together.
+        void Set(Trait Which);
+
+        /// \brief Makes the component bring another along.
+        ///
+        /// \param Implied The identifier of the component brought along, never this one.
+        void Imply(UInt32 Implied);
+
+        /// \brief Gives the component where a tool lists it and may put it.
+        ///
+        /// \param Group  The heading it is listed under, which a tool keys its text by, never empty.
+        /// \param Icon   The codepoint of the glyph shown beside it, or zero for none.
+        /// \param Policy The places a tool may put it.
+        void Present(Text Group, UInt32 Icon, Authoring Policy);
+
     protected:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -163,12 +180,7 @@ namespace ZyScene
         /// \return This declaration.
         ZY_INLINE AnyRef<Declaration> Describe(Text Group, UInt32 Icon = 0, Authoring Policy = Authoring::Anywhere) &&
         {
-            ZY_ASSERT(!Group.IsEmpty(), "A described component is listed under a group");
-
-            Registry::Get().Amend(mIdentifier, [&](Ref<Metatype> Info)
-            {
-                Info.Presentation = Description(Group, Icon, Policy);
-            });
+            Present(Group, Icon, Policy);
             return Move(* this);
         }
 
@@ -221,32 +233,13 @@ namespace ZyScene
             }
         }
 
-        /// \brief Makes the component bring another along.
-        ///
-        /// \param Implied The identifier of the component brought along, never this one.
-        ZY_INLINE void Imply(UInt32 Implied)
-        {
-            ZY_ASSERT(Implied != mIdentifier, "A component cannot bring itself along");
-
-            Registry::Get().Amend(mIdentifier, [Implied](Ref<Metatype> Info)
-            {
-                if (!Info.Implies.Contains(Implied))
-                {
-                    Info.Implies.Append(Implied);
-                }
-            });
-        }
-
         /// \brief Gives the component a trait.
         ///
         /// \param Which The trait, or several taken together.
         /// \return This declaration.
         ZY_INLINE AnyRef<Declaration> Apply(Trait Which)
         {
-            Registry::Get().Amend(mIdentifier, [Which](Ref<Metatype> Info)
-            {
-                Info.Set(Which, true);
-            });
+            Set(Which);
             return Move(* this);
         }
     };

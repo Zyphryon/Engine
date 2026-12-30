@@ -497,7 +497,7 @@ inline namespace ZyBase
     /// \param Left  The first text to compare.
     /// \param Right The second text to compare.
     /// \return `true` if both views contain the same characters regardless of case, `false` otherwise.
-    constexpr Bool StrEqualCaseInsensitive(Text Left, Text Right)
+    ZY_COLD constexpr Bool StrEqualCaseInsensitive(Text Left, Text Right)
     {
         if (Left.GetSize() != Right.GetSize())
         {

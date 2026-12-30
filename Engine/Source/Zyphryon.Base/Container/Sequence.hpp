@@ -219,10 +219,13 @@ inline namespace ZyBase
             }
             else
             {
+                const Ptr<Type> Room = mData + mSize;
+
                 for (UInt Index = 0; Index < Size; ++Index)
                 {
-                    Construct<Type>(mData + mSize++, Elements[Index]);
+                    Construct<Type>(Room + Index, Elements[Index]);
                 }
+                mSize += Size;
             }
         }
 
@@ -288,21 +291,23 @@ inline namespace ZyBase
                 return;
             }
 
+            const Ptr<Type> Data  = mData + Index;
+            const UInt      Count = mSize - Index - Length;
+
             if constexpr (IsTriviallyCopyable<Type>)
             {
-                const Ptr<Type> Data = mData + Index;
-                Copy(Data, mSize - Index - Length, Data + Length);
+                Copy(Data, Count, Data + Length);
             }
             else
             {
                 for (UInt Offset = 0; Offset < Length; ++Offset)
                 {
-                    Destruct<Type>(mData[Index + Offset]);
+                    Destruct<Type>(Data[Offset]);
                 }
 
-                for (UInt Source = Index + Length; Source < mSize; ++Source)
+                for (UInt Offset = 0; Offset < Count; ++Offset)
                 {
-                    Relocate<Type>(mData[Source - Length], Move(mData[Source]));
+                    Relocate<Type>(Data[Offset], Move(Data[Offset + Length]));
                 }
             }
 
@@ -589,17 +594,17 @@ inline namespace ZyBase
         {
             Grow(mSize + Size);
 
-            const UInt Offset = mSize;
+            const Ptr<Type> Room = mData + mSize;
 
             if constexpr (IsTriviallyConstructible<Type>)
             {
-                Zero(mData + Offset, Size);
+                Zero(Room, Size);
             }
             else
             {
-                for (UInt Index = Offset; Index < Offset + Size; ++Index)
+                for (UInt Index = 0; Index < Size; ++Index)
                 {
-                    Construct<Type>(mData + Index);
+                    Construct<Type>(Room + Index);
                 }
             }
             mSize += Size;
@@ -613,15 +618,17 @@ inline namespace ZyBase
         {
             Grow(mSize + Size);
 
+            const Ptr<Type> Room = mData + mSize;
+
             if constexpr (IsTriviallyCopyable<Type>)
             {
-                ::Fill(mData + mSize, Size, Element);
+                ::Fill(Room, Size, Element);
             }
             else
             {
                 for (UInt Index = 0; Index < Size; ++Index)
                 {
-                    Construct<Type>(mData + mSize + Index, Element);
+                    Construct<Type>(Room + Index, Element);
                 }
             }
             mSize += Size;
@@ -733,7 +740,7 @@ inline namespace ZyBase
         /// \brief Reallocates the heap buffer to hold at least \p Capacity elements, moving all existing elements.
         ///
         /// \param Capacity The new minimum number of elements the buffer must accommodate.
-        ZY_INLINE void Reallocate(UInt Capacity)
+        ZY_COLD void Reallocate(UInt Capacity)
         {
             const UInt      Size = mSize;
             const Ptr<Type> Data = Allocate<Type>(Capacity);
@@ -766,8 +773,16 @@ inline namespace ZyBase
         {
             if (Required > mCapacity)
             {
-                Reallocate(mCapacity > 0 ? Max<UInt>(mCapacity * 2, Required) : Max<UInt>(16, Required));
+                Enlarge(Required);
             }
+        }
+
+        /// \brief Moves the elements to a buffer at least twice as large.
+        ///
+        /// \param Required The number of elements the buffer has to hold, above its capacity.
+        ZY_COLD void Enlarge(UInt Required)
+        {
+            Reallocate(mCapacity > 0 ? Max<UInt>(mCapacity * 2, Required) : Max<UInt>(16, Required));
         }
 
         /// \brief Opens uninitialized room in the middle of the sequence, counted as held already.
@@ -779,19 +794,22 @@ inline namespace ZyBase
         {
             Grow(mSize + Size);
 
+            const Ptr<Type> Room  = mData + Index;
+            const UInt      Count = mSize - Index;
+
             if constexpr (IsTriviallyCopyable<Type>)
             {
-                Copy(mData + Index + Size, mSize - Index, mData + Index);
+                Copy(Room + Size, Count, Room);
             }
             else
             {
-                for (UInt Source = mSize; Source > Index; --Source)
+                for (UInt Offset = Count; Offset > 0; --Offset)
                 {
-                    Relocate<Type>(mData[Source - 1 + Size], Move(mData[Source - 1]));
+                    Relocate<Type>(Room[Offset - 1 + Size], Move(Room[Offset - 1]));
                 }
             }
             mSize += Size;
-            return mData + Index;
+            return Room;
         }
 
     private:
