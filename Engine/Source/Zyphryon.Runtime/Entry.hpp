@@ -40,6 +40,21 @@ namespace ZyRuntime
     }
 }
 
+/// \def ZY_DISCRETE
+/// \brief Asks the NVIDIA and AMD drivers of a laptop with two GPUs for the discrete one, read from the program alone.
+#if   defined(ZY_PLATFORM_WINDOWS) && !defined(ZY_MODE_HEADLESS)
+
+#define ZY_DISCRETE                                                                \
+                                                                                   \
+        ZY_EXPORT_C UInt32 NvOptimusEnablement                  = 1;               \
+        ZY_EXPORT_C UInt32 AmdPowerXpressRequestHighPerformance = 1;
+
+#else
+
+#define ZY_DISCRETE
+
+#endif
+
 /// \def ZY_APPLICATION
 /// \brief Defines the platform's entry point, booting \p Type as the application.
 #if   defined(ZY_PLATFORM_ANDROID)
@@ -49,6 +64,8 @@ namespace ZyRuntime
 #else
 
 #define ZY_APPLICATION(Type)                                                       \
+                                                                                   \
+        ZY_DISCRETE                                                                \
                                                                                    \
         int main(int Count, char * Arguments[])                                    \
         {                                                                          \
