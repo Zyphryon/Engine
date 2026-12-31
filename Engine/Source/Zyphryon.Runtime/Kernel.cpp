@@ -88,7 +88,7 @@ namespace ZyRuntime
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Kernel::Run(UInt Count, ConstPtr<ConstPtr<Char>> Arguments, AnyRef<ZyEngine::Modules> Modules)
+    Bool Kernel::Run(UInt Count, ConstPtr<ConstPtr<Char>> Arguments, AnyRef<ZyEngine::Modules> Modules)
     {
         ZY_PROFILE_THREAD("Main Thread");
 
@@ -102,8 +102,10 @@ namespace ZyRuntime
         if (!Initialize(Move(Modules)))
         {
             Shutdown();
-            return;
+            return false;
         }
+
+        const Bool Started = mAlive;
 
         // Start the frame clock now, so the first delta leaves out the time spent starting up.
         mTimer.Reset();
@@ -127,6 +129,7 @@ namespace ZyRuntime
 #endif
 
         Terminate();
+        return Started;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

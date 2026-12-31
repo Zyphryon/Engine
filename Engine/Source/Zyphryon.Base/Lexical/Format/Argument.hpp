@@ -84,17 +84,23 @@ namespace ZyFormat
                     mSize = Name.GetSize();
                 }
             }
-            else if constexpr (IsContiguousOf<Type, Char>)
+            else if constexpr (IsCastable<ConstRef<Type>, Text>)
             {
+                const Text Content = Value;
+
                 mKind = Kind::Text;
-                mData = Value.GetData();
-                mSize = Value.GetSize();
+                mData = Content.GetData();
+                mSize = Content.GetSize();
             }
             else if constexpr (IsFormatteable<Type> || IsContiguous<Type>)
             {
                 mKind  = Kind::Custom;
                 mData  = AddressOf(Value);
                 mRelay = AddressOf(Argument::Compose<Type>);
+            }
+            else
+            {
+                static_assert(false, "The argument is of a type no pattern can place");
             }
         }
 
@@ -109,7 +115,7 @@ namespace ZyFormat
         /// \brief Enumerates what an argument holds.
         enum class Kind : UInt8
         {
-            None,     ///< Holds a value no pattern can place, which writes nothing.
+            None,     ///< Holds nothing yet, before the value is told apart.
             Signed,   ///< Holds a signed integer.
             Unsigned, ///< Holds an unsigned integer.
             Real32,   ///< Holds a real of single precision.

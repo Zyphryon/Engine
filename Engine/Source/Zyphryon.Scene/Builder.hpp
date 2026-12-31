@@ -288,6 +288,7 @@ namespace ZyScene
             requires IsAnyOf<Kind, System>
         {
             ZY_ASSERT(mState->Ancestors.IsEmpty(), "A system reading changes reads no ancestor");
+            ZY_ASSERT(!mState->Spread, "A system reading changes is not spread");
 
             return Builder<Cursor<List>>(Move(static_cast<Ref<Draft>>(* this)));
         }

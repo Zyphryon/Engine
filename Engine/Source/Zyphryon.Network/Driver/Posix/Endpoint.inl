@@ -160,7 +160,7 @@ namespace ZyNetwork
 
         if (const SInt32 Code = getaddrinfo(Name, Service.GetData(), AddressOf(Hint), AddressOf(List)))
         {
-            LOG_E("Network: '{0}' could not be resolved ({1})", Address.Host, gai_strerror(Code));
+            LOG_E("Network: '{0}' could not be resolved ({1})", Address.Host, StrConvert(gai_strerror(Code)));
             return false;
         }
 

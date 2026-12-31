@@ -29,16 +29,14 @@ namespace ZyRuntime
     ///
     /// \param Count     The number of entries in \p Arguments.
     /// \param Arguments The argument vector, as handed to the platform entry point.
-    /// \return The exit code the process reports.
+    /// \return The exit code the process reports, zero once the application ran and one when it failed to start.
     template<typename Type>
     SInt32 Launch(UInt Count, ConstPtr<ConstPtr<Char>> Arguments)
     {
         static_assert(IsDerived<Kernel, Type>, "ZY_APPLICATION expects a type that derives from ZyRuntime::Kernel");
 
         Type Application;
-        Application.Run(Count, Arguments, ZyRegisterModules());
-
-        return 0;
+        return Application.Run(Count, Arguments, ZyRegisterModules()) ? 0 : 1;
     }
 }
 

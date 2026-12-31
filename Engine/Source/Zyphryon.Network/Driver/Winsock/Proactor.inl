@@ -155,7 +155,7 @@ namespace ZyNetwork
             return Entry;
         }
 
-        Bool Settle(Ref<Record> Record, Bool Success, ConstPtr<Char> Action)
+        Bool Settle(Ref<Record> Record, Bool Success, Text Action)
         {
             if (Success)
             {

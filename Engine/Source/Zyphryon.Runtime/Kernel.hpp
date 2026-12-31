@@ -47,7 +47,8 @@ namespace ZyRuntime
         /// \param Count     The number of entries in \p Arguments.
         /// \param Arguments The argument vector, as handed to the platform entry point.
         /// \param Modules   The modules to attach and run.
-        void Run(UInt Count, ConstPtr<ConstPtr<Char>> Arguments, AnyRef<ZyEngine::Modules> Modules);
+        /// \return `true` once the application ran, `false` when it or a service it needs failed to start.
+        Bool Run(UInt Count, ConstPtr<ConstPtr<Char>> Arguments, AnyRef<ZyEngine::Modules> Modules);
 
         /// \brief Signals the application to exit gracefully.
         void Quit();

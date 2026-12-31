@@ -41,9 +41,10 @@ namespace ZyPlatform
 
         for (ConstRef<Monitor> Monitor : mDisplay.GetMonitors())
         {
-            LOG_I("Platform: Found monitor '{0}' {1} @ {2} Hz, scale {3:.2f}",
+            LOG_I("Platform: Found monitor '{0}' {1}x{2} @ {3} Hz, scale {4:.2f}",
                 Monitor.GetName(),
-                Monitor.GetArea(),
+                Monitor.GetArea().GetWidth(),
+                Monitor.GetArea().GetHeight(),
                 Monitor.GetFrequency(),
                 Monitor.GetScale());
         }
